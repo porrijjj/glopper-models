@@ -35,7 +35,7 @@ Choose one **Reference set** tag with `glop set NAME --reference-set TAG` (requi
 7. **Write chosen guesses.** For unseen sides, depths or joins needed for the asset's volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow, sized against something visible (such as "nose sticks out half an eye width") and noting what mirrors the visible side. Chosen sizes must fit each other and the visible outline (never size an inner part thicker than what wraps it, or shift heights off the picture). To revise an approved guess later, update it in the reference `notes.md` first; the Reference stage then needs review again.
 
    Examples of what is easily left open: in a single view, a face's brow, nose, lips, chin and back of the head with hair; a body's chest, back, belly, seat and backs of clothes; or the back of a machine or animal. In unrelated views without straight front, back or top shots, widths are easily left open.
-8. **Hand in the images and reference `notes.md`.** Put roles, conflicts, leads, guesses, web link descriptions and written lengths (naming both endpoints so someone else can measure the same span) in one `notes.md` beside the images. While you gather, name local image files with `glop live`. Then run `glop hand-in` with `--stage reference` (and `--part PART` if handing in a single part), passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info`.
+8. **Hand in the images and reference `notes.md`.** Put roles, conflicts, leads, guesses, web link descriptions and written lengths (naming both endpoints so someone else can measure the same span) in one `notes.md` beside the images. Run `glop hand-in --stage reference` (with `--part PART` for a single part), passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info`.
 
 ## Generating images
 
@@ -47,7 +47,7 @@ Use your own image tools if your current plan includes them; otherwise gather ph
 
 ## Review references
 
-A review must be independent: the reviewer neither gathered nor edited the images. Open all handed-in pictures first (`glop show NAME --stage reference --fresh` lists them), before reading reference `notes.md` or running `glop show` without `--fresh`, then confirm `references-agree` (`glop validation references-agree`):
+Start with `--fresh` (`start.md`) and open all handed-in pictures before reading reference `notes.md` or running `glop show` without `--fresh`, then confirm `references-agree` (`glop validation references-agree`):
 
 - Does the **Reference set** tag fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
 - Are guesses chosen, believable, concrete enough to model from, and consistent with each other and the visible outline?
@@ -56,9 +56,7 @@ A review must be independent: the reviewer neither gathered nor edited the image
 - When front and side views were made from a user's angled picture (such as for a close-up face), confirm them together against that picture: take widths from the front view and depths from the side view, turn them to the angle of the user's picture, and compare. If the far eyebrow or eye shows in the side view, it is not a true side view. Front and side outlines also do not settle the shape between them, so hair and neck still need a look at the user's picture.
 - Do the tools and sources of each file (`glop file PATH`) and reference `notes.md` (roles, conflicts, leads, guesses) match the pictures? A wrong description is a fault, never a guess; setting a picture aside on purpose is fine unless too little remains.
 
-Require changes when a fault would make a maker model the wrong shape or invent one; put minor slips in review text. For each fault, record picture, place, error, clay impact, whether reference `notes.md` covers it, and smallest fix. After a revision, inspect new pictures first, then read earlier reviews (`glop find --tab NAME/activity --kind review`) and confirm every named fault is gone.
-
-Save what you found with `glop result`, then your verdict with `glop review`, both for the revision you looked at (`glop help result` and `glop help review` show how). `glop show NAME --stage reference --fresh` names that revision.
+Require changes when a fault would make a maker model the wrong shape or invent one; put minor slips in review text. For each fault, record picture, place, error, clay impact, whether reference `notes.md` covers it, and smallest fix. After a revision, inspect new pictures first, then read earlier reviews and confirm every named fault is gone.
 
 ## Landmarks and matching
 

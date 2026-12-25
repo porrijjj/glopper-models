@@ -2,7 +2,7 @@
 
 3D game assets go through stages with independent reviews and visual evidence.
 
-**Current coverage:** Only the **Reference**, **Blockout** and **Refinement** stages are covered so far. Later stages (Game mesh through LODs) do not have guides or tools yet; tell the user and stop if asked to run them.
+**Current coverage:** Only **Reference**, **Blockout** and **Refinement** are covered so far. Later stages (Game mesh through LODs) have no guides or tools yet; tell the user and stop if asked to run them.
 
 ## Pick your guide
 
@@ -15,11 +15,11 @@ Read only the guide for your current task:
 
 ## Work on a stage
 
-- **Create the asset once:** run `glop add asset "Name" --asset-type TYPE --folder FOLDER --description "..."` (`glop choices asset-type` says which type to choose). Write in the description what the asset is for and how close the camera comes in play and in cutscenes (ask the user if unknown).
-- **Set tags:** use `--reference-set TAG` for the required **Reference set** tag, and `--tags TAG` for optional technique tags and `multi-part`, on `glop add asset` or later with `glop set NAME`. `glop choices reference-set` and `glop choices tags` say when to choose which. Because `--tags` replaces every tag outside **Reference set**, repeat `--tags` for every tag you want to keep each time (for example, `glop set NAME --tags organic --tags cloth --tags multi-part`). Tags pick the matching rules and suggested tools (suggestions, never bans).
-- **Say which step you mean:** on `glop hand-in`, always pass `--stage STAGE`, and pass `--part PART` whenever handing in a single part (without `--part`, the files count as the whole asset).
-- **Find tools:** `glop show NAME` lists those that fit the asset. Tools are optional aids. The stage rules, required validations and an independent review are mandatory.
+- **Create the asset once:** `glop add asset "Name" --asset-type TYPE --folder FOLDER --description "..."` (`glop choices asset-type`). Put in the description what the asset is for and how close the camera comes in play and cutscenes (ask the user if unknown).
+- **Set tags:** pass `--reference-set TAG` (required before Blockout approval) and optional `--tags TAG` (techniques and `multi-part`) on `glop add asset` or `glop set NAME` (`glop choices reference-set`, `glop choices tags`). `--tags` replaces every tag outside **Reference set**, so repeat it for every tag to keep (such as `--tags organic --tags cloth --tags multi-part`). Tags pick rules and suggested tools (suggestions, never bans).
+- **Inspect and use tools:** `glop show NAME` lists open steps, required validations, fitting tools and approved steps before; `glop show NAME --stage reference` lists all reference pictures (add `--fresh` while reviewing). Run `glop validation ID`, `glop tools ID` or `glop tool ID --help` for details. Tools are optional aids; stage rules, required validations and independent review are mandatory.
+- **Live files and hand-in:** name latest exports or local reference files with `glop live` so they show on the page. On `glop hand-in`, always pass `--stage STAGE`, and `--part PART` for a single part (without `--part`, files count as the whole asset).
 
 ## Review a stage
 
-Inspect the handed-in files before you read notes or earlier reviews: start with `glop show NAME --stage STAGE --fresh` (and `--part PART` for a part), and run it without `--fresh` only after your own look. Your guide says in which order to look and what counts as a fault.
+Never review files you made, edited or helped shape. Start with `glop show NAME --stage STAGE --fresh` (add `--part PART` for a part), which hides maker notes, results, comments and earlier reviews; run it without `--fresh` only after your own look. Read earlier reviews with `glop find --tab NAME/activity --kind review`, then save findings with `glop result` and your verdict with `glop review` for the revision you looked at (`glop help result`, `glop help review`). Your guide gives the look order and fault line.

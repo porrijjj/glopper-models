@@ -6,7 +6,7 @@ Read `references.md` for **Reference set** rules and `making.md` for shared shap
 
 ## What belongs
 
-Sculpt forms that catch light or change an edge at the closest camera distance written in `about` (play or cutscenes): lid folds, lip edges and corners, nostril rims, ear folds, knuckles, finger joints, nails and visible tendons; cloth folds, hems and collars; hair and fur shaped into locks and clumps; rounded edges, surface seams, steps and visible screws; bark ridges and leaf clumps.
+Sculpt forms that catch light or change an edge at the closest camera distance in the description (play or cutscenes): lid folds, lip edges and corners, nostril rims, ear folds, knuckles, finger joints, nails and visible tendons; cloth folds, hems and collars; hair and fur shaped into locks and clumps; rounded edges, surface seams, steps and visible screws; bark ridges and leaf clumps.
 
 Ask one question for every detail: does it change the outline, the fit, how the part bends, or how light falls at that distance? If not, leave it out. Fine detail waits for Materials: skin pores, fine skin lines, fabric weave, stitching, scratches, wood grain and anything painted.
 
@@ -14,7 +14,7 @@ How much work is needed depends on the asset. A background prop may need only ro
 
 ## Refining workflow
 
-1. **Start from approved files and review notes.** Keep the approved Blockout files untouched. `glop show NAME --stage reference` lists the pictures. List every note passed forward from Blockout reviews and fix them first, heaviest first. `glop show` lists them under the approved steps before; where two disagree, the whole asset's review counts. A review's suggested fix is only one way: aim at the picture, and inspect what the fix does to its neighbors. Save each round in a folder of its own (such as `refine-1/`, `refine-2/`) using the same file names, as in `making.md`.
+1. **Start from approved files and review notes.** Keep the approved Blockout files untouched. List every note passed forward from Blockout reviews and fix them first, heaviest first. `glop show` lists them under "Approved steps before"; where two disagree, the whole asset's review counts. A review's suggested fix is only one way: aim at the picture, and inspect what the fix does to its neighbors. Save each round in a folder of its own (such as `refine-1/`, `refine-2/`) using the same file names, as in `making.md`.
 2. **Gather close references where needed.** If the pictures do not show a detail clearly, gather a close reference for it. If you add or change Construction pictures or approved guesses in reference `notes.md`, update the Reference stage first so it is reviewed again (see `references.md`). A general study photo that leaves the design unchanged (such as how leather folds) needs no new Reference review: keep it with your working files and name it in the handoff note.
 3. **Plan flow before sculpting.** Decide which way forms run before adding them: folds from where cloth hangs, pulls or gathers; hair from its roots and parting; wrinkles across the way skin bends; bark along growth. Compare with a close picture first, since turning flow later means redoing it.
 4. **Sculpt medium forms all over before small ones.** Bring the whole part up together; do not finish one small spot while the rest is bare.
@@ -34,6 +34,6 @@ How much work is needed depends on the asset. A background prop may need only ro
 
 ## Before handoff
 
-Any 3D program works. The tools (`glop tool ID --help`) are optional aids: `clay-brush` (`move`, `swell`, `smooth`, `crease`, `keep`), `clay-from-shapes`, `turnaround-sheet` (close-ups lit from both sides, plus `--earlier` against Blockout), `picture-on-clay`, `part-contacts`, `turned-part`, `cross-sections`, `join-parts` and `file-summary`.
+Any 3D program works; `glop show` lists optional tools, including `glop tool clay-brush` (`move`, `swell`, `smooth`, `crease`, `keep`) and `glop tool turnaround-sheet` (close-ups lit from both sides, plus `--earlier` against Blockout).
 
-While you work, name your latest exports with `glop live`. Before handoff, confirm every shape is a closed surface in one plain clay material and still fits neighboring parts, and look at key parts and every place you changed at the closest camera distance, beside the clearest picture and the approved Blockout in one frame (`glop tool turnaround-sheet` with `--earlier`, `--around` and `--reference`). Hand in with `glop hand-in` using `--stage refine` (and `--part PART` for a part), with working source files passed as `--attachments` and a note in `--note` saying what waits for Materials. Hand in the joined whole asset (no `--part`) once its parts are approved.
+Before handoff, confirm every shape is a closed surface in one plain clay material and still fits neighboring parts, and look at key parts and every place you changed at the closest camera distance, beside the clearest picture and the approved Blockout in one frame (`glop tool turnaround-sheet` with `--earlier`, `--around` and `--reference`). Hand in with `glop hand-in --stage refine` (and `--part PART` for a part), passing working source files with `--attachments` and a note in `--note` saying what waits for Materials. Hand in the joined whole asset without `--part` once its parts are approved.

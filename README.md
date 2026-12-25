@@ -6,19 +6,19 @@ An extension of [glop](https://github.com/porrijjj/glop) for making and changing
 
 ## Install
 
-Type this in the folder of your project:
+In your project's folder, run:
 
 ~~~sh
 glop init
 glop install https://github.com/porrijjj/glop-models
 ~~~
 
-Leave out `glop init` when the folder is a glop project already. The second command also gets everything the tools need. There is no release yet.
+Leave out `glop init` when the folder is a glop project already. `glop install` also gets everything the tools need. Then run `glop guide models` for an agent, or `glop open` to see the project's page.
 
 ## What's inside
 
 - `extension.json` lists the asset types, tags, stages, validations and tools.
-- `guides/` holds five short guides: `start.md` is where the agent starts, `references.md` for gathering and reviewing references, `making.md` for making a Blockout, `refining.md` for making a Refinement and `reviewing.md` for reviewing Blockout or Refinement.
+- `guides/` holds five guides: `start.md` (`glop guide models`) and one each for references, Blockout, Refinement and reviewing.
 - `explained/` holds a short page with pictures for each validation and tool: what it shows and what to look for.
 - `tools/` holds the tools. Run them with `glop tool ID`.
 
