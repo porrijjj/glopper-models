@@ -530,7 +530,7 @@ def command(doc, models="+"):
     ap = options(doc)
     ap.add_argument("models", type=Path, nargs=models, metavar="MODEL.glb", help="several files are drawn together, in place")
     ap.add_argument("--out", type=Path, required=True, metavar="PICTURE.png")
-    ap.add_argument("--only", nargs="+", default=[], metavar="PART", help="leave out every other part")
+    ap.add_argument("--only", nargs="+", default=[], metavar="PART", help="leave out every other part. Give a part, group or file, or GROUP/PART where several groups have that part")
     return ap
 
 
