@@ -1,6 +1,6 @@
 """Compare a model's relative proportions and outline curves with one or more reference pictures, at any size, turn or side.
 
-python shape_comparison.py MODEL.glb --marks marks.json --yaw 90 --out shape.png [--elevation 10]
+glop tool shape-comparison MODEL.glb --marks marks.json --yaw 90 --out shape.png [--elevation 10]
 
 Use it when the pictures do not show one exact design, or when a curve looks off and a full overlay misses it. Mark the same
 few points on the model and in each picture. The tool turns and scales everything until two chosen points match, then compares

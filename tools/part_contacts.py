@@ -1,7 +1,7 @@
 """Find where parts overlap, touch or almost touch, and show the spots most worth a look first.
 
-python part_contacts.py BODY.glb COAT.glb STRAP.glb --out contacts.png [--near 0.02] [--page 2]
-python part_contacts.py MODEL.glb --out contacts.png [--only Coat Strap]
+glop tool part-contacts BODY.glb COAT.glb STRAP.glb --out contacts.png [--near 0.02] [--page 2]
+glop tool part-contacts MODEL.glb --out contacts.png [--only Coat Strap]
 
 With several files, each file counts as one part; with one file, each named part counts as one part. Only different parts
 are compared. Pass one part alone, or name it with --only, to compare the separate shapes inside it, even if they have no
@@ -383,7 +383,7 @@ def part_contacts(args, parts):
     if held := [f"{name} ({count})" for (_, name), count in inside.most_common() if count > 1]:
         facts.append(f"Shapes inside the same part are not compared: {listed(held)}. Add --only PART to compare the shapes inside one part.")
     if broken := [name for number, name in enumerate(names) if number not in solids]:
-        facts.append((f"Not measured (open or broken surface): {', '.join(broken)}. See file_summary.py.", TROUBLE))
+        facts.append((f"Not measured (open or broken surface): {', '.join(broken)}. See glop tool file-summary.", TROUBLE))
     if pages > 1:
         facts.append(f"Page {args.page} of {pages}." + (f" Add --page {args.page + 1} for the next pairs." if args.page < pages else ""))
     words, tiles = [f if isinstance(f, str) else f[0] for f in facts], []

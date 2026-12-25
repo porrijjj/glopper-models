@@ -1,11 +1,11 @@
 """Push, pull, swell, sink, crease or smooth local areas on a clay model you already have.
 
-python brush_clay.py MODEL.glb STROKES.json --out NEW.glb --show strokes.png
+glop tool clay-brush MODEL.glb STROKES.json --out NEW.glb --show strokes.png
 
-First look at the model: turnaround_sheet.py MODEL.glb --ruler --out turn.png. Find what is wrong and read its place off
+First look at the model: glop tool turnaround-sheet MODEL.glb --ruler --out turn.png. Find what is wrong and read its place off
 the ruler in that picture. Write a stroke there, run this and look at strokes.png. Then change a number and run it again.
 MODEL.glb is never changed, so strokes never add up, and the same strokes always give the same file.
-For a finer ruler, add --around X Y Z HEIGHT to turnaround_sheet.py. If you do not know a part's name, any unknown name lists them all.
+For a finer ruler, add --around X Y Z HEIGHT to glop tool turnaround-sheet. If you do not know a part's name, any unknown name lists them all.
 
     {"parts": {
        "Head": [
@@ -32,7 +32,7 @@ Each stroke has a name, "from", "at", "wide" and one of these:
             of "wide" gives a clear crease, and half that a light one. Shape the forms on both sides first (swell a cheek
             before creasing beside it), and do not smooth over a crease later (smoothing wipes it out). Where an open gap
             already exists (like between separate lips), no crease is needed. A long, very narrow line needs many triangles;
-            for straight seams on hard surfaces, cutting a thin hard shape out in build_clay.py is lighter.
+            for straight seams on hard surfaces, cutting a thin hard shape out in glop tool clay-from-shapes is lighter.
   smooth    Above 0, up to 1 for all the way. The clay around the stroke flows smoothly across it, filling dents and evening
             bumps. One place only (no path or "through"). Make "wide" a third wider than the dent; on a form that should bulge
             there, swell it a little afterwards.
@@ -62,7 +62,6 @@ Where it lands:
 
 If a stroke misses, or would push the clay through itself, nothing is saved. The message names it and says what to change.
 """
-import argparse
 import json
 import time
 from itertools import pairwise
@@ -75,7 +74,7 @@ from build_clay import curve, glb, known, numbers, opened, primitive, save
 from creases import normals_to_write
 from file_summary import misfits, textured
 from model import File, Part, Unreadable, facing, known_parts, unit
-from picture import VIEWS, Camera, angle, draw, mark, on_paper, page, ruler, start
+from picture import VIEWS, Camera, angle, draw, mark, on_paper, options, page, ruler, start
 from reference_overlay import SPOT
 from soft_clay import Clay, along, beside, between, blended, cast, gap, lifted, onto, sides, turned
 from surface import surface
@@ -323,7 +322,7 @@ def apply(clay, s, kept, say):
     deep = [np.linalg.norm(np.subtract(*ends), axis=1).max() * s["through"] for ends in lands]
     if s["does"] == "crease" and (long := sum(distances(front)[-1] * (1 + (most > 0)) for (front, _), most in zip(lands, deep)) / s["wide"]) > LONG:
         raise Unreadable(f'{s["where"]} is too long for how narrow it is, and would take minutes and far too many triangles. Make "wide" at least '
-                         f'{say(1.01 * long / LONG * s["wide"])}, or the path shorter. A straight seam is lighter as a thin hard shape cut out in build_clay.py.')
+                         f'{say(1.01 * long / LONG * s["wide"])}, or the path shorter. A straight seam is lighter as a thin hard shape cut out in glop tool clay-from-shapes.')
     times = 2 if s["does"] == "crease" else 8  # `pressed` evens out the ripples itself
     path, seeds = lands[0][0], [measured(clay, *ends, most > 0, s["wide"], times) for ends, most in zip(lands, deep)]
     wide = 1.25 * half if s["does"] == "smooth" else half  # it also needs the clay just outside
@@ -496,7 +495,7 @@ def brush(part, strokes, say):
     What a stroke did is its path, the points it reached, how far it moved them and `thinned`.
     """
     if (place := wrong(part, Clay(*part.welded))) is not None:
-        raise Unreadable(f"{part.name} already has a broken surface near {say(place)}. Repair it first. file_summary.py shows every spot.")
+        raise Unreadable(f"{part.name} already has a broken surface near {say(place)}. Repair it first. glop tool file-summary shows every spot.")
     # Shading that rounds off a sharp edge only fits large triangles. If it does not fit in the end, the strokes start again from shading that does.
     for shading in [None] if part.normals is None else [part.shading[part.whole], None]:
         states, landed, kept = [Clay(*part.welded, shading)], [], []
@@ -658,7 +657,7 @@ def brush_clay(model, source, out, picture=None):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = options(__doc__)
     ap.add_argument("model", type=Path, metavar="MODEL.glb")
     ap.add_argument("strokes", type=Path, metavar="STROKES.json")
     ap.add_argument("--out", type=Path, required=True, metavar="NEW.glb")

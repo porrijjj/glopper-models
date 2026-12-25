@@ -5,6 +5,7 @@ Elevation is how far the camera is raised: 90 looks straight down.
 """
 import argparse
 import json
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -519,9 +520,14 @@ def length(meters, digits=3):
     return f"{whole}.{rest.rstrip('0')}".rstrip(".") + f" {unit}"
 
 
+def options(doc):
+    """A tool's help and its options. Its name is what people type to run it, as the help shows it."""
+    return argparse.ArgumentParser(re.search(r"^glop tool [\w-]+", doc, re.M)[0], description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+
+
 def command(doc, models="+"):
     """The options every tool shares."""
-    ap = argparse.ArgumentParser(description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = options(doc)
     ap.add_argument("models", type=Path, nargs=models, metavar="MODEL.glb", help="several files are drawn together, in place")
     ap.add_argument("--out", type=Path, required=True, metavar="PICTURE.png")
     ap.add_argument("--only", nargs="+", default=[], metavar="PART", help="leave out every other part")

@@ -1,9 +1,9 @@
 """Draw a model from all around, above and below, at one scale, or beside earlier versions in the same frame.
 
-python turnaround_sheet.py MODEL.glb --out turn.png [--angle YAW ELEVATION]
-python turnaround_sheet.py MODEL.glb --around 0.1 0.45 0.2 0.25 --out elbow.png [--angle 40 10 --angle 130 15]
-python turnaround_sheet.py ROUND-3.glb --earlier ROUND-1.glb --earlier ROUND-2.glb --out rounds.png [--angle 40 10]
-python turnaround_sheet.py NEW.glb --earlier BLOCKOUT.glb --around 0.1 0.45 0.2 0.25 --out beside.png
+glop tool turnaround-sheet MODEL.glb --out turn.png [--angle YAW ELEVATION]
+glop tool turnaround-sheet MODEL.glb --around 0.1 0.45 0.2 0.25 --out elbow.png [--angle 40 10 --angle 130 15]
+glop tool turnaround-sheet ROUND-3.glb --earlier ROUND-1.glb --earlier ROUND-2.glb --out rounds.png [--angle 40 10]
+glop tool turnaround-sheet NEW.glb --earlier BLOCKOUT.glb --around 0.1 0.45 0.2 0.25 --out beside.png
        --reference front.png --reference-around 412 233 180 --yaw 0 [--elevation 0]
 
 Yaw 0 is the front and 90 is the model's own left side. Elevation 90 looks straight down.
@@ -17,8 +17,8 @@ A reference picture beside a close-up (--reference, with --around; --earlier and
 
   1. --around says which part of the model to show, and --reference-around the same part of the picture: its center pixel
      and height, in the picture's own pixels. Omit --reference-around if the picture already shows only that part.
-  2. --yaw and --elevation say which angle the picture is seen from. For an angled picture, reference_overlay.py with
-     --marks and --around finds that angle and prints all of these options to copy and paste. Without marks, go by eye
+  2. --yaw and --elevation say which angle the picture is seen from. For an angled picture, glop tool reference-overlay
+     with --marks and --around finds that angle and prints all of these options to copy and paste. Without marks, go by eye
      and adjust.
   3. If the part looks larger or smaller in the picture than in the clay, adjust the height after --reference-around.
 

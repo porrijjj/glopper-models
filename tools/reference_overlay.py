@@ -1,12 +1,12 @@
 """Compare a model with one or more reference pictures from the same camera.
 
-python reference_overlay.py MODEL.glb --marks marks.json --out match.png
-python reference_overlay.py --marks marks.json --out camera.png
-python reference_overlay.py MODEL.glb --reference front.png --yaw 0 --out match-front.png
+glop tool reference-overlay MODEL.glb --marks marks.json --out match.png
+glop tool reference-overlay --marks marks.json --out camera.png
+glop tool reference-overlay MODEL.glb --reference front.png --yaw 0 --out match-front.png
 
 Find the camera with --marks (normal way):
 
-  1. Render a clay sheet with turnaround_sheet.py (saved sheets remember their cameras and parts). Use the uncropped
+  1. Render a clay sheet with glop tool turnaround-sheet (saved sheets remember their cameras and parts). Use the uncropped
      photo, as cropping bends the camera; zoom in with --around instead.
   2. Pick 8 or more firm points visible in both (such as eye corners, nose tip, chin, ear lobe or corners of a
      machine), spread across width, height and depth. Avoid hair or fur.
@@ -47,7 +47,7 @@ Roll and perspective stay off unless the marks clearly call for them. Pass --yaw
 keep a value fixed. Red warnings flag an unreliable camera or marks that no single camera can explain. With --only,
 the whole model still finds the camera.
 
-depth_map.py finds the camera from the same marks file. shape_comparison.py reads it too, but needs "base" in it (two
+glop tool depth-map finds the camera from the same marks file. glop tool shape-comparison reads it too, but needs "base" in it (two
 of the points) and the camera's --yaw and --elevation, as printed here.
 
 Trace inner lines (brow, lids, lips, nostril wings, jaw) on the reference and pass --lines LINES.json to draw them on
