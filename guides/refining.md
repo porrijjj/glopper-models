@@ -27,7 +27,7 @@ How much work is needed depends on the asset. A background prop may need only ro
 
 ## Techniques
 
-- **Organic:** on faces, watch how lids wrap the eyeball as the head turns, keep volume and clean corners on the lips, and preserve the reference expression. Shape muscles running from one attachment to the other, not as separate bumps. Inspect every join closely on small attachments such as claws, nails and leaves.
+- **Organic:** on faces, watch how lids wrap the eyeball as the head turns, keep volume and clean corners on the lips, and preserve the reference expression. Shape muscles running from one attachment to the other, not as separate bumps. For solid hair or fur, let the picture set the lock size: where it shows finer locks or clumps, replace the big Blockout ones inside the same outer volume with smaller overlapping ones that follow the root flow, bend, split, vary in width and end in tips that break the outline (grooves or thin cords on a big lock do not make it smaller). Inspect every join closely on small attachments such as claws, nails and leaves.
 - **Hard surface:** edge widths follow size and use, and matching edges keep the same width everywhere. Give hidden pins, posts and supports a thickness that could really hold their part: a paper-thin one shows as a line or loose blade up close, and no tool warns about it. Straight seams are lighter to cut with a thin hard shape in `glop tool clay-from-shapes` than to brush.
 - **Cloth:** find what holds the cloth, let it hang, then follow pulls and gathers, letting folds fade as they leave. Keep wall thickness even.
 - **Cards:** shape locks, clumps or leaf groups with their main flow and gaps. Single strands and individual leaves wait for the cards.
