@@ -6,7 +6,8 @@ glopper tool depth-map MODEL.glb --reference front.png --yaw 0 --estimate depth-
 Line up the model with glopper tool reference-overlay first, then use the same options here.
 
 --depth takes a gray depth picture of the reference made by any program, with near things bright.
---estimate makes one on this computer with Depth Anything V2 Small. It needs ONNX Runtime, which does not come with this tool.
+--estimate makes one on this computer with Depth Anything V2 Small. It does not work
+on Macs with an Intel processor.
 
 Depth read from a picture is a guess, so even a matching model shows false marks, and uniform flatness
 will not show up. Gray means there is not enough clear surface to compare. Marks that move or fade after
@@ -84,7 +85,7 @@ def estimate(picture, path, download=False):
     try:
         import onnxruntime
     except ImportError:
-        raise Unreadable("--estimate needs ONNX Runtime, which does not come with this tool. Pass a depth picture with --depth instead.") from None
+        raise Unreadable("--estimate needs ONNX Runtime, which has no version for this computer. Pass a depth picture with --depth instead.") from None
     onnxruntime.disable_telemetry_events()  # for versions that do not know the setting above
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2) // 2))  # leaves the computer usable

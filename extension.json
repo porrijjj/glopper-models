@@ -155,7 +155,7 @@
     {
       "id": "references-agree",
       "name": "References fit and agree",
-      "proves": "The reviewer confirms the reference set matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), traced for one-sided features by the subject's own left and right, and compared against real photos for real subjects.",
+      "proves": "The reference set matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), traced for one-sided features by the subject's own left and right, and compared against real photos for real subjects.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],
@@ -170,7 +170,7 @@
     {
       "id": "looks-like-reference",
       "name": "Looks like the reference",
-      "proves": "The reviewer confirms the model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view.",
+      "proves": "The model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "on": ["whole", "part"],
@@ -185,7 +185,7 @@
     {
       "id": "holds-through-turn",
       "name": "Holds volume through turn",
-      "proves": "The reviewer confirms the volume and sculpted forms read right all around, from a raised angle, and from an angle chosen after handoff.",
+      "proves": "The volume and sculpted forms read right all around, from a raised angle, and from an angle chosen after handoff.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "on": ["whole", "part"],
