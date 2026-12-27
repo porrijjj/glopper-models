@@ -2,10 +2,11 @@
 name = "glopper-models"
 version = "0"
 description = "What the tools in this folder need"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.15" # ONNX Runtime has no version for 3.15 yet
 dependencies = [
     "manifold3d>=3.5,<4",
     "numpy>=2.5.5",
+    "onnxruntime>=1.32 ; sys_platform != 'darwin' or platform_machine == 'arm64'", # for the depth map's --estimate, not on Intel Macs
     "pillow>=10.1",
 ]
 

@@ -10,10 +10,10 @@ First install [Glopper](https://github.com/porrijjj/glopper) (its README says ho
 
 ~~~sh
 glopper init
-glopper install https://github.com/porrijjj/glopper-models
+glopper install https://github.com/porrijjj/glopper-models/archive/refs/heads/main.zip
 ~~~
 
-Leave out `glopper init` when the folder is a Glopper project already. `glopper install` also gets everything the tools need. Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+Leave out `glopper init` when the folder is a Glopper project already. Until there is a release, install from the ZIP address above (the bare repo address is refused); `glopper install` also gets everything the tools need. To update once `main` moves on, run that `glopper install` command again with `--replace` at the end (without `--replace` it is refused). Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
 
 ## Extend it
 
