@@ -13,7 +13,7 @@ glopper init
 glopper install https://github.com/porrijjj/glopper-models/archive/refs/heads/main.zip
 ~~~
 
-Leave out `glopper init` when the folder is a Glopper project already. There is no release yet, so this installs the newest state of `main`, with everything the tools need. The project remembers that exact state. Once `main` has moved on, `glopper install` alone is refused; run the whole command again with `--replace` at the end, also to update. Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+Leave out `glopper init` when the folder is a Glopper project already. Until there is a release, install from the ZIP address above (the bare repo address is refused); `glopper install` also gets everything the tools need. To update once `main` moves on, run that `glopper install` command again with `--replace` at the end (without `--replace` it is refused). Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
 
 ## Extend it
 

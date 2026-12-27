@@ -1,6 +1,6 @@
 # Make a Refinement
 
-Refinement comes after whole-asset Blockout approval. Glopper already opens a part's Refinement once that part's Blockout is approved, so check that the whole asset's Blockout is done too. Over the approved big masses, sculpt medium and small forms in the same plain, closed clay with more triangles. Next come Game mesh and Materials.
+Refinement comes after whole-asset Blockout approval; Glopper opens a part's Refinement as soon as that part's Blockout is approved, so confirm the whole asset's Blockout is approved too. Over the approved big masses, sculpt medium and small forms in the same plain, closed clay with more triangles. Next come Game mesh and Materials.
 
 Read `references.md` for **Reference set** rules and `making.md` for shared shaping and file rules.
 
@@ -36,4 +36,4 @@ Work follows the asset: a background prop may need only rounded edges; say so pl
 
 Any 3D program works; `glopper show` lists optional tools, including `glopper tool clay-brush` (`move`, `swell`, `smooth`, `crease`, `keep`) and `glopper tool turnaround-sheet` (two-sided close-ups, `--earlier` against Blockout).
 
-Before handoff, confirm every shape is closed plain clay that still fits neighboring parts, and inspect key parts and every edited spot at the closest camera distance beside the clearest pictures and approved Blockout in one frame (`glopper tool turnaround-sheet` with `--earlier`, `--around` and `--marks`). Hand in with `glopper hand-in --stage refine` (`--part PART` for a part), passing working source files with `--attachments` and what waits for Materials in `--note`. Once every part is approved, join the approved part files and hand in the whole asset without `--part`, and again after any later change to a part (`making.md`).
+Before handoff, confirm every shape is closed plain clay that still fits neighboring parts, and inspect key parts and every edited spot at the closest camera distance beside the clearest pictures and approved Blockout in one frame (`glopper tool turnaround-sheet` with `--earlier`, `--around` and `--marks`). Hand in with `glopper hand-in --stage refine` (`--part PART` for a part), passing working source files with `--attachments` and what waits for Materials in `--note`. Once every part is approved, join the approved part files and hand in the whole without `--part`, and repeat both after any later approved change to a part (`making.md`).
