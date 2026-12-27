@@ -1,42 +1,27 @@
 {
-  "format": 3,
+  "format": 1,
   "id": "models",
   "name": "Models",
-  "types": [
+  "version": "0.0.0",
+  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, or reviewing a 3D model handoff.",
+  "needs": [{ "id": "glopper", "version": "0.0.0" }],
+  "guide": "guides/start.md",
+  "asset_types": [
     {
       "id": "static-mesh",
       "name": "Static mesh",
       "about": "A model without a skeleton, such as a prop, a weapon or a structure. Runs from Reference to LODs.",
-      "stages": [
-        "reference",
-        "blockout",
-        "refine",
-        "mesh",
-        "surface",
-        "lod"
-      ],
-      "optional": [
-        "lod"
-      ]
+      "stages": ["reference", "blockout", "refine", "mesh", "surface", "lod"],
+      "optional": ["lod"],
+      "approval": { "by": ["agent", "person"], "open_results": "block" }
     },
     {
       "id": "skeletal-mesh",
       "name": "Skeletal mesh",
       "about": "A model that bends or moves with a skeleton, such as a character or a creature. Adds Rigging and Animation.",
-      "stages": [
-        "reference",
-        "blockout",
-        "refine",
-        "mesh",
-        "surface",
-        "rig",
-        "animation",
-        "lod"
-      ],
-      "optional": [
-        "animation",
-        "lod"
-      ]
+      "stages": ["reference", "blockout", "refine", "mesh", "surface", "rig", "animation", "lod"],
+      "optional": ["animation", "lod"],
+      "approval": { "by": ["agent", "person"], "open_results": "block" }
     }
   ],
   "stages": [
@@ -54,9 +39,7 @@
       "goal": "Match the silhouette and distribution of volume through the turn.",
       "done": "Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures, decoration or fine surface detail; forms that carry likeness at the closest camera distance belong in Blockout.",
       "holds": "one",
-      "requires": [
-        "reference-set"
-      ]
+      "requires": ["reference-set"]
     },
     {
       "id": "refine",
@@ -113,86 +96,59 @@
       "id": "turnaround-views",
       "name": "Turnaround views",
       "about": "Pictures of one design with two or more straight views (such as front and side, front and back, or side and top), including a generated turnaround or a sheet with slight disagreements where notes say which view wins for each size, so outlines lay over each other directly. Choose Angled views when there are fewer than two straight views, Unrelated views when several individuals guide proportions together, or Single view when you have only one view.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
       "group": "reference-set"
     },
     {
       "id": "angled-views",
       "name": "Angled views",
       "about": "Two or more pictures of the same single subject without two straight views; the pose may differ between pictures, and the camera must be worked out before comparing outlines. Choose Turnaround views once two or more straight views exist, Unrelated views when the pictures show different individuals, or Single view when you have only one view.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
       "group": "reference-set"
     },
     {
       "id": "unrelated-views",
       "name": "Unrelated views",
       "about": "Two or more pictures of different individuals of the same animal, plant or natural form guiding proportions together, where no single outline matches, so you compare relative proportions and curves and note which picture leads for each feature. Choose Turnaround views or Angled views when every picture shows one subject, or Single view when you have only one. Clearly different designs still need one chosen design (with the rest marked Vibe), and an invented creature needs a design picture first.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
       "group": "reference-set"
     },
     {
       "id": "single-view",
       "name": "Single view",
       "about": "Only one view of the subject, so that view is compared directly while depth and hidden sides are recorded as chosen guesses a modeler can shape. Choose Turnaround views, Angled views or Unrelated views whenever two or more views set the whole asset's proportions.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
       "group": "reference-set"
     },
     {
       "id": "organic",
       "name": "Organic",
       "about": "Rounded, living or soft forms shaped by volume and continuous curves, compared through named landmarks, profile lines and the forms between them (such as people, animals, trunks or cushions).",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ]
+      "types": ["static-mesh", "skeletal-mesh"]
     },
     {
       "id": "hard-surface",
       "name": "Hard surface",
       "about": "Rigid forms built around exact sizes, flat planes, crisp edges and parts that fit or move against each other with clean clearances (such as machines, props or buildings).",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ]
+      "types": ["static-mesh", "skeletal-mesh"]
     },
     {
       "id": "cloth",
       "name": "Cloth",
       "about": "Thin closed sheets that drape, hang or fold over a surface underneath, requiring even wall thickness and clearance so nothing pokes through.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ]
+      "types": ["static-mesh", "skeletal-mesh"]
     },
     {
       "id": "cards",
       "name": "Cards",
       "about": "Hair, fur or leaves that will become flat cards in the game mesh, so Blockout shapes the bare form first and then the solid outer volume the cards must fill, and Refinement gives that volume its main locks, clumps and gaps. Hair or leaves that stay solid shapes, such as sculpted clumps or a stylized hairdo, do not need this tag.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ]
+      "types": ["static-mesh", "skeletal-mesh"]
     },
     {
       "id": "multi-part",
       "name": "Multi-part",
       "about": "The asset has parts that are made and reviewed separately and must fit together.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ]
+      "types": ["static-mesh", "skeletal-mesh"]
     }
   ],
   "validations": [
@@ -200,195 +156,90 @@
       "id": "references-agree",
       "name": "References fit and agree",
       "proves": "The reviewer confirms the reference set matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), traced for one-sided features by the subject's own left and right, and compared against real photos for real subjects.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "reference"
-      ],
-      "on": [
-        "whole",
-        "part"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["reference"],
+      "on": ["whole", "part"],
       "required": true,
       "evidence": true,
       "files": [
-        {
-          "path": "explained/references-agree.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/ref-agree-and-flip.png",
-          "name": "Matching vs flipped scarf"
-        },
-        {
-          "path": "explained/ref-missing-views.png",
-          "name": "Front only vs all sides"
-        }
+        { "path": "explained/references-agree.md", "name": "How it works" },
+        { "path": "explained/ref-agree-and-flip.png", "name": "Matching vs flipped scarf" },
+        { "path": "explained/ref-missing-views.png", "name": "Front only vs all sides" }
       ]
     },
     {
       "id": "looks-like-reference",
       "name": "Looks like the reference",
       "proves": "The reviewer confirms the model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "on": [
-        "whole",
-        "part"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "on": ["whole", "part"],
       "required": true,
       "evidence": true,
       "files": [
-        {
-          "path": "explained/looks-like-reference.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/looks-good-and-off.png",
-          "name": "Good vs off proportions"
-        },
-        {
-          "path": "explained/looks-same-height-wrong-feel.png",
-          "name": "Same box, shifted mass"
-        }
+        { "path": "explained/looks-like-reference.md", "name": "How it works" },
+        { "path": "explained/looks-good-and-off.png", "name": "Good vs off proportions" },
+        { "path": "explained/looks-same-height-wrong-feel.png", "name": "Same box, shifted mass" }
       ]
     },
     {
       "id": "holds-through-turn",
       "name": "Holds volume through turn",
       "proves": "The reviewer confirms the volume and sculpted forms read right all around, from a raised angle, and from an angle chosen after handoff.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "on": [
-        "whole",
-        "part"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "on": ["whole", "part"],
       "required": true,
       "evidence": true,
       "files": [
-        {
-          "path": "explained/holds-through-turn.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/turn-good-and-bad.png",
-          "name": "Round vs boxy turn"
-        },
-        {
-          "path": "explained/turn-surprise-angles.png",
-          "name": "Raised and back angles"
-        }
+        { "path": "explained/holds-through-turn.md", "name": "How it works" },
+        { "path": "explained/turn-good-and-bad.png", "name": "Round vs boxy turn" },
+        { "path": "explained/turn-surprise-angles.png", "name": "Raised and back angles" }
       ]
     },
     {
       "id": "closed-surface",
       "name": "Closed surface",
       "proves": "Every shape is a closed surface, including thin sheets, with no holes, folded faces, flipped faces or surfaces passing through themselves. Separate shapes may overlap.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "on": [
-        "whole",
-        "part"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "on": ["whole", "part"],
       "required": true,
       "evidence": true,
       "files": [
-        {
-          "path": "explained/closed-surface.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/closed-good-and-broken.png",
-          "name": "Closed vs broken surface"
-        },
-        {
-          "path": "explained/closed-thin-sheet-closeup.png",
-          "name": "Thick vs paper-thin scarf"
-        }
+        { "path": "explained/closed-surface.md", "name": "How it works" },
+        { "path": "explained/closed-good-and-broken.png", "name": "Closed vs broken surface" },
+        { "path": "explained/closed-thin-sheet-closeup.png", "name": "Thick vs paper-thin scarf" }
       ]
     },
     {
       "id": "plain-clay",
       "name": "Plain clay",
       "proves": "The entire model uses one neutral, opaque clay material with no textures or painted color.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "on": [
-        "whole",
-        "part"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "on": ["whole", "part"],
       "required": true,
       "evidence": true,
       "files": [
-        {
-          "path": "explained/plain-clay.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/clay-plain-and-painted.png",
-          "name": "Plain vs painted clay"
-        }
+        { "path": "explained/plain-clay.md", "name": "How it works" },
+        { "path": "explained/clay-plain-and-painted.png", "name": "Plain vs painted clay" }
       ]
     },
     {
       "id": "fits-neighbors",
       "name": "Fits neighboring parts",
       "proves": "Contacts and gaps where parts meet match the reference.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "tags": [
-        "multi-part"
-      ],
-      "on": [
-        "whole"
-      ],
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "tags": ["multi-part"],
+      "on": ["whole"],
       "required": true,
       "evidence": true,
       "files": [
-        {
-          "path": "explained/fits-neighbors.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/neighbors-good-and-bad.png",
-          "name": "Clean vs poor fit"
-        },
-        {
-          "path": "explained/neighbors-slice.png",
-          "name": "Gap and buried overlap"
-        }
+        { "path": "explained/fits-neighbors.md", "name": "How it works" },
+        { "path": "explained/neighbors-good-and-bad.png", "name": "Clean vs poor fit" },
+        { "path": "explained/neighbors-slice.png", "name": "Gap and buried overlap" }
       ]
     }
   ],
@@ -397,388 +248,213 @@
       "id": "clay-from-shapes",
       "name": "Clay from shapes",
       "use": "Turns a short list of soft and hard shapes into a closed, plain clay model with separate parts. Use it as one way to shape a Blockout or cut crisp hard-surface details in Refinement by adjusting dimensions and re-running until the silhouette and volume match.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/build_clay.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "SOURCE.json --out MODEL.glb",
       "files": [
-        {
-          "path": "explained/clay-from-shapes.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/clay-shapes-to-penguin.png",
-          "name": "Shapes to blended clay"
-        },
-        {
-          "path": "explained/clay-soft-and-hard.png",
-          "name": "Soft blend and hard cut"
-        }
-      ]
+        { "path": "explained/clay-from-shapes.md", "name": "How it works" },
+        { "path": "explained/clay-shapes-to-penguin.png", "name": "Shapes to blended clay" },
+        { "path": "explained/clay-soft-and-hard.png", "name": "Soft blend and hard cut" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/build_clay.py"]
     },
     {
       "id": "clay-brush",
       "name": "Clay brush",
       "use": "Pushes, pulls, swells, sinks or smooths local spots with a soft edge, or presses sharp creases and pinches sharp ridges along a path, on a plain clay model while leaving the rest untouched. Use it to fix small local faults (like a dent or flat cheek) or to sculpt folds, wrinkles, seams and crisp plane edges without reshaping the whole model; for wrong overall proportions or straight seams on hard surfaces, reshape or cut in Clay from shapes.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/brush_clay.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb STROKES.json --out NEW.glb --show strokes.png",
       "files": [
-        {
-          "path": "explained/clay-brush.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/brush-belly-before-after.png",
-          "name": "Belly before and after"
-        },
-        {
-          "path": "explained/brush-falloff-and-reach.png",
-          "name": "Soft fade and reach"
-        },
-        {
-          "path": "explained/brush-crease.png",
-          "name": "Scarf fold and sharp ridge"
-        },
-        {
-          "path": "explained/brush-cannot-fix-boxy.png",
-          "name": "Rounder, but lumpy"
-        }
-      ]
+        { "path": "explained/clay-brush.md", "name": "How it works" },
+        { "path": "explained/brush-belly-before-after.png", "name": "Belly before and after" },
+        { "path": "explained/brush-falloff-and-reach.png", "name": "Soft fade and reach" },
+        { "path": "explained/brush-crease.png", "name": "Scarf fold and sharp ridge" },
+        { "path": "explained/brush-cannot-fix-boxy.png", "name": "Rounder, but lumpy" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/brush_clay.py"]
     },
     {
       "id": "turnaround-sheet",
       "name": "Turnaround sheet",
       "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red and optional per-part colors. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/turnaround_sheet.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
       "files": [
-        {
-          "path": "explained/turnaround-sheet.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/turnaround-penguin.png",
-          "name": "Full turnaround sheet"
-        },
-        {
-          "path": "explained/turnaround-flipped-closeup.png",
-          "name": "Flipped faces in red"
-        },
-        {
-          "path": "explained/turnaround-two-lights.png",
-          "name": "Close-up lit from left and right"
-        },
-        {
-          "path": "explained/turnaround-reference.png",
-          "name": "Reference beside earlier and newest rounds"
-        }
-      ]
+        { "path": "explained/turnaround-sheet.md", "name": "How it works" },
+        { "path": "explained/turnaround-penguin.png", "name": "Full turnaround sheet" },
+        { "path": "explained/turnaround-flipped-closeup.png", "name": "Flipped faces in red" },
+        { "path": "explained/turnaround-two-lights.png", "name": "Close-up lit from left and right" },
+        { "path": "explained/turnaround-reference.png", "name": "Reference beside earlier and newest rounds" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/turnaround_sheet.py"]
     },
     {
       "id": "reference-overlay",
       "name": "Reference overlay",
       "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. Use it to find a picture's camera for any tool, to compare outlines and inner lines on one exact design, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/reference_overlay.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --out match.png",
       "files": [
-        {
-          "path": "explained/reference-overlay.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/overlay-real-catch.png",
-          "name": "Model over reference"
-        },
-        {
-          "path": "explained/overlay-two-spots.png",
-          "name": "Whole fit vs two spots"
-        }
-      ]
+        { "path": "explained/reference-overlay.md", "name": "How it works" },
+        { "path": "explained/overlay-real-catch.png", "name": "Model over reference" },
+        { "path": "explained/overlay-two-spots.png", "name": "Whole fit vs two spots" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/reference_overlay.py"]
     },
     {
       "id": "picture-on-clay",
       "name": "Picture on clay",
       "use": "Lays one or more reference pictures onto the clay from their own cameras (using the same marks file or manual camera as Reference overlay) and turns the clay, showing bare clay beside the colored clay at every angle; only clay the picture can see gets color. Use it only after inspecting bare clay, to separate missing color from wrong shape when gray clay makes a face or form feel off; it never confirms a shape, because a picture's shadows and lines can hide wrong clay. Choose Reference overlay to compare outlines and inner lines, or Depth map to look for interior volume faults.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/picture_on_clay.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --out picture-on-clay.png",
       "files": [
-        {
-          "path": "explained/picture-on-clay.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/worn-penguin.png",
-          "name": "Bare clay and clay with the picture"
-        },
-        {
-          "path": "explained/worn-hides-fault.png",
-          "name": "Picture hiding a sunken belly"
-        }
-      ]
+        { "path": "explained/picture-on-clay.md", "name": "How it works" },
+        { "path": "explained/worn-penguin.png", "name": "Bare clay and clay with the picture" },
+        { "path": "explained/worn-hides-fault.png", "name": "Picture hiding a sunken belly" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/picture_on_clay.py"]
     },
     {
       "id": "shape-comparison",
       "name": "Shape comparison",
       "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; to find a picture's camera first, use Reference overlay.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/shape_comparison.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --yaw 90 --out shape.png",
       "files": [
-        {
-          "path": "explained/shape-comparison.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/shape-overlay-noise.png",
-          "name": "Noisy overlay across penguins"
-        },
-        {
-          "path": "explained/shape-penguin-catch.png",
-          "name": "Real faults across three penguins"
-        },
-        {
-          "path": "explained/shape-curve-on-same-design.png",
-          "name": "Soft corner missed by overlay"
-        }
-      ]
+        { "path": "explained/shape-comparison.md", "name": "How it works" },
+        { "path": "explained/shape-overlay-noise.png", "name": "Noisy overlay across penguins" },
+        { "path": "explained/shape-penguin-catch.png", "name": "Real faults across three penguins" },
+        { "path": "explained/shape-curve-on-same-design.png", "name": "Soft corner missed by overlay" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/shape_comparison.py"]
     },
     {
       "id": "depth-map",
       "name": "Depth map",
       "use": "Compares depth guessed from one reference picture with the model's depth from the same camera (accepting the same --marks camera match or manual angles as Reference overlay), coloring where large and small forms stick out or sink in too far relative to nearby clay. Use it as a hint to spot interior volume faults an outline misses, then inspect them by eye from another angle.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "tags": [
-        "turnaround-views",
-        "angled-views",
-        "single-view"
-      ],
-      "script": "tools/depth_map.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "tags": ["turnaround-views", "angled-views", "single-view"],
       "args": "MODEL.glb --reference PICTURE --yaw 0 --depth DEPTH_PICTURE --out depth-front.png",
       "files": [
-        {
-          "path": "explained/depth-map.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/depth-real-catch.png",
-          "name": "Sunken belly"
-        },
-        {
-          "path": "explained/depth-false-marks.png",
-          "name": "False marks on good clay"
-        },
-        {
-          "path": "explained/depth-after-edit.png",
-          "name": "Before and after edit"
-        }
-      ]
+        { "path": "explained/depth-map.md", "name": "How it works" },
+        { "path": "explained/depth-real-catch.png", "name": "Sunken belly" },
+        { "path": "explained/depth-false-marks.png", "name": "False marks on good clay" },
+        { "path": "explained/depth-after-edit.png", "name": "Before and after edit" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/depth_map.py"]
     },
     {
       "id": "cross-sections",
       "name": "Cross sections",
       "use": "Slices through the model at chosen planes and draws each cut at one scale with one color per part. Use it to inspect wall thickness, hidden overlaps and gaps between neighboring parts.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/cross_sections.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --out sections.png",
       "files": [
-        {
-          "path": "explained/cross-sections.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/sections-penguin.png",
-          "name": "Slice guide and cuts"
-        },
-        {
-          "path": "explained/sections-faults.png",
-          "name": "Overlap, gap and hole"
-        }
-      ]
+        { "path": "explained/cross-sections.md", "name": "How it works" },
+        { "path": "explained/sections-penguin.png", "name": "Slice guide and cuts" },
+        { "path": "explained/sections-faults.png", "name": "Overlap, gap and hole" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/cross_sections.py"]
     },
     {
       "id": "join-parts",
       "name": "Join parts",
       "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "tags": [
-        "multi-part"
-      ],
-      "script": "tools/join_parts.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "tags": ["multi-part"],
       "args": "PART.glb OTHER.glb --out WHOLE.glb",
       "files": [
-        {
-          "path": "explained/join-parts.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/join-penguin.png",
-          "name": "Separate parts and the joined file"
-        }
-      ]
+        { "path": "explained/join-parts.md", "name": "How it works" },
+        { "path": "explained/join-penguin.png", "name": "Separate parts and the joined file" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/join_parts.py"]
     },
     {
       "id": "part-contacts",
       "name": "Part contacts",
       "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/part_contacts.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --out contacts.png",
       "files": [
-        {
-          "path": "explained/part-contacts.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/contacts-penguin.png",
-          "name": "Contacts up close and cut open"
-        },
-        {
-          "path": "explained/contacts-colors.png",
-          "name": "One color per part"
-        }
-      ]
+        { "path": "explained/part-contacts.md", "name": "How it works" },
+        { "path": "explained/contacts-penguin.png", "name": "Contacts up close and cut open" },
+        { "path": "explained/contacts-colors.png", "name": "One color per part" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/part_contacts.py"]
     },
     {
       "id": "turned-part",
       "name": "Turned part",
       "use": "Turns named parts around a pin and shows them at rest and turned, with close-ups and slices where free clay cuts a neighbor or a buried flat end pulls out, giving the first angle (exact when parts are apart at rest), how deep and where. Use it before rigging to find how far a joint can go and whether a part jams, cuts a neighbor or opens a gap; it can also draw a rough bend on one continuous surface (such as an arm or neck) only to look at, measuring nothing. It never changes the model and leaves the verdict to the reviewer; for contacts at rest, use Part contacts.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/turned_part.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --turn PART --pin PIN --by DEGREES --out turned.png",
       "files": [
-        {
-          "path": "explained/turned-part.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/turned-flipper.png",
-          "name": "Flipper raised until it cuts in"
-        },
-        {
-          "path": "explained/turned-overlap-at-rest.png",
-          "name": "Overlap at rest vs a new cut"
-        },
-        {
-          "path": "explained/turned-bend.png",
-          "name": "Rough bend on one surface"
-        }
-      ]
+        { "path": "explained/turned-part.md", "name": "How it works" },
+        { "path": "explained/turned-flipper.png", "name": "Flipper raised until it cuts in" },
+        { "path": "explained/turned-overlap-at-rest.png", "name": "Overlap at rest vs a new cut" },
+        { "path": "explained/turned-bend.png", "name": "Rough bend on one surface" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/turned_part.py"]
     },
     {
       "id": "file-summary",
       "name": "File summary",
       "use": "Reads the model file to report dimensions, triangle count, parts, surface closure, crossing faces, shading normals and clay material, marking problem spots in red on a render. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count.",
-      "types": [
-        "static-mesh",
-        "skeletal-mesh"
-      ],
-      "stages": [
-        "blockout",
-        "refine"
-      ],
-      "script": "tools/file_summary.py",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --out summary.png",
       "files": [
-        {
-          "path": "explained/file-summary.md",
-          "name": "How it works"
-        },
-        {
-          "path": "explained/summary-clean.png",
-          "name": "Clean summary"
-        },
-        {
-          "path": "explained/summary-faulty.png",
-          "name": "Faulty summary"
-        }
-      ]
+        { "path": "explained/file-summary.md", "name": "How it works" },
+        { "path": "explained/summary-clean.png", "name": "Clean summary" },
+        { "path": "explained/summary-faulty.png", "name": "Faulty summary" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/file_summary.py"]
     }
   ],
-  "approval": {
-    "by": [
-      "agent",
-      "person"
-    ],
-    "open_results": "block"
+  "prepare": [{ "run": ["uv", "sync", "--project", "./tools", "--locked"], "lock": "tools/uv.lock" }],
+  "programs": {
+    "uv": {
+      "version": "0.14.0",
+      "windows-x64": {
+        "get": "https://files.pythonhosted.org/packages/bf/58/06a44d31faa6c149eb8ff52b5f8788a1a7ab49a99600d648c49c96d0f53d/uv-0.14.0-py3-none-win_amd64.whl",
+        "sha256": "bf2aa77b0798ddc74520593c4a89f37deca603761eec08a792587a934f42ecb3",
+        "file": "uv-0.14.0.data/scripts/uv.exe"
+      },
+      "windows-arm64": {
+        "get": "https://files.pythonhosted.org/packages/e6/65/a1ecdbc0a69e69aaa5774e78c91db1574936e6a0c28de130b3e23f28ca23/uv-0.14.0-py3-none-win_arm64.whl",
+        "sha256": "f16a8c333b11056609b5827f2ea7fe863fd73b6110cc8626bcb4ff1e848f34c5",
+        "file": "uv-0.14.0.data/scripts/uv.exe"
+      },
+      "mac-x64": {
+        "get": "https://files.pythonhosted.org/packages/cc/44/25800c67dc2bfc113b878c51d46efb9de2db785315106197530caa393fdf/uv-0.14.0-py3-none-macosx_10_12_x86_64.whl",
+        "sha256": "278b26679b8213678e50c675d44fe374086ae4451c10503021fba1745af1317f",
+        "file": "uv-0.14.0.data/scripts/uv"
+      },
+      "mac-arm64": {
+        "get": "https://files.pythonhosted.org/packages/4f/b6/53273f03693939d28b735d44d37dadd578187efefab8f91e1b3fdfb5dbfe/uv-0.14.0-py3-none-macosx_11_0_arm64.whl",
+        "sha256": "facb765f1064d5831935155ff350e181a691aeb57671edac3df03e4fc19c43ee",
+        "file": "uv-0.14.0.data/scripts/uv"
+      },
+      "linux-x64": {
+        "get": "https://files.pythonhosted.org/packages/82/2e/71128f4d8235d7d82560f0c9ab305f26880a2122e4402f464dff7aae14f1/uv-0.14.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+        "sha256": "db600d1278ae358b79cad74f956e1e147a9d234303dbf67c2749bb9f0446bb66",
+        "file": "uv-0.14.0.data/scripts/uv"
+      },
+      "linux-arm64": {
+        "get": "https://files.pythonhosted.org/packages/c3/9c/539451da25a0501c0512317f41678d73a97601e29693ea0737a4b3967c24/uv-0.14.0-py3-none-manylinux2014_aarch64.manylinux_2_17_aarch64.musllinux_1_1_aarch64.whl",
+        "sha256": "8e0f49f43a6b8dffa1101e53543e751f8ef2b89e2554b820dfd556bc4a4ae3c3",
+        "file": "uv-0.14.0.data/scripts/uv"
+      }
+    }
   }
 }

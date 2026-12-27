@@ -1,17 +1,16 @@
 """Join separate files into one GLB, with each file as one part.
 
-python join_parts.py BODY.glb COAT.glb --out WHOLE.glb
+glopper tool join-parts BODY.glb COAT.glb --out WHOLE.glb
 
 Each part is named after its file and keeps everything inside it. Nothing moves or changes: places, shapes,
 normals, names and materials stay as they are. Make every part in its final place before joining.
 """
-import argparse
 import re
 from pathlib import Path
 
 from build_clay import glb, save
 from model import Unreadable, contents
-from picture import start
+from picture import options, start
 
 # Which list in the file a number under each of these names is a place in.
 PLACE_IN = {"bufferView": "bufferViews", "camera": "cameras", "children": "nodes", "index": "textures", "indices": "accessors",
@@ -93,7 +92,7 @@ def join_parts(paths, out):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = options(__doc__)
     ap.add_argument("models", type=Path, nargs="+", metavar="PART.glb")
     ap.add_argument("--out", type=Path, required=True, metavar="WHOLE.glb")
     start(lambda args: join_parts(args.models, args.out), ap)

@@ -1,8 +1,8 @@
 """Turn named parts around a pin to see at which angle they cut into a neighbor, how deep and where.
 
-python turned_part.py ARM.glb HAND.glb BODY.glb --turn ARM HAND --pin "Shoulder disc" --by -60 60 --out arm.png
-python turned_part.py MODEL.glb --turn "Left jaw" --against "Right jaw" --pin Hinge --by -20 15 --out jaws.png
-python turned_part.py MODEL.glb --turn Body Hair --pin 0 1.46 0 x --end 0 1.7 0 --by -30 30 --out nod.png
+glopper tool turned-part ARM.glb HAND.glb BODY.glb --turn ARM HAND --pin "Shoulder disc" --by -60 60 --out arm.png
+glopper tool turned-part MODEL.glb --turn "Left jaw" --against "Right jaw" --pin Hinge --by -20 15 --out jaws.png
+glopper tool turned-part MODEL.glb --turn Body Hair --pin 0 1.46 0 x --end 0 1.7 0 --by -30 30 --out nod.png
 
 Preview only: no model file is written, and whether a cut is right is for you to decide against the reference.
 
@@ -13,7 +13,7 @@ with its arm; unnamed parts stay still.
 --pin sets the turning axis in the easiest form:
   NAME          a round, straight part (pin, disc, shaft or ring); its axis is found from its shape. A half ring or hook works
                 if it reaches about halfway around the pin (170°), and anything that reaches less, like a curved plate, does not
-  X Y Z x       a point on the pin (from turnaround_sheet.py --ruler) and axis x, y or z
+  X Y Z x       a point on the pin (from glopper tool turnaround-sheet --ruler) and axis x, y or z
   X Y Z X Y Z   two points along an angled pin
   NAME x        the center of any part (such as a ball) and axis x, y or z
 Positive angles tip the top forward around x, turn the front to the model's left around y, and tip the top to the

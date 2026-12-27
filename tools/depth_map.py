@@ -1,12 +1,12 @@
 """Show where the clay sticks out or sinks in too far inside its outline, compared with one reference picture.
 
-python depth_map.py MODEL.glb --reference front.png --yaw 0 --depth front-depth.png --out depth-front.png
-python depth_map.py MODEL.glb --reference front.png --yaw 0 --estimate depth-model.onnx --download --out depth-front.png
+glopper tool depth-map MODEL.glb --reference front.png --yaw 0 --depth front-depth.png --out depth-front.png
+glopper tool depth-map MODEL.glb --reference front.png --yaw 0 --estimate depth-model.onnx --download --out depth-front.png
 
-Line up the model with reference_overlay.py first, then use the same options here.
+Line up the model with glopper tool reference-overlay first, then use the same options here.
 
 --depth takes a gray depth picture of the reference made by any program, with near things bright.
---estimate makes one on this computer with Depth Anything V2 Small. It needs: pip install onnxruntime
+--estimate makes one on this computer with Depth Anything V2 Small. It needs ONNX Runtime, which does not come with this tool.
 
 Depth read from a picture is a guess, so even a matching model shows false marks, and uniform flatness
 will not show up. Gray means there is not enough clear surface to compare. Marks that move or fade after
@@ -84,7 +84,7 @@ def estimate(picture, path, download=False):
     try:
         import onnxruntime
     except ImportError:
-        raise Unreadable("--estimate needs ONNX Runtime. Run pip install onnxruntime, or pass a depth picture with --depth.") from None
+        raise Unreadable("--estimate needs ONNX Runtime, which does not come with this tool. Pass a depth picture with --depth instead.") from None
     onnxruntime.disable_telemetry_events()  # for versions that do not know the setting above
     options = onnxruntime.SessionOptions()
     options.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2) // 2))  # leaves the computer usable

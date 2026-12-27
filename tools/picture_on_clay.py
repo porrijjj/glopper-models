@@ -1,10 +1,10 @@
 """Lay a reference picture onto the clay from the picture's own camera, then turn the clay to compare likeness with color.
 
-python picture_on_clay.py MODEL.glb --marks marks.json --out picture-on-clay.png
-python picture_on_clay.py MODEL.glb --reference front.png --yaw 0 --out picture-front.png
+glopper tool picture-on-clay MODEL.glb --marks marks.json --out picture-on-clay.png
+glopper tool picture-on-clay MODEL.glb --reference front.png --yaw 0 --out picture-front.png
 
 Every angle shows the bare clay beside the same clay with the picture on it: first from the picture's own camera,
-then from both sides, above and below. Pass the same marks file used by reference_overlay.py (see its --help), or
+then from both sides, above and below. Pass the same marks file used by glopper tool reference-overlay (see its --help), or
 set the camera by hand. Get a good camera match first, because poor marks put colors in the wrong place. Omit
 --reference to run every picture in the marks file, and pass --angle to pick your own angles.
 

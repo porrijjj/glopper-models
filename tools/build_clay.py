@@ -1,7 +1,7 @@
 """Make plain clay from a short list of shapes.
 
-python build_clay.py SOURCE.json --out MODEL.glb
-python build_clay.py SOURCE.json --only Seat --out SEAT.glb
+glopper tool clay-from-shapes SOURCE.json --out MODEL.glb
+glopper tool clay-from-shapes SOURCE.json --only Seat --out SEAT.glb
 
 This is one way to make a Blockout, never the only one. Inspect the model with the other tools, change
 a few numbers and run it again. The same source always gives the same file.
@@ -61,7 +61,6 @@ or sitting above "blend". For a thinner wall, cut without "blend" below every sh
 3 grains or more between soft shapes too, as narrower ones can close. Give one number for all parts, or one per
 soft part like {"Body": 0.01, "Ears": 0.004}. Parts with only hard shapes need none.
 """
-import argparse
 import json
 import struct
 import time
@@ -73,7 +72,7 @@ from manifold3d import CrossSection, FillRule, JoinType, Manifold, Mesh, Mesh64
 
 from creases import normals_to_write
 from model import Part, Unreadable, known_parts
-from picture import length, start
+from picture import length, options, start
 from surface import surface
 
 EVERY = {"at": [0, 0, 0], "turn": [0, 0, 0], "mirror": False, "cut": False}
@@ -575,7 +574,7 @@ def build_clay(source, out, only=()):
 
 
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = options(__doc__)
     ap.add_argument("source", type=Path, metavar="SOURCE.json")
     ap.add_argument("--out", type=Path, required=True, metavar="MODEL.glb")
     ap.add_argument("--only", nargs="+", default=[], metavar="PART", help="leave out every other part")

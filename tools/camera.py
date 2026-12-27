@@ -460,7 +460,7 @@ def find_camera(parts, points, pixels, lines, size, held, close=None):
     if steady and not wrong:
         about.insert(0, steady)
     more = [f"Camera: --yaw {x[0]:g} --elevation {x[1]:g} --roll {x[2]:g} --fov {x[6]:g}. Pass these with --marks to keep this camera after editing the clay.",
-            f"This side in turnaround_sheet.py: --angle {here[0]:g} {here[1]:g}" +
+            f"This side in glopper tool turnaround-sheet: --angle {here[0]:g} {here[1]:g}" +
             (" --around " + " ".join(f"{v:.{max(5 - int(np.floor(np.log10(search.wide))), 0)}f}" for v in [*show, tall]) if tall else "") +
             (". (Not the camera's own yaw: in perspective, a place away from the picture's middle is seen from another side.)" if np.linalg.norm(aimed(camera, show)[:, 2] - camera.axes()[:, 2]) > 0.01 else "")]
     ends = [(np.array(ends), np.mean(ends, 0) + np.outer((-0.5, 0.5), np.diff(ends, axis=0)[0] + o * (2 ** 0.5, -2 ** 0.5))) for (_, ends), o in zip(lines, off[n:])]

@@ -1,23 +1,30 @@
 # glop-models
 
-A skill for making and changing 3D game assets.
+An extension of [Glopper](https://github.com/porrijjj/glop) for making and changing 3D game assets.
 
-**Early work, no release yet.** Reference, Blockout and Refinement have guides, validations and tools, including tools to shape, brush and crease plain clay. Reference and Blockout have been tried on several assets; later stages in `area.json` (Game mesh through LODs) have no guides or tools yet.
+**Early work, no release yet.** Reference, Blockout and Refinement have guides, validations and tools, including tools to shape, brush and crease plain clay. Reference and Blockout have been tried on several assets; later stages (Game mesh through LODs) have no guides or tools yet.
 
 ## Install
 
-Download `glop-models.zip` from [Releases](https://github.com/porrijjj/glop-models/releases) and unpack it into your agent's skills folder. For Claude Code that is `~/.claude/skills`. There is no release yet.
+First install [Glopper](https://github.com/porrijjj/glop) (its README says how). Then, in your project's folder, run:
 
-GitHub's own source code downloads leave out [glop](https://github.com/porrijjj/glop), which the skill needs. To work from the source instead, clone it with `--recurse-submodules`.
+~~~sh
+glopper init
+glopper install https://github.com/porrijjj/glop-models
+~~~
+
+Leave out `glopper init` when the folder is a Glopper project already. `glopper install` also gets everything the tools need. Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+
+## Extend it
+
+To add a guide of your own (such as house rules), put a short `extension.json` and the guide file in a folder and run `glopper install ../house`; it works beside Models (`glopper guide extending` explains the rest). A mistake or a missing tool is best proposed to this repo; a project with needs of its own uses its own copy.
 
 ## What's inside
 
-- `SKILL.md` is where the agent starts.
-- `area.json` lists the asset types, tags, stages, validations and tools.
-- `guides/` holds four short guides: `references.md` for gathering and reviewing references, `making.md` for making a Blockout, `refining.md` for making a Refinement and `reviewing.md` for reviewing Blockout or Refinement.
-- `explained/` holds a short page with pictures for each validation and tool: what it shows and what to look for.
-- `tools/` holds the tools. Together with `core/`, they need Python 3.12 or newer and `pip install -r core/requirements.txt -r tools/requirements.txt`.
-- `core/` is glop, pinned to an exact version.
+- `extension.json` lists the asset types, tags, stages, validations and tools.
+- `guides/` holds the guides, starting at [start.md](guides/start.md) (`glopper guide models`).
+- `explained/` holds a short page with pictures for each validation and tool.
+- `tools/` holds the tools, run with `glopper tool ID`.
 
 ## License
 
