@@ -1,16 +1,16 @@
-# glop-models
+# glopper-models
 
-An extension of [Glopper](https://github.com/porrijjj/glop) for making and changing 3D game assets.
+An extension of [Glopper](https://github.com/porrijjj/glopper) for making and changing 3D game assets.
 
 **Early work, no release yet.** Reference, Blockout and Refinement have guides, validations and tools, including tools to shape, brush and crease plain clay. Reference and Blockout have been tried on several assets; later stages (Game mesh through LODs) have no guides or tools yet.
 
 ## Install
 
-First install [Glopper](https://github.com/porrijjj/glop) (its README says how). Then, in your project's folder, run:
+First install [Glopper](https://github.com/porrijjj/glopper) (its README says how). Then, in your project's folder, run:
 
 ~~~sh
 glopper init
-glopper install https://github.com/porrijjj/glop-models
+glopper install https://github.com/porrijjj/glopper-models
 ~~~
 
 Leave out `glopper init` when the folder is a Glopper project already. `glopper install` also gets everything the tools need. Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
