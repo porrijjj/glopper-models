@@ -1,7 +1,7 @@
 """Make plain clay from a short list of shapes.
 
-glop tool clay-from-shapes SOURCE.json --out MODEL.glb
-glop tool clay-from-shapes SOURCE.json --only Seat --out SEAT.glb
+glopper tool clay-from-shapes SOURCE.json --out MODEL.glb
+glopper tool clay-from-shapes SOURCE.json --only Seat --out SEAT.glb
 
 This is one way to make a Blockout, never the only one. Inspect the model with the other tools, change
 a few numbers and run it again. The same source always gives the same file.

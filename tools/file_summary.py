@@ -1,6 +1,6 @@
 """List what is in a model file, whether its surface is closed and whether its clay is plain.
 
-glop tool file-summary MODEL.glb --out summary.png
+glopper tool file-summary MODEL.glb --out summary.png
 
 Ends with exit code 1 if anything is wrong.
 """

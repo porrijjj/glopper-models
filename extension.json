@@ -4,7 +4,7 @@
   "name": "Models",
   "version": "0.0.0",
   "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, or reviewing a 3D model handoff.",
-  "needs": [{ "id": "glop", "version": "0.0.0" }],
+  "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
   "asset_types": [
     {

@@ -522,7 +522,7 @@ def length(meters, digits=3):
 
 def options(doc):
     """A tool's help and its options. Its name is what people type to run it, as the help shows it."""
-    return argparse.ArgumentParser(re.search(r"^glop tool [\w-]+", doc, re.M)[0], description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+    return argparse.ArgumentParser(re.search(r"^glopper tool [\w-]+", doc, re.M)[0], description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
 
 
 def command(doc, models="+"):

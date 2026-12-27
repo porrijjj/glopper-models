@@ -1,8 +1,8 @@
 """Cut straight through a model and draw every cut at one scale, one color per part.
 
-glop tool cross-sections MODEL.glb --out sections.png [--across y] [--at 0.4 0.9]
-glop tool cross-sections ARM.glb SLEEVE.glb --facing 90 25 --count 8 --out sleeve.png
-glop tool cross-sections MODEL.glb --around 0.1 0.45 0.2 0.12 --out elbow.png
+glopper tool cross-sections MODEL.glb --out sections.png [--across y] [--at 0.4 0.9]
+glopper tool cross-sections ARM.glb SLEEVE.glb --facing 90 25 --count 8 --out sleeve.png
+glopper tool cross-sections MODEL.glb --around 0.1 0.45 0.2 0.12 --out elbow.png
 
 Each cut is seen from the side it faces. Without --at, the cuts are spread evenly along the model,
 or along the area given with --around. A cut through an open surface is marked open.

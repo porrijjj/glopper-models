@@ -1,9 +1,9 @@
 """Draw a model from all around, above and below, at one scale, or beside earlier versions in the same frame.
 
-glop tool turnaround-sheet MODEL.glb --out turn.png [--angle YAW ELEVATION]
-glop tool turnaround-sheet MODEL.glb --around 0.1 0.45 0.2 0.25 --out elbow.png [--angle 40 10 --angle 130 15]
-glop tool turnaround-sheet ROUND-3.glb --earlier ROUND-1.glb --earlier ROUND-2.glb --out rounds.png [--angle 40 10]
-glop tool turnaround-sheet MODEL.glb --marks marks.json --out beside.png [--earlier BLOCKOUT.glb] [--around 0.1 0.45 0.2 0.25]
+glopper tool turnaround-sheet MODEL.glb --out turn.png [--angle YAW ELEVATION]
+glopper tool turnaround-sheet MODEL.glb --around 0.1 0.45 0.2 0.25 --out elbow.png [--angle 40 10 --angle 130 15]
+glopper tool turnaround-sheet ROUND-3.glb --earlier ROUND-1.glb --earlier ROUND-2.glb --out rounds.png [--angle 40 10]
+glopper tool turnaround-sheet MODEL.glb --marks marks.json --out beside.png [--earlier BLOCKOUT.glb] [--around 0.1 0.45 0.2 0.25]
 
 Yaw 0 is the front and 90 is the model's own left side. Elevation 90 looks straight down.
 With --earlier, every view draws all versions side by side from the same camera at one scale, oldest first and the current
@@ -17,7 +17,7 @@ If another part covers the one you want to see, name yours with --only.
 Reference pictures beside the clay (--marks):
 
   Every picture in the marks file is shown once, beside clay seen from its own angle, at the same place and size. The file
-  is the one glop tool reference-overlay uses, so marks you already have are enough. For a new picture, mark two or more places
+  is the one glopper tool reference-overlay uses, so marks you already have are enough. For a new picture, mark two or more places
   that show in it and on the clay, far apart, such as an eye corner and the nose tip, or two far corners of a machine
   (a chin has no firm point from the side). Give the pixels of both, and the side the picture is seen from as
   "angle": [yaw, elevation]:
@@ -31,7 +31,7 @@ Reference pictures beside the clay (--marks):
   how both are turned and adjust it. A third number in "angle" turns the clay clockwise, for a tilted head or picture.
   If one picture shows several views, list it once for each. The sheet shows the area the marks cover, so with marks
   near each other add --around to see more, and --angle adds clay from other sides. About four to six pictures in one
-  marks file keep the sheet readable. If a place or size looks off, glop tool reference-overlay with the same file puts
+  marks file keep the sheet readable. If a place or size looks off, glopper tool reference-overlay with the same file puts
   a ring on every mark. After larger changes to the clay, mark it again on a new sheet.
   Photos of other animals or designs work too: there the marks only give place, size and angle, and a difference from the
   clay is no fault by itself. Look for what all the photos share.

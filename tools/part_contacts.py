@@ -1,7 +1,7 @@
 """Find where parts overlap, touch or almost touch, and show the spots most worth a look first.
 
-glop tool part-contacts BODY.glb COAT.glb STRAP.glb --out contacts.png [--near 0.02] [--page 2]
-glop tool part-contacts MODEL.glb --out contacts.png [--only Coat Strap]
+glopper tool part-contacts BODY.glb COAT.glb STRAP.glb --out contacts.png [--near 0.02] [--page 2]
+glopper tool part-contacts MODEL.glb --out contacts.png [--only Coat Strap]
 
 With several files, each file counts as one part; with one file, each named part counts as one part. Only different parts
 are compared. Pass one part alone, or name it with --only, to compare the separate shapes inside it, even if they have no
@@ -429,7 +429,7 @@ def placed(parts):
 
 
 def not_measured(names):
-    return f"Not measured (open or broken surface): {', '.join(names)}. See glop tool file-summary.", TROUBLE
+    return f"Not measured (open or broken surface): {', '.join(names)}. See glopper tool file-summary.", TROUBLE
 
 
 def part_contacts(args, parts):

@@ -1,12 +1,12 @@
 """Compare a model with one or more reference pictures from the same camera.
 
-glop tool reference-overlay MODEL.glb --marks marks.json --out match.png
-glop tool reference-overlay --marks marks.json --out camera.png
-glop tool reference-overlay MODEL.glb --reference front.png --yaw 0 --out match-front.png
+glopper tool reference-overlay MODEL.glb --marks marks.json --out match.png
+glopper tool reference-overlay --marks marks.json --out camera.png
+glopper tool reference-overlay MODEL.glb --reference front.png --yaw 0 --out match-front.png
 
 Find the camera with --marks (normal way):
 
-  1. Render a clay sheet with glop tool turnaround-sheet (saved sheets remember their cameras and parts). Use the uncropped
+  1. Render a clay sheet with glopper tool turnaround-sheet (saved sheets remember their cameras and parts). Use the uncropped
      photo, as cropping bends the camera; zoom in with --around instead.
   2. Pick 8 or more firm points visible in both (such as eye corners, nose tip, ear lobe or corners of a
      machine), spread across width, height and depth. Avoid hair or fur.
@@ -22,7 +22,7 @@ Find the camera with --marks (normal way):
 
      If you know the side a picture is seen from, add "angle": [yaw, elevation] to that picture, and two points are enough.
      In a photo of another animal or design, the marks only give place, size and angle. It always differs from the clay, so
-     misses, red and blue are no faults there. Look at it beside the clay instead: glop tool turnaround-sheet --marks marks.json.
+     misses, red and blue are no faults there. Look at it beside the clay instead: glopper tool turnaround-sheet --marks marks.json.
 
   4. Run with --marks marks.json --out match.png (omit --reference to match every picture in the file, which also works
      for one picture with several views, listed once for each).
@@ -55,7 +55,7 @@ keep a value fixed. Red warnings flag an unreliable camera or marks that no sing
 the whole model still finds the camera, and just that part's outline is drawn over the picture, also where something
 covers it there. On a transparent background, red and blue then compare that part with the whole subject.
 
-glop tool depth-map finds the camera from the same marks file. glop tool shape-comparison reads it too, but needs "base" in it (two
+glopper tool depth-map finds the camera from the same marks file. glopper tool shape-comparison reads it too, but needs "base" in it (two
 of the points) and the camera's --yaw and --elevation, as printed here.
 
 Trace inner lines (brow, lids, lips, nostril wings, jaw) on the reference and pass --lines LINES.json to draw them on

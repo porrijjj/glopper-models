@@ -1,6 +1,6 @@
 """Join separate files into one GLB, with each file as one part.
 
-glop tool join-parts BODY.glb COAT.glb --out WHOLE.glb
+glopper tool join-parts BODY.glb COAT.glb --out WHOLE.glb
 
 Each part is named after its file and keeps everything inside it. Nothing moves or changes: places, shapes,
 normals, names and materials stay as they are. Make every part in its final place before joining.

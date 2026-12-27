@@ -1,9 +1,9 @@
 """Show where the clay sticks out or sinks in too far inside its outline, compared with one reference picture.
 
-glop tool depth-map MODEL.glb --reference front.png --yaw 0 --depth front-depth.png --out depth-front.png
-glop tool depth-map MODEL.glb --reference front.png --yaw 0 --estimate depth-model.onnx --download --out depth-front.png
+glopper tool depth-map MODEL.glb --reference front.png --yaw 0 --depth front-depth.png --out depth-front.png
+glopper tool depth-map MODEL.glb --reference front.png --yaw 0 --estimate depth-model.onnx --download --out depth-front.png
 
-Line up the model with glop tool reference-overlay first, then use the same options here.
+Line up the model with glopper tool reference-overlay first, then use the same options here.
 
 --depth takes a gray depth picture of the reference made by any program, with near things bright.
 --estimate makes one on this computer with Depth Anything V2 Small. It needs ONNX Runtime, which does not come with this tool.

@@ -1,11 +1,11 @@
 """Push, pull, swell, sink, crease or smooth local areas on a clay model you already have.
 
-glop tool clay-brush MODEL.glb STROKES.json --out NEW.glb --show strokes.png
+glopper tool clay-brush MODEL.glb STROKES.json --out NEW.glb --show strokes.png
 
-First look at the model: glop tool turnaround-sheet MODEL.glb --ruler --out turn.png. Find what is wrong and read its place off
+First look at the model: glopper tool turnaround-sheet MODEL.glb --ruler --out turn.png. Find what is wrong and read its place off
 the ruler in that picture. Write a stroke there, run this and look at strokes.png. Then change a number and run it again.
 MODEL.glb is never changed, so strokes never add up, and the same strokes always give the same file.
-For a finer ruler, add --around X Y Z HEIGHT to glop tool turnaround-sheet. glop tool file-summary prints the name of every part.
+For a finer ruler, add --around X Y Z HEIGHT to glopper tool turnaround-sheet. glopper tool file-summary prints the name of every part.
 
     {"parts": {
        "Head": [
@@ -33,7 +33,7 @@ Each stroke has a name, "from", "at", "wide" and one of these:
             of "wide" gives a clear crease, and half that a light one. Shape the forms on both sides first (swell a cheek
             before creasing beside it), and do not smooth over a crease later (smoothing wipes it out). Where an open gap
             already exists (like between separate lips), no crease is needed. A long, very narrow line needs many triangles;
-            for straight seams on hard surfaces, cutting a thin hard shape out in glop tool clay-from-shapes is lighter.
+            for straight seams on hard surfaces, cutting a thin hard shape out in glopper tool clay-from-shapes is lighter.
   smooth    Above 0, up to 1 for all the way. The clay around the stroke flows smoothly across it, filling dents and evening
             bumps. One place only (no path or "through"). Make "wide" a third wider than the dent; on a form that should bulge
             there, swell it a little afterwards.
@@ -329,7 +329,7 @@ def apply(clay, s, kept, say):
     deep = [np.linalg.norm(np.subtract(*ends), axis=1).max() * s["through"] for ends in lands]
     if s["does"] == "crease" and (long := sum(distances(front)[-1] * (1 + (most > 0)) for (front, _), most in zip(lands, deep)) / s["wide"]) > LONG:
         raise Unreadable(f'{s["where"]} is too long for how narrow it is, and would take minutes and far too many triangles. Make "wide" at least '
-                         f'{say(1.01 * long / LONG * s["wide"])}, or the path shorter. A straight seam is lighter as a thin hard shape cut out in glop tool clay-from-shapes.')
+                         f'{say(1.01 * long / LONG * s["wide"])}, or the path shorter. A straight seam is lighter as a thin hard shape cut out in glopper tool clay-from-shapes.')
     times = 2 if s["does"] == "crease" else 8  # `pressed` evens out the ripples itself
     path, seeds = lands[0][0], [measured(clay, *ends, most > 0, s["wide"], times) for ends, most in zip(lands, deep)]
     wide = 1.25 * half if s["does"] == "smooth" else half  # it also needs the clay just outside
@@ -502,7 +502,7 @@ def brush(part, strokes, say):
     What a stroke did is its path, the points it reached, how far it moved them and `thinned`.
     """
     if (place := wrong(part, Clay(*part.welded))) is not None:
-        raise Unreadable(f"{part.title} already has a broken surface near {say(place)}. Repair it first. glop tool file-summary shows every spot.")
+        raise Unreadable(f"{part.title} already has a broken surface near {say(place)}. Repair it first. glopper tool file-summary shows every spot.")
     # Shading that rounds off a sharp edge only fits large triangles. If it does not fit in the end, the strokes start again from shading that does.
     for shading in [None] if part.normals is None else [part.shading[part.whole], None]:
         states, landed, kept = [Clay(*part.welded, shading)], [], []
