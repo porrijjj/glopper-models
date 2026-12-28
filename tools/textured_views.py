@@ -16,7 +16,7 @@ Without --show, one sheet has a small picture of everything the file holds. With
           squares and a mirrored F. Stretch and mirroring can be on purpose. Works before there is any map.
   bumps   only the normal map, on gray clay, lit from the left and from the right. Add the sculpted clay with
           --earlier to see both side by side.
-  edges   cut-out and see-through surfaces on a light and a dark background, then what each surface asks for in colors.
+  edges   cut-out and see-through surfaces on a light and a dark background, then each edge type in color.
           A one-sided surface is not there from behind, as in an engine. Vertex colors come last.
 
 Yaw 0 is the front and 90 is the model's own left side. Elevation 90 looks straight down.
@@ -24,7 +24,7 @@ Yaw 0 is the front and 90 is the model's own left side. Elevation 90 looks strai
 earlier round, the full model beside a lighter level, or the clay. Give it once per version.
 --pixels draws the model exactly this many pixels tall, as a game shows it from far away, and below that the same pixels
 enlarged. Look at the sheet at its full size, because a shrunken sheet hides what this is for. Without --show it uses light
-from the left. With --show edges you see whether hair gets thin.
+from the left. With --show edges you see whether thin strands vanish.
 
 Metal mirrors a simple room that is the same in every picture and stays with the viewer. Nothing casts a shadow.
 """
@@ -332,7 +332,7 @@ def edges(about):
         return np.where((p.back[p.on] & (not p.surface.material.two_sided))[:, None], ink(TROUBLE), ink(KINDS[p.surface.material.mode][1]))
     front = lambda seen: lit(seen, LIGHTS["left"])  # noqa: E731
     return [Look("on light", front), Look("on dark", front, paper=NIGHT),
-            Look("Kinds of edges", lambda seen: seen.each(3, kind) * seen.form, True, True),
+            Look("Edge types", lambda seen: seen.each(3, kind) * seen.form, True, True),
             *[Look("Vertex colors", lambda seen: seen.paint, True)] * any(s.paint is not None for s in about.all)]
 
 
@@ -369,7 +369,7 @@ def part_said(name, some):
     said = [f"{usual:,.0f} texture pixels per meter" + (f", from {least:,.0f} to {most:,.0f} on most of it" if most > 1.1 * least else "")]
     said += [f"{share(area[some].sum() / area.sum())} {what}" for some, what in ((stretch > 2, "stretched more than 2 times"), (mirrored, "mirrored")) if some.any()]
     without = " Part of it has no texture coordinates." if len(laid) < len(some) else ""
-    unmade = "" if any(s.material.main for s in some) else f" There is no map yet, so this counts with one of {NO_MAP} × {NO_MAP}."
+    unmade = "" if any(s.material.main for s in some) else f" There is no map yet, so this assumes a {NO_MAP} × {NO_MAP} map."
     return f"{name}: {', '.join(said)}.{unmade}{without}"
 
 
@@ -525,7 +525,7 @@ if __name__ == "__main__":
     ap.add_argument("--show", nargs="+", choices=SHOWS, default=[], metavar="WHAT", help="draw only this, large: lights, maps, layout, bumps or edges. Name one or more")
     ap.add_argument("--earlier", type=Path, nargs="+", action="append", default=[], metavar="MODEL.glb",
                     help="another version, the full model or the clay, drawn beside the model in the same frame (repeat once per version, oldest first; several files after one --earlier are parts of that one version)")
-    ap.add_argument("--angle", type=float, nargs=2, action="append", default=[], metavar=("YAW", "ELEVATION"), help="choose a view instead of the two usual ones (repeat for several)")
+    ap.add_argument("--angle", type=float, nargs=2, action="append", default=[], metavar=("YAW", "ELEVATION"), help="choose a view (replaces the two usual ones; repeat for several)")
     ap.add_argument("--pixels", type=int, nargs="+", default=[], metavar="TALL", help="draw the model this many pixels tall, as on a screen, and the same enlarged. Give one or more heights")
     close_up(ap)
     run(textured_views, ap)

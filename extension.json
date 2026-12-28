@@ -293,7 +293,7 @@
     {
       "id": "textured-views",
       "name": "Textured views",
-      "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard with stretch and sharpness as colors, bare bumps on gray clay, and cut-out edges on light and dark. It also puts other versions beside it, large or at their true size in pixels, and lists the maps and how sharp they are. Use it to look at a texture before and after baking, to find bumps the wrong way round or light painted into the color, and to compare a lighter level with the one before; it only shows, leaving the verdict to the reviewer.",
+      "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard with stretch and sharpness as colors, bare bumps on gray clay, and cut-out edges on light and dark. It also puts other versions beside it, large or at their true size in pixels, and lists the maps and how sharp they are. Use it to inspect a layout before baking, look at finished maps, find bumps the wrong way round or light painted into the color, and compare a lighter level with the one before; it only shows, leaving the verdict to the reviewer.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["surface", "lod"],
       "args": "MODEL.glb --out views.png",
