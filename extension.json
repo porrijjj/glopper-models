@@ -51,15 +51,15 @@
     {
       "id": "mesh",
       "name": "Game mesh",
-      "goal": "Build the light mesh a game draws and moves over the approved clay.",
-      "done": "The bare mesh keeps the approved form, contacts and gaps, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up in test poses, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
+      "goal": "Make the light mesh a game draws and moves, matching the approved clay.",
+      "done": "The bare mesh keeps the approved form, contacts and gaps, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up when posed, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
       "holds": "one"
     },
     {
       "id": "surface",
       "name": "Materials",
       "goal": "Match surface detail and light response.",
-      "done": "Check required UV islands for distortion, overlap and padding. UVs, maps and shading hold up under moving light and at target distance.",
+      "done": "Required UV islands are free of distortion and overlap with clean padding, and UVs, maps and shading hold up under moving light and at target distance.",
       "holds": "one"
     },
     {
@@ -245,7 +245,7 @@
     {
       "id": "clean-mesh",
       "name": "Clean mesh",
-      "proves": "In the exported file, no flipped, doubled or crossing faces show, nothing is left over, and every open edge is meant: the rim of a card or a single layer of cloth, or an opening no camera or pose looks into. Its stored shading is smooth on round forms and sharp on real edges in light from both sides, unless the mesh notes name another look on purpose.",
+      "proves": "In the exported file, no flipped, doubled or crossing faces show, nothing is left over, and every open edge is there on purpose: the rim of a card or a single layer of cloth, or an opening no camera or pose looks into. Its stored shading is smooth on round forms and sharp on real edges in light from both sides, unless the mesh notes name another look on purpose.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh"],
       "on": ["whole", "part"],
@@ -274,7 +274,7 @@
     {
       "id": "bends-and-moves",
       "name": "Bends and moves",
-      "proves": "In the test poses and one more the reviewer picks, whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns reaches its full range without jamming or uncovering a hole. If nothing bends or turns, the result says so.",
+      "proves": "In the handed-in poses and one more the reviewer picks, whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns reaches its full range without jamming or uncovering a hole. If nothing bends or turns, the result says so.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh"],
       "on": ["whole", "part"],

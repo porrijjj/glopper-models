@@ -2,7 +2,7 @@
 
 An extension of [Glopper](https://github.com/porrijjj/glopper) for making and changing 3D game assets.
 
-**Not finished game models yet.** It covers **Reference**, **Blockout**, **Refinement** and **Game mesh**, from gathering pictures to a light game mesh in plain clay without textures, with [guides](guides/start.md), validations and tools (including tools to shape, brush and crease plain clay). The first three stages have been tried on several assets, Game mesh on none yet. **Materials**, **Rigging**, **Animation** and **LODs** are planned stages with no guides or tools yet.
+**Not finished game models yet.** It covers **Reference**, **Blockout**, **Refinement** and **Game mesh**, from gathering pictures to a light game mesh in plain clay without textures, with [guides](guides/start.md), validations and tools (including tools to shape, brush and crease plain clay). The first three stages have been tried on several assets; Game mesh has not been tried yet. **Materials**, **Rigging**, **Animation** and **LODs** are planned stages with no guides or tools yet.
 
 It works without any other 3D program or paid service. The tools are suggestions, and an agent may make a model with any program.
 

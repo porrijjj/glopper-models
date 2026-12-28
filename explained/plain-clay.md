@@ -12,6 +12,6 @@ In plain clay, no color, texture or shine hides the form, so light and shadow fo
 - **Soft gloss or sheen:** a slightly shiny finish adds bright highlights that make rounded clay look sharper or deeper than it really is.
 - **Faint tint or subtle paint:** a slight tint or faint brushed color can look neutral under bright light.
 
-A two-sided setting is no fault. Cards and thin cloth in a Game mesh need it, and it changes no color.
+A two-sided setting is no fault: cards and thin cloth in a Game mesh need it, and it adds no color.
 
 The file summary catches paint, textures, metal, glow, transparency and mixed colors automatically. Because the other tool pictures always draw clay in the same matte gray, a glossy finish or a faint tint only shows in a viewer using the file's own finish. The page's 3D view starts on its own "Clay" surface, which hides gloss and tint. Set "Rendering" to "Materials" to see the file's own finish; the view remembers your last choice.

@@ -41,14 +41,14 @@ Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (re
 
 ## See how real games build it
 
-For hair, fur, cloth, faces and how much detail a style carries, look at how a shipped game of the same style and camera distance made it, before you choose or generate a picture of that part. Good sources are talks and breakdowns by its studio or artists, pictures of its bare models, and the game itself. Link them as **Vibe** or further looking and never copy the design. See how large the clumps or folds are, where each one starts and ends, how they overlap, how much air lies between them, and what is form and what is only painted.
+Before choosing or generating a picture of hair, fur, cloth or faces, look at how a shipped game of the same style and camera distance handled that part and its surface detail. Good sources are talks and breakdowns by its studio or artists, pictures of its bare models, and the game itself. Link them as **Vibe** or further looking and never copy the design. See how large the clumps or folds are, where each one starts and ends, how they overlap, how much air lies between them, and what is form and what is only painted.
 
 Then hold any generated picture of that part against it. A picture can look rich and still show something nobody can build:
 
 - **Painted strands:** fine lines everywhere, with no clumps a surface could follow.
 - **Loose locks:** they begin or end nowhere, merge into each other, or change sides on the way.
 - **A repeating pattern:** the same curl, fold or tuft again and again.
-- **Views that disagree:** another number, size or flow of clumps from each side.
+- **Views that disagree:** different numbers, sizes or flow of clumps from each side.
 
 Such a picture is no **Construction** view of that part. Make or find another, or use it for the mass only and write the flow and the clumps down as chosen guesses.
 

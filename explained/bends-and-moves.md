@@ -4,11 +4,11 @@ Bend a drinking straw with a ribbed neck and it stays round. Bend a plain one an
 
 ## At rest, both look fine
 
-A mesh that will move cannot be approved standing still. The maker saves a few test poses as plain still models, and the reviewer looks at those and tries at least one more.
+A mesh that will move cannot be approved standing still. The maker saves a few bent and turned poses as plain still models, and the reviewer inspects those and tries at least one more.
 
 ## What to look at
 
-- **Skin that bends:** it keeps its thickness, curves instead of kinking and does not fold through itself. Look into the inner side of the bend, where it goes wrong first.
+- **Skin that bends:** it keeps its thickness, curves smoothly without kinking and does not fold through itself. Look into the inner side of the bend, where it goes wrong first.
 - **Hard parts that turn:** they reach their full range without jamming or cutting into a neighbor, and the gaps stay open.
 - **What a pose uncovers:** something hidden at rest can come into view.
 
@@ -16,8 +16,8 @@ A mesh that will move cannot be approved standing still. The maker saves a few t
 
 ## When nothing moves
 
-A rock or a wall has nothing to test. Then the result just says that nothing bends or turns.
+A rock or a wall has nothing that moves. Then the result simply says that nothing bends or turns.
 
 ## What can fool you
 
-A small test bend hides what a large one shows, so bend as far as the asset really will. The skeleton of a test is thrown away and Rigging makes the real one, so judge the loops and the room to move, not small flaws of the test itself.
+A small bend hides what a full one shows, so bend as far as the asset really will. The temporary skeleton is thrown away and Rigging makes the real one, so weigh the loops and the room to move, not small flaws in that quick rig.

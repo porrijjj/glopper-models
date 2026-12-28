@@ -4,11 +4,11 @@ Think of a well-made paper lantern: no torn paper, no flap glued on backwards, a
 
 ## What makes a mesh clean
 
-- **No torn or turned faces:** nothing flipped, doubled or crossing itself where it shows, and nothing left over from building.
+- **No torn or turned faces:** nothing flipped, doubled or crossing itself where it shows, and nothing left over from making it.
 - **Smooth where round, sharp where it has an edge:** the file stores how every spot catches light. A round head stored with facets looks like cut glass, and a flat scarf stored as if it were round gets dark smears along its edges.
 - **Openings only on purpose:** unlike clay, a game mesh may be open, as long as nobody can look inside. Hair cards and cloth with one layer are open all around, and that is fine too.
 
-![The body is open at the neck, which the scarf covers completely until it is hidden.](clean-hidden-opening.png)
+![The body is open at the neck, which the scarf covers completely until the scarf is hidden.](clean-hidden-opening.png)
 
 ## A look on purpose is no fault
 
