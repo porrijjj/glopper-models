@@ -37,7 +37,7 @@
       "id": "blockout",
       "name": "Blockout",
       "goal": "Match the silhouette and distribution of volume through the turn.",
-      "done": "Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures, decoration or fine surface detail; forms that carry likeness at the closest camera distance belong in Blockout.",
+      "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures, decoration or fine surface detail; forms that carry likeness at the closest camera distance belong in Blockout.",
       "holds": "one",
       "requires": ["reference-set"]
     },
@@ -45,14 +45,14 @@
       "id": "refine",
       "name": "Refinement",
       "goal": "Shape medium and small forms, plane breaks and surface relief on the approved Blockout volumes.",
-      "done": "Medium and small forms that show at the closest camera distance are present, run the right way and match the reference over the approved Blockout. The approved outline, proportions, contacts and expression are kept, apart from changes the Blockout review notes asked for. Every shape remains a closed surface in one neutral, opaque clay, what waits for Materials is written down, and what to bake is decided at Game mesh.",
+      "done": "Medium and small forms that show at the closest camera distance are present, run the right way and match the reference over the approved Blockout. The approved outline, proportions, contacts, expression and, on a skeletal mesh, neutral pose are kept, apart from changes the Blockout review notes asked for. Every shape remains a closed surface in one neutral, opaque clay, what waits for Materials is written down, and what to bake is decided at Game mesh.",
       "holds": "one"
     },
     {
       "id": "mesh",
       "name": "Game mesh",
       "goal": "Make the light mesh a game draws and moves, matching the approved clay.",
-      "done": "The bare mesh keeps the approved form, contacts and gaps, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up when posed, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
+      "done": "The bare mesh keeps the approved form, contacts, gaps and, on a skeletal mesh, neutral pose, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up when posed, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
       "holds": "one"
     },
     {
@@ -178,6 +178,20 @@
       "files": [
         { "path": "explained/generated-pictures-hold-up.md", "name": "How it works" },
         { "path": "explained/generated-boot.png", "name": "A real boot, one that holds up and one that does not" }
+      ]
+    },
+    {
+      "id": "neutral-pose",
+      "name": "Neutral pose",
+      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out from the body in an A, elbows and knees very slightly bent, hands open with the fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
+      "types": ["skeletal-mesh"],
+      "stages": ["blockout", "mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/neutral-pose.md", "name": "How it works" },
+        { "path": "explained/pose-neutral-and-copied.png", "name": "Neutral and copied from a picture" }
       ]
     },
     {

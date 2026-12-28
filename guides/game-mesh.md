@@ -15,7 +15,7 @@ Keep `mesh-notes.md` beside the mesh for steps 1 to 5.
 
    An opening mouth needs an inside; closing lids need an edge over a separate eyeball; turning parts need their own shape and room. A close-up eye is built in layers here: the iris sits behind a clear outer layer, with a narrow wet-line strip along the lid. Keep that outer layer as a separate shape, and show the eye once without it since it hides the iris in plain clay. None of this can be added later without rebuilding. A drawn or simple-shape face stays that way: add no lids or lips, and note how it blinks (such as another picture or a flattened eye).
 
-   If the rest pose has to change (joints bend best near the middle of their range), change the clay copy to match so mesh and clay share place, size and pose.
+   The mesh keeps the clay's neutral pose ("Neutral pose" in `making.md`), so both share place, size and pose; clay in any other pose goes back to Blockout. A hand closing around what it holds is one of the posed models.
 3. **Set the triangle budget.** Without a project budget, choose a number and explain it: that distance, how many appear on screen together, engine limits and what similar shipped games spend. Published counts often omit equipment, platform or level of detail, so separate what is known from guesses. Count character and props separately, and watch the count of separate parts, which also costs even when sharing one material.
 4. **Fix the clay in a copy first.** Review every passed-on Refinement note (`glopper show`, under "Previous approved steps") and fix each form change in a clay copy (`glopper tool clay-brush` is for clay, never the mesh). Leave the approved clay untouched; otherwise baking puts the old form back onto the new mesh. A wrong big form returns to its own stage.
 5. **Decide what stays mesh and what gets baked.** Anything that changes an outline, gap, contact, shadow or movement at the closest distance stays mesh. Only surface relief can be baked. The bake list may be empty: hard surfaces often need no bake.
@@ -69,7 +69,7 @@ Hand in one bare-mesh GLB with `glopper hand-in --stage mesh` (`--part PART` for
 
 ## Review a Game mesh
 
-Follow the look order, likeness fault line and finding format from `reviewing.md`, then inspect:
+Follow the look order (basics first), likeness fault line and finding format from `reviewing.md`, then inspect:
 
 1. **The mesh alone:** all around, small, and at its real size on screen, through a camera with perspective at the closest distance and framing in `mesh-notes.md`. Do outlines and curves stay round there? Flats that only a closer crop shows are no fault.
 2. **Beside the approved clay** in one frame, and beside the reference where a note asked for a change. Does a note explain every difference in the clay copy? Read the bake list before calling detail missing, and confirm each one really lies on the surface.

@@ -1,6 +1,6 @@
 # Make or review Rigging
 
-Rigging puts bones inside the approved model and decides how much each bone moves every point. It starts with the model from Materials, for a skeletal mesh only, and ends with **one GLB in its rest pose** that holds the model, its skeleton and its weights, ready for whoever animates it. It never moves a point at rest. A joint that cannot bend well with good weights goes back to Game mesh.
+Rigging puts bones inside the approved model and decides how much each bone moves every point. It starts with the model from Materials, for a skeletal mesh only, and ends with **one GLB in the approved neutral pose** ("Neutral pose" in `making.md`) that holds the model, its skeleton and its weights, ready for whoever animates it. It never moves a point at rest. A joint that cannot bend well with good weights goes back to Game mesh.
 
 Rig the whole asset at once; its parts need no step of their own here. Any program and any way of working is fine, and so is a script.
 
@@ -27,7 +27,7 @@ Keep a `rig-notes.md` beside the model for what these steps decide.
 
 ## Pose it to its limits
 
-10. **Cover the whole range,** not a walk or a standing pose, which hide most faults. Pose each joint to the end of every direction it has, then several joints at once in the ways they really move together, such as an arm that reaches up while the back turns. Start with the hardest. The movement pictures from Reference help you think of poses and see whether one reads like real movement; they are no list to copy.
+10. **Cover the whole range,** not a walk or a standing pose, which hide most faults. Pose each joint to the end of every direction it has, then several joints at once in the ways they really move together, such as an arm that reaches up while the back turns, or a hand that closes around what it holds. Start with the hardest. The movement pictures from Reference help you think of poses and see whether one reads like real movement; they are no list to copy.
 11. **Look at the way there too.** A joint can be fine at both ends and jump or collapse halfway.
 12. **Repair in this order:** the pivot, then the weights, then a helper bone. A shape that corrects one pose comes last, since the game has to switch it on. Then pose again.
 13. **Find what no pose has shown yet.** Go through the ranges joint by joint and add poses for the gaps. Covering everything is no pass mark: every pose still has to look right. What never moves needs no pose.
