@@ -40,10 +40,10 @@ Keep `mesh-notes.md` beside the mesh for steps 1 to 5.
 
 ## 3. Pose, set edges and inspect the export
 
-11. **Try every joint to its limits on the bare mesh,** in every direction and then in real multi-joint combinations. Cover the whole step-2 list; a walk or wave proves little. Use a throwaway skeleton, a script or the rough bend in `glopper tool turned-part`. Twist as well as bend, saving each pose as a plain still model with the same points in the same order, for comparing and for Rigging to turn a fix into a shape. Compare the triangle lists of the exported files, not only the counts, since an exporter can change the order even under a plain turn. Inspect from below and behind too, where hidden ends pull out first, and look in every pose for parts coming out through their neighbor, which a normal total overlap can hide. Save a mid-way step where a hand reaches into something tight. Turned part and `glopper tool part-contacts` skip open parts, so turn those yourself.
+11. **Try every joint to its limits on the bare mesh,** in every direction and then in real multi-joint combinations. Cover the whole step-2 list; a walk or wave proves little. Use a throwaway skeleton, a script or the rough bend in `glopper tool turned-part`. Twist as well as bend, saving each pose as a plain still model with the same points in the same order, for comparing and for Rigging to turn a fix into a shape. Compare the triangle lists of the exported files, not only the counts, since an exporter can change the order even under a plain turn. Inspect from below and behind too, where hidden ends pull out first, and look in every pose for parts coming out through their neighbor, which a normal total overlap can hide (`glopper tool part-contacts MODEL.glb --posed POSES` lists places to look at). Save a mid-way step where a hand reaches into something tight. Turned part skips open parts, so turn those yourself; Part contacts closes small openings to measure them, but skips sheets that are open all around.
 
     For every pose, list in `mesh-notes.md` each place plain bending got wrong and you reshaped by hand or script (such as a softer inner elbow, lifted hem or moved bag). Rigging rebuilds each one on the real skeleton.
-12. **Set smooth and sharp edges.** Round forms stay smooth and real edges sharp. Hand-set shading for a look (such as broad planes on a stylized face) is fine when `mesh-notes.md` names it. `glopper tools` lists the tool that sets edges by angle or by name.
+12. **Set smooth and sharp edges.** Round forms stay smooth and real edges sharp. Hand-set shading for a look (such as broad planes on a stylized face) is fine when `mesh-notes.md` names it. `glopper tool sharp-edges` sets them by angle or by place.
 13. **Inspect the exported file, never only the working file.** Exporters change shading. Engines can too: in Unity, keep Normals on `Import` so it does not use `Calculate`. Keep existing texture coordinates for Materials.
 
 ## Techniques
@@ -63,7 +63,7 @@ Keep `mesh-notes.md` beside the mesh for steps 1 to 5.
 
 ## 4. Before handoff
 
-Compare the mesh beside the clay copy in one frame (`glopper tool turnaround-sheet --earlier`), close, small and with triangles drawn. If you edited the clay copy, show approved clay, clay copy and mesh in three columns. Run through the validations `glopper show` lists.
+Compare the mesh beside the clay copy in one frame (`glopper tool turnaround-sheet --earlier`), close, small and with triangles drawn. If you edited the clay copy, show approved clay, clay copy and mesh in three columns. Look at the exported file with `glopper tool file-summary --stage mesh`; without the stage, openings count as faults. Run through the validations `glopper show` lists.
 
 Hand in one bare-mesh GLB with `glopper hand-in --stage mesh` (`--part PART` for a part), in one plain clay material (two-sided is fine). Attach the clay copy, posed models, the rough-strands version (if cards exist), `mesh-notes.md` and the working file with `--attachments`, and name in `--note` how each passed-on note was settled. Once all parts are approved, join and hand in the whole as in `making.md`.
 
@@ -74,9 +74,9 @@ Follow the look order (basics first), likeness fault line and finding format fro
 1. **The mesh alone:** all around, small, and at its real size on screen, through a camera with perspective at the closest distance and framing in `mesh-notes.md`. Do outlines and curves stay round there? Flats that only a closer crop shows are no fault.
 2. **Beside the approved clay** in one frame, and beside the reference where a note asked for a change. Does a note explain every difference in the clay copy? Read the bake list before calling detail missing, and confirm each one really lies on the surface.
 3. **The triangles:** on outlines, across bends, on flat areas. Do they fit the budget and that distance? Never fail a mesh for count alone.
-4. **The stored edges,** lit from both sides: facets on round forms, dark smears beside flat faces, softened sharp edges.
-5. **Every opening:** is it there on purpose, and can any camera or pose look in? In `glopper tool file-summary`, open edges are blue places to look at while other faults stay red.
-6. **The posed models:** compare the joint list with the user's request, look for missing directions or combinations and try those first (at least one in any case). Inspect every inner bend fold, look from below and behind for uncovered holes, and look for parts coming out through their neighbor. Does `mesh-notes.md` list every reshaped place for each pose?
+4. **The stored edges,** lit from both sides: facets on round forms, dark smears beside flat faces, softened sharp edges. A streak that stays with `glopper tool turnaround-sheet --no-hollows` is in the mesh.
+5. **Every opening:** is it there on purpose, and can any camera or pose look in? In `glopper tool file-summary --stage mesh`, open edges are blue places to look at while other faults stay red.
+6. **The posed models:** compare the joint list with the user's request, look for missing directions or combinations and try those first (at least one in any case). Inspect every inner bend fold, look from below and behind for uncovered holes, and look for parts coming out through their neighbor (`glopper tool part-contacts --posed`). Does `mesh-notes.md` list every reshaped place for each pose?
 7. **Rigid parts:** turn them through their range (`glopper tool turned-part`) and measure every gap the last review named.
 8. **Cards,** bare and with rough strands, from behind, above and both sides, plus once with loose hairs hidden. Do curls live in card shape, and does the form hold without loose hairs? Watch for skin showing through, cut ends, repeating rows and cards standing off or crossing the flow.
 9. **Every passed-on note by name:** settled, half settled or still there.

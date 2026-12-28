@@ -60,7 +60,7 @@ Put a few lines at the end of `material-notes.md` for whoever brings the model i
 
 ## Before handoff
 
-Look at the exported file, never only at the working file. Compare it with the approved Game mesh in one frame (`glopper tool turnaround-sheet --earlier`): the shape and the triangle count have to be the same. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage surface` (`--part PART` for a part), with its maps inside as PNG or JPEG and one material per surface type. Attach the maps as separate pictures, `material-notes.md` and the working files or scripts with `--attachments`. Name in `--note` how each passed-on note was settled.
+Look at the exported file, never only at the working file. Compare it with the approved Game mesh in one frame (`glopper tool turnaround-sheet --earlier`): the shape and the triangle count have to be the same. `glopper tool file-summary --stage surface` names missing maps and texture coordinates. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage surface` (`--part PART` for a part), with its maps inside as PNG or JPEG and one material per surface type. Attach the maps as separate pictures, `material-notes.md` and the working files or scripts with `--attachments`. Name in `--note` how each passed-on note was settled.
 
 ## Review Materials
 
