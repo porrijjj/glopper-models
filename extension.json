@@ -3,7 +3,7 @@
   "id": "models",
   "name": "Models",
   "version": "0.1.0",
-  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, or reviewing a 3D model handoff.",
+  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials or Rigging, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
   "asset_types": [
@@ -18,9 +18,9 @@
     {
       "id": "skeletal-mesh",
       "name": "Skeletal mesh",
-      "about": "A model that bends or moves with a skeleton, such as a character or a creature. Adds Rigging and Animation.",
-      "stages": ["reference", "blockout", "refine", "mesh", "surface", "rig", "animation", "lod"],
-      "optional": ["animation", "lod"],
+      "about": "A model that bends or moves with a skeleton, such as a character or a creature. Adds Rigging.",
+      "stages": ["reference", "blockout", "refine", "mesh", "surface", "rig", "lod"],
+      "optional": ["lod"],
       "approval": { "by": ["agent", "person"], "open_results": "block" }
     }
   ],
@@ -65,16 +65,9 @@
     {
       "id": "rig",
       "name": "Rigging",
-      "goal": "Control movement and deformation.",
-      "done": "Bind, limits, attachments and deformation pass through extreme poses and transitions.",
+      "goal": "Give the model a skeleton that moves it well through the whole range of every joint.",
+      "done": "In poses that together cover the range of every joint, alone and combined, the body keeps its form, hard parts stay whole and nothing comes through. The ranges come from what the user wants it to do and how the body is built. One file holds the approved model at rest, unchanged, with its skeleton, weights and attachment points, every note passed forward is settled, and a short note says what the file cannot carry.",
       "holds": "one"
-    },
-    {
-      "id": "animation",
-      "name": "Animation",
-      "goal": "Make required actions read on camera.",
-      "done": "Timing, contacts, silhouettes and transitions hold at speed from every camera that shows them, in play and in cutscenes.",
-      "holds": "several"
     },
     {
       "id": "lod",
@@ -280,9 +273,9 @@
     {
       "id": "bends-and-moves",
       "name": "Bends and moves",
-      "proves": "In the handed-in poses and one more the reviewer picks, whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns reaches its full range without jamming or uncovering a hole. If nothing bends or turns, the result says so.",
+      "proves": "Every joint reaches the end of its stated range in each direction, alone and together with others, in the handed-in poses and in those the reviewer adds for the gaps. Whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns does so without jamming, cutting into a neighbor or uncovering a hole. In Rigging, this holds on the real skeleton. If nothing bends or turns, the result says so.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["mesh"],
+      "stages": ["mesh", "rig"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -336,6 +329,21 @@
         { "path": "explained/materials-hold-in-every-light.md", "name": "How it works" },
         { "path": "explained/light-good-and-plastic.png", "name": "Own surfaces vs all plastic" },
         { "path": "explained/light-painted-in.png", "name": "A shadow that stays" }
+      ]
+    },
+    {
+      "id": "skeleton-is-ready",
+      "name": "Skeleton is ready",
+      "proves": "The exported file rests exactly like the approved model. Every pivot sits where the real joint turns, every point follows a bone, and hard parts follow only one. There is one root, bones have plain names or the project's own, asked-for chains and attachment points are there, and the rig note gives each joint's range and everything else the file cannot carry.",
+      "types": ["skeletal-mesh"],
+      "stages": ["rig"],
+      "on": ["whole"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/skeleton-is-ready.md", "name": "How it works" },
+        { "path": "explained/skeleton-good-and-wrong-pivot.png", "name": "Pivot in the shoulder and too far out" },
+        { "path": "explained/skeleton-left-behind.png", "name": "Points without a bone stay behind" }
       ]
     }
   ],

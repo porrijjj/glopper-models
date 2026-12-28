@@ -4,7 +4,9 @@ Bend a drinking straw with a ribbed neck and it stays round. Bend a plain one an
 
 ## At rest, both look fine
 
-A mesh that will move cannot be approved standing still. The maker saves a few bent and turned poses as plain still models, and the reviewer inspects those and tries at least one more.
+A mesh that will move cannot be approved standing still. A swing that only ever hangs still tells you nothing about its chains. So the maker writes down how far each joint goes, from what the character is supposed to do and how its body is built. Then the poses go to the end of every direction, first one joint at a time and then several together. Each is saved as a plain still model.
+
+The reviewer looks for the gaps first: which direction has no pose shown yet? Those get tried. Showing everything is not enough by itself, though. Every pose still has to look right.
 
 ## What to look at
 
@@ -20,4 +22,6 @@ A rock or a wall has nothing that moves. Then the result simply says that nothin
 
 ## What can fool you
 
-A small bend hides what a full one shows, so bend as far as the asset really will. The temporary skeleton is thrown away and Rigging makes the real one, so weigh the loops and the room to move, not small flaws in that quick rig.
+A small bend hides what a full one shows, so bend as far as the asset really will. Pictures of extreme movement give ideas for poses, but they are not limits and not a list to copy.
+
+In Game mesh the skeleton is thrown away afterwards, so weigh the loops and the room to move, not small flaws in that quick rig. In Rigging it is the real one, and the same poses have to look right with it.
