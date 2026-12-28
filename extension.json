@@ -18,9 +18,9 @@
     {
       "id": "skeletal-mesh",
       "name": "Skeletal mesh",
-      "about": "A model that bends or moves with a skeleton, such as a character or a creature. Adds Rigging and Animation.",
-      "stages": ["reference", "blockout", "refine", "mesh", "surface", "rig", "animation", "lod"],
-      "optional": ["animation", "lod"],
+      "about": "A model that bends or moves with a skeleton, such as a character or a creature. Adds Rigging.",
+      "stages": ["reference", "blockout", "refine", "mesh", "surface", "rig", "lod"],
+      "optional": ["lod"],
       "approval": { "by": ["agent", "person"], "open_results": "block" }
     }
   ],
@@ -68,13 +68,6 @@
       "goal": "Control movement and deformation.",
       "done": "Bind, limits, attachments and deformation pass through extreme poses and transitions.",
       "holds": "one"
-    },
-    {
-      "id": "animation",
-      "name": "Animation",
-      "goal": "Make required actions read on camera.",
-      "done": "Timing, contacts, silhouettes and transitions hold at speed from every camera that shows them, in play and in cutscenes.",
-      "holds": "several"
     },
     {
       "id": "lod",
