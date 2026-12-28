@@ -14,7 +14,7 @@ first lit from the left and then lit from the right, because one light can hide 
 a form that shows under only one light is still there.
 Red is a face seen from behind. The back of an open surface is not red if its material is marked two-sided, but a face in it
 that is turned against the rest still is.
---triangles draws the triangles of a game mesh over the clay.
+--triangles draws the triangles of a game mesh over the surface.
 If another part covers the one you want to see, name yours with --only.
 
 Reference pictures beside the clay (--marks):
@@ -161,7 +161,7 @@ if __name__ == "__main__":
     ap.add_argument("--angle", type=float, nargs=2, action="append", default=[], metavar=("YAW", "ELEVATION"),
                     help="add a custom view at the top (repeat for several views); with --around or --earlier, draw only the named views at double size; with --marks, add extra clay angles beside the pictures' own (with --around or --marks, each view is drawn lit from the left and from the right)")
     ap.add_argument("--colors", action="store_true", help="give each part its own color, so you can see what pokes through what. With several files, each file is one part")
-    ap.add_argument("--triangles", action="store_true", help="draw the sides of every triangle over the clay, to see where they are spent. Where they are too close to tell apart, add --around")
+    ap.add_argument("--triangles", action="store_true", help="draw the sides of every triangle over the surface, to see where they are spent. Where they are too close to tell apart, add --around")
     close_up(ap)
     ap.add_argument("--marks", type=Path, metavar="MARKS.json", help="show every reference picture in this marks file beside clay seen from its angle, at the same place and size")
     run(turnaround_sheet, ap)

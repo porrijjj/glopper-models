@@ -1,4 +1,4 @@
-"""Set which edges of a model look smooth and which look sharp, without moving anything.
+"""Set which edges of a model look smooth and which look sharp, without moving any point.
 
 glopper tool sharp-edges MODEL.glb --out NEW.glb --angle 35
 glopper tool sharp-edges MODEL.glb --out NEW.glb --angle 35 --sharp 0.2 0 0.1 0.2 0.4 0.1 --smooth-in -0.1 0 -0.1 0.1 0.1 0.1
@@ -6,22 +6,22 @@ glopper tool sharp-edges MODEL.glb --out NEW.glb --only Lid --angle 50 --replace
 
 Pick edges in three ways, alone or together. A line wins over a box, and both win over --angle:
   --angle                every edge where the surface turns more than this many degrees is sharp, and all others are smooth
-  --sharp-in --smooth-in every edge inside a box, given by two opposite corners
+  --sharp-in --smooth-in every edge with both ends inside a box, given by two opposite corners
   --sharp --smooth       the edges along a line, from each place to the next. Two places are enough for a straight line.
                          For a loop, give a few places around it and the first one again at the end
 Read places from glopper tool turnaround-sheet --ruler --triangles. Each one goes to the nearest point of the mesh.
 Repeat an option for more lines or boxes.
 
-What a file already says about its edges counts as chosen by somebody, so --angle leaves it alone and says so. Most 3D
-programs write it on every export, even when nobody picked anything. Add --replace to choose again by angle, together
-with --only if some parts should keep theirs. Lines and boxes always change what they name, and nothing beyond their ends.
+If a part already says which edges are smooth or sharp, --angle leaves it alone and names it. Most 3D programs write
+this on every export, even when nobody picked anything. Add --replace to choose again by angle, together with --only if
+some parts should keep theirs. Lines and boxes always change only the edges they name, leaving the rest untouched.
 
 To try another angle, start again from the first file and give everything at once.
 
 Limits:
   - a sharp line fades out where it ends in the middle of a smooth surface, so a single edge there shows nothing
   - an edge between two faces that lie flat looks the same either way
-  - points at one place count as one, so cuts for texture coordinates stay smooth. Points a hair apart are an open edge
+  - points at one place count as one, so cuts for texture coordinates stay smooth. Points a hair apart are an open edge and cannot be smoothed across
 """
 import heapq
 from pathlib import Path
@@ -119,7 +119,7 @@ class Mesh:
 def line_at(meshes, places, reach):
     """The mesh that this line lies on, and its edges."""
     if len(places) < 6 or len(places) % 3 or not np.isfinite(places).all():
-        raise Unreadable("Give two or more places after --sharp and --smooth, each as X Y Z.")
+        raise Unreadable("Give two or more places after --sharp or --smooth, each as X Y Z.")
     places, best = np.reshape(places, (-1, 3)), (np.inf, None, None)
     for mesh in meshes:
         far = np.linalg.norm(mesh.points[:, None] - places, axis=2)
@@ -133,7 +133,7 @@ def line_at(meshes, places, reach):
         raise Unreadable(f"Two places on the line {said} go to the same point of the mesh. Give places farther apart.")
     found = mesh.line(spots.tolist())
     if found is None:
-        raise Unreadable(f"No edges of {mesh.part.title} lead along {said}, because its surface is in separate pieces there.")
+        raise Unreadable(f"No edges of {mesh.part.title} lead along {said}, because those points lie on separate shapes. Give a separate line for each shape.")
     return mesh, found
 
 
@@ -143,7 +143,7 @@ def chosen_by_hand(args, meshes, reach):
 
     def put(says, n, edges, what):
         if (says[n][edges] == -what).any():
-            raise Unreadable(f"An edge of {meshes[n].part.title} is named as sharp and as smooth. Name it once.")
+            raise Unreadable(f"An edge of {meshes[n].part.title} is named as both sharp and smooth. Name it only once.")
         says[n][edges] = what
     for what, some, spans in ((-1, args.sharp, args.sharp_in), (1, args.smooth, args.smooth_in)):
         for places in some:
@@ -153,7 +153,7 @@ def chosen_by_hand(args, meshes, reach):
             low, high = np.sort(np.reshape(span, (2, 3)), 0)
             inside = [mesh.box(low, high) for mesh in meshes]
             if not any(edges.any() for edges in inside):
-                raise Unreadable(f"No edge lies inside the box {' '.join(f'{x:g}' for x in span)}. Both of its ends have to be in it.")
+                raise Unreadable(f"No edge lies inside the box {' '.join(f'{x:g}' for x in span)}. Widen the box so both ends of the edge sit inside it.")
             for n, edges in enumerate(inside):
                 put(boxes, n, edges, what)
     return [np.where(line, line, box) for line, box in zip(lines, boxes)]
@@ -283,7 +283,7 @@ def sharp_edges(args):
         elif change.any() or hand.any():
             unseen = edges(now & (hand < 0)) + edges(~now & (hand > 0))
             words.append(f"{part.title}: {edges(was & ~now):,} became sharp and {edges(~was & now):,} smooth. Now {edges(~now):,} are sharp and {edges(now):,} smooth."
-                         + f" {unseen:,} of those you named look no different: a sharp line fades out where it ends, and flat places have no edge to see." * bool(unseen))
+                         + f" Named edges with no visible change: {unseen:,} (a sharp line fades out where it ends, and flat places have no edge to see)." * bool(unseen))
     changed = {number for number, some in touched.items() if some.any()}
     asked = f"--angle left these alone, because the file already says which of their edges are smooth or sharp: {listed(kept)}. Add --replace to choose again by angle."
     if not changed:
@@ -301,7 +301,7 @@ def sharp_edges(args):
         words.append(f"No edge looks different in {listed(quiet)}.")
     along = [p.title for p in file.parts if doc["nodes"][p.node]["mesh"] in changed and p.node not in [mesh.part.node for mesh in meshes]]
     if along:
-        words.append(f"Changed too, because they show the same mesh: {listed(along)}.")
+        words.append(f"Also changed, because they share the same mesh: {listed(along)}.")
     return "\n".join([f"{args.out}:", *words, *([asked] if kept else [])])
 
 
@@ -312,7 +312,7 @@ if __name__ == "__main__":
     ap.add_argument("--angle", type=float, metavar="DEGREES", help="make every edge sharp where the surface turns more than this, and all others smooth. Try 30 to 40 first")
     for name in ("sharp", "smooth"):
         ap.add_argument(f"--{name}", type=float, nargs="+", action="append", default=[], metavar="X Y Z", help=f"make the edges from each of these places to the next {name} (repeat for more lines)")
-        ap.add_argument(f"--{name}-in", type=float, nargs=6, action="append", default=[], metavar=("X", "Y", "Z", "X", "Y", "Z"), help=f"make every edge inside this box {name} (repeat for more boxes)")
+        ap.add_argument(f"--{name}-in", type=float, nargs=6, action="append", default=[], metavar=("X", "Y", "Z", "X", "Y", "Z"), help=f"make every edge with both ends inside this box {name} (repeat for more boxes)")
     ap.add_argument("--only", nargs="+", default=[], metavar="PART", help="change only these parts. Give a group or part, or GROUP/PART if a name is in several places")
     ap.add_argument("--replace", action="store_true", help="also choose again by angle where the file already says which edges are smooth or sharp")
     start(sharp_edges, ap)

@@ -4,8 +4,8 @@ glopper tool file-summary MODEL.glb --out summary.png
 glopper tool file-summary MODEL.glb --game-mesh --out summary.png
 
 Clay has to be closed, so every open edge is a fault. A game mesh can be open on purpose, as cloth, cards and hidden ends are.
-The file cannot say which of the two it is, so add --game-mesh for one: its openings are then listed and ringed in blue as
-places to look at. Everything else stays a fault.
+The file cannot say which of the two it is, so add --game-mesh for a game mesh: its openings are then listed and ringed in
+blue as places to look at. Everything else stays a fault.
 
 Ends with exit code 1 if anything is wrong.
 """
@@ -146,13 +146,13 @@ def file_summary(args, parts):
     if not (faulty or crossed):
         facts.append("No flipped, folded or crossing faces." if is_open else "Every surface is closed, with no flipped, folded or crossing faces.")
     if is_open:
-        facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it meant, and can a camera see into it?", LOOK))
+        facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it there on purpose, and can a camera see into it?", LOOK))
     if odd:
         facts.append((f"Stored normals do not fit the shape: {', '.join(odd)}.", TROUBLE))
     if bare := [p.title for p in parts if p.normals is None or np.isnan(p.normals).any()]:
         facts.append(f"No stored normals, shaded flat: {', '.join(bare)}.")
     if joints := sum({p.path[0]: p.joints for p in parts}.values()):
-        facts.append(f"The file has a skeleton with {joints} {'joint' if joints == 1 else 'joints'}. Leave it out if it was only for testing, because Rigging makes the real one.")
+        facts.append(f"The file has a skeleton with {joints} {'joint' if joints == 1 else 'joints'}. Leave it out if it was only for trying poses, because Rigging makes the real one.")
     facts += [(f"Clay is not plain: {', '.join(plain)}.", TROUBLE) if plain else "Clay is plain.", *about]
 
     rings = [(*spot, TROUBLE) for spot in spots]
@@ -177,5 +177,5 @@ def file_summary(args, parts):
 
 if __name__ == "__main__":
     ap = command(__doc__)
-    ap.add_argument("--game-mesh", action="store_true", help="the model is a game mesh and not clay, so list its open edges as places to look at and not as faults")
+    ap.add_argument("--game-mesh", action="store_true", help="treat the model as a game mesh, listing open edges in blue as places to look at while other faults stay red")
     run(file_summary, ap)

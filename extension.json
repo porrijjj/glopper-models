@@ -277,7 +277,7 @@
     {
       "id": "turnaround-sheet",
       "name": "Turnaround sheet",
-      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the clay. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
+      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
@@ -285,7 +285,7 @@
         { "path": "explained/turnaround-sheet.md", "name": "How it works" },
         { "path": "explained/turnaround-penguin.png", "name": "Full turnaround sheet" },
         { "path": "explained/turnaround-flipped-closeup.png", "name": "Flipped faces in red" },
-        { "path": "explained/turnaround-triangles.png", "name": "Triangles over the clay" },
+        { "path": "explained/turnaround-triangles.png", "name": "Triangles over the surface" },
         { "path": "explained/turnaround-two-sided.png", "name": "One-sided, two-sided and flipped" },
         { "path": "explained/turnaround-two-lights.png", "name": "Close-up lit from left and right" },
         { "path": "explained/turnaround-reference.png", "name": "Reference beside earlier and newest rounds" }
@@ -411,7 +411,7 @@
     {
       "id": "sharp-edges",
       "name": "Smooth and sharp edges",
-      "use": "Sets which edges of a model look smooth and which look sharp, by angle and by lines or boxes you name, and saves it in a new file without moving anything. Edges the file already has a choice for stay as they are unless you ask, and it says what changed. Use it on a game mesh once its shape is right, then look at the new file in light from both sides.",
+      "use": "Sets which edges of a model look smooth and which look sharp, by angle and by lines or boxes you name, and saves the result in a new file without moving a point. Edges already set in the file stay as they are unless you ask to replace them, and the tool reports what changed. Use it on a game mesh once its shape is right, then inspect the new file in light from both sides.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh"],
       "args": "MODEL.glb --angle DEGREES --out NEW.glb",
@@ -424,7 +424,7 @@
     {
       "id": "file-summary",
       "name": "File summary",
-      "use": "Reads the model file to report dimensions, triangle count, parts, surface closure, crossing faces, shading normals and clay material, marking problem spots in red on a render. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. For a game mesh, add --game-mesh to get open edges as places to look at instead of faults.",
+      "use": "Reads the model file to report dimensions, triangle count, parts, surface closure, crossing faces, shading normals and clay material, marking problem spots in red on a render. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. For a game mesh, add --game-mesh so open edges are listed in blue as places to look at while every other fault stays red.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --out summary.png",
