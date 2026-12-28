@@ -8,7 +8,7 @@ Rig the whole asset at once; its parts need no step of their own here. Any progr
 
 Keep a `rig-notes.md` beside the model for what these steps decide.
 
-1. **Take over the joints and their ranges** from `mesh-notes.md`: what bends or turns, in which directions and how far. They come from what the user wants the character or machine to do and from how its body is built. Refine them where a real bone shows more; a range the mesh was never made for goes back to Game mesh. Name what never moves.
+1. **Take over the joints and their ranges** from `mesh-notes.md`: what bends or turns, in which directions and how far, and every shape noted there that a plain bend could not give. They come from what the user wants the character or machine to do and from how its body is built. Refine them where a real bone shows more; a range the mesh was never made for goes back to Game mesh. Name what never moves.
 2. **Choose the skeleton.** A project with a skeleton of its own uses that one, with its names, order and directions. Otherwise people get Unreal's names and order (`root`, `pelvis`, `spine_01`, `thigh_l`, `upperarm_r`), which other programs know too. Animals and machines get bones and names of their own, just as plain. There is always one root bone, on the ground between the feet or under the middle.
 3. **Use as many bones as move something you can see.** There is no right number: small creatures in shipped games have around 50, and heroes seen close have more, mostly in the face. Something small on screen needs few.
 
@@ -65,7 +65,7 @@ Keep the order and the way to write findings from `reviewing.md`. Then add:
 
 1. **The rest pose beside the approved model** in one frame. Has anything moved or lost its material?
 2. **The gaps first.** Hold the ranges against the user's request and the body: is one missing or too small? Then which directions and combinations does no posed model show? Pose those yourself.
-3. **The posed models beside the rest pose,** from several sides. Look first where arms and legs meet the body, then at elbows, knees and wrists, then at clothes over skin. Does the body keep its thickness, and does the pose read like real movement?
+3. **The posed models beside the rest pose,** from several sides, also from below and behind. Look first where arms and legs meet the body, then at elbows, knees and wrists, then at clothes over skin. Does the body keep its thickness, and does the pose read like real movement?
 4. **At least two poses nobody handed in,** one with everything moving at once.
 5. **Hard parts and what rests on something:** turned to the end of their range, do they stay whole, on their pivot and in place?
 6. **Skeleton and note:** one root, plain names, pivots, points without a bone, attachment points, chains, and whether the note tells what the file cannot.

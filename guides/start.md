@@ -2,7 +2,7 @@
 
 3D game assets go through stages with independent reviews and visual evidence.
 
-**Current coverage:** **Reference**, **Blockout**, **Refinement**, **Game mesh**, **Materials** and **Rigging** are covered so far. The optional last stage (LODs) has no guide or tools yet; tell the user and stop if asked to run it. Models does not make animations.
+**Current coverage:** **Reference**, **Blockout**, **Refinement**, **Game mesh**, **Materials**, **Rigging** and the optional **LODs**. Models does not make animations; tell the user if asked for one.
 
 ## Pick your guide
 
@@ -14,6 +14,7 @@ Read only the guide for your current task:
 - **Making or reviewing a Game mesh after Refinement approval:** [game-mesh.md](game-mesh.md)
 - **Making or reviewing Materials after Game mesh approval:** [materials.md](materials.md)
 - **Making or reviewing Rigging after Materials approval:** [rigging.md](rigging.md)
+- **Making or reviewing LODs, lighter copies for far away:** [lods.md](lods.md)
 - **Reviewing a Blockout or Refinement handoff:** [reviewing.md](reviewing.md)
 
 ## Work on a stage

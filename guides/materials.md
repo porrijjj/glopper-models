@@ -39,7 +39,7 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 - **Metal:** a surface is metal or it is not. Values between belong only where rust, dust or paint meet it. Its look comes from roughness and what it mirrors, so look at it with something to mirror.
 - **Wood and stone:** grain follows how the wood was cut and shows differently on its ends. Stone breaks along edges and gathers dirt from above. Hide where a pattern repeats.
 - **Hard surface:** cut along sharp edges and keep islands straight. Parts of a set can share strips of trims and edges. Many copies in one scene share one material.
-- **Hair cards:** draw the picture of the strands first, with strands of several widths and gaps between them, darker at the root. Then lay it on the cards. Cut-out edges are cheap and sort well; keep see-through ones for loose hairs, lashes and brows. Draw strands thicker than looks right up close, since thin ones vanish when small, and look at them on light and on dark (`--show edges`).
+- **Hair cards:** draw the final strand picture first, in place of the rough one the cards were fitted with in Game mesh: strands of several widths with gaps between them, darker at the root. Keep the clumps where the rough one had them. Then lay it on the cards. Cut-out edges are cheap and sort well; keep see-through ones for loose hairs, lashes and brows. Draw strands thicker than looks right up close, since thin ones vanish when small, and look at them on light and on dark (`--show edges`).
 - **Coats:** paint short fur on the smooth body, with its direction in color, bumps and roughness. Stripes and spots follow the body and change size over it as in the reference. Cards and clumps take the color of the skin they grow from.
 - **Painted:** broad changes of color, few small details. Shade painted from above is wanted; light from one side is not, since the asset turns.
 - **Flat with lines:** usually no bumps. Lines stay sharp when they run straight along the map; stretching an island for that is on purpose. Say in `material-notes.md` how the engine should shade it.
@@ -47,7 +47,7 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 
 ## Where agents are weak today
 
-Wood, stone, worn metal and clean hard surfaces come out well. Cloth, coats and painted characters need more rounds. **Realistic faces, eyes and curly hair are not reliable yet.** Say so before you promise one, plan more rounds beside close references, and tell the user what still falls short. A scan, a finished material or a person's help is often the better way.
+Wood, stone, worn metal and clean hard surfaces come out well. Cloth, coats and painted characters need more rounds. **Realistic faces and eyes are not reliable yet, and curly hair holds up from the game camera but not yet in a close dialogue shot.** Say so before you promise one, plan more rounds beside close references, and tell the user what still falls short. A scan, a finished material or a person's help is often the better way.
 
 ## Write the engine note
 

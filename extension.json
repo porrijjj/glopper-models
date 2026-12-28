@@ -3,7 +3,7 @@
   "id": "models",
   "name": "Models",
   "version": "0.1.0",
-  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials or Rigging, or reviewing a 3D model handoff.",
+  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
   "asset_types": [
@@ -72,8 +72,8 @@
     {
       "id": "lod",
       "name": "LODs",
-      "goal": "Manage cost across camera distances.",
-      "done": "Required tiers meet budgets and preserve readability, motion and coverage through switches.",
+      "goal": "Make lighter copies of the finished model for when it is small on screen.",
+      "done": "Each level is clearly lighter than the one before and takes over at a stated size on screen without a visible jump, at rest and in extreme poses. All levels share the maps, the origin, the size and the bones of the full model, and a short note lists triangles, swap sizes and what was left out.",
       "holds": "several"
     }
   ],
@@ -344,6 +344,21 @@
         { "path": "explained/skeleton-is-ready.md", "name": "How it works" },
         { "path": "explained/skeleton-good-and-wrong-pivot.png", "name": "Pivot in the shoulder and too far out" },
         { "path": "explained/skeleton-left-behind.png", "name": "Points without a bone stay behind" }
+      ]
+    },
+    {
+      "id": "levels-hold-at-their-distance",
+      "name": "Levels hold at their distance",
+      "proves": "At the size on screen where they swap, each level looks like the one before it: the same outline, the same dark and bright spots, hair and cut-out edges as thick, and in the same extreme pose nothing tears. Every level is clearly lighter than the one before.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["lod"],
+      "on": ["whole"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/levels-hold-at-their-distance.md", "name": "How it works" },
+        { "path": "explained/levels-getting-smaller.png", "name": "Lighter copies as it gets smaller" },
+        { "path": "explained/levels-good-and-jumping.png", "name": "A good and a bad copy at swap size" }
       ]
     }
   ],
