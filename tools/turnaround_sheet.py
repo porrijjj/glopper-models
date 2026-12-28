@@ -15,6 +15,8 @@ a form that shows under only one light is still there.
 Red is a face seen from behind. The back of an open surface is not red if its material is marked two-sided, but a face in it
 that is turned against the rest still is.
 --triangles draws the triangles of a game mesh over the surface.
+Hollows and places beside other parts are drawn darker, and on large triangles that can look like bad shading. To judge the
+shading of the mesh itself, add --no-hollows: then all light and dark comes from the way its surface is saved to face.
 If another part covers the one you want to see, name yours with --only.
 
 Reference pictures beside the clay (--marks):
@@ -126,7 +128,7 @@ def turnaround_sheet(args, parts):
         shown = dict(zip(groups, colors(len(groups))))
         paint = [[shown[p.group] for p in version] for version in versions]
     looks = [(LIGHT, None), (OTHER_LIGHT, None)][:2 if large and point else 1]
-    drawn = in_rows(draw_all([(version, c, whole, looks, crop, tint, args.triangles) for c, whole, crop, _ in shots for version, tint in zip(versions, paint)]), len(names))
+    drawn = in_rows(draw_all([(version, c, whole, looks, crop, tint, args.triangles, not args.no_hollows) for c, whole, crop, _ in shots for version, tint in zip(versions, paint)]), len(names))
     tiles = [(ruler(on_paper(seen[i]), c) if args.ruler and not c.fov else on_paper(seen[i]), f"{n}  {label}{', lit from the right' * i}".strip())
              for (c, *_, label), row in zip(shots, drawn) for i in range(len(looks)) for n, seen in zip(names, row)]
     if pictures:  # both lights in one row, or below each other where that keeps the sheet from getting too wide
@@ -140,7 +142,7 @@ def turnaround_sheet(args, parts):
         half = size[0] // 2 - 7, round(size[1] * (size[0] // 2 - 7) / size[0])
         outlines = [(solid(drawn[views.index(v)][0][0]).resize(half), angle(*v)) for v in OUTLINES]
         rows = [*in_rows(tiles[:len(more)], 4), *in_rows(tiles[len(more):], 4), outlines]
-    notes = [f"{words}One scale. Each frame is {length(tall)} tall. Red marks flipped faces.{' Thin lines are the sides of the triangles.' * args.triangles}", *about]
+    notes = [f"{words}One scale. Each frame is {length(tall)} tall. Red marks flipped faces.{' Thin lines are the sides of the triangles.' * args.triangles}{' Hollows are not darkened.' * args.no_hollows}", *about]
     if pictures:  # each once, in the first of its rows
         each, blank = len(rows) // len(shots), (Image.new("RGB", (LARGE, LARGE), PAPER), "")
         places = {i * each: picture for i, picture in enumerate(pictures)}
@@ -162,6 +164,7 @@ if __name__ == "__main__":
                     help="add a custom view at the top (repeat for several views); with --around or --earlier, draw only the named views at double size; with --marks, add extra clay angles beside the pictures' own (with --around or --marks, each view is drawn lit from the left and from the right)")
     ap.add_argument("--colors", action="store_true", help="give each part its own color, so you can see what pokes through what. With several files, each file is one part")
     ap.add_argument("--triangles", action="store_true", help="draw the sides of every triangle over the surface, to see where they are spent. Where they are too close to tell apart, add --around")
+    ap.add_argument("--no-hollows", action="store_true", help="do not darken hollows and places beside other parts, to judge the shading of the mesh itself")
     close_up(ap)
     ap.add_argument("--marks", type=Path, metavar="MARKS.json", help="show every reference picture in this marks file beside clay seen from its angle, at the same place and size")
     run(turnaround_sheet, ap)

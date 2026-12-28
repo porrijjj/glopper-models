@@ -180,9 +180,9 @@ def draw(parts, camera, size, crop=None, paint=None):
     return draw_each(parts, camera, size, [(LIGHT, None)], crop, paint)[0]
 
 
-def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False):
+def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False, hollows=True):
     """The same picture in several looks: a light, and nothing or a `wear` that lays other colors over the clay. From places on the clay and the
-    way it faces there, `wear` gives a color for each and how much of it shows. `triangles` draws the sides of every face."""
+    way it faces there, `wear` gives a color for each and how much of it shows. `triangles` draws the sides of every face. `hollows` darkens what the clay around it covers."""
     left, top, zoom, w, h = crop or (0, 0, 1, *size)
     shows = seen_in((round(w), round(h)), (left, top, zoom), camera, size, parts)
     w, h, zoom = round(w * SMOOTH), round(h * SMOOTH), zoom * SMOOTH
@@ -215,7 +215,7 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
             tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
         before += len(part.faces)
     depth = (np.log(near[hit]) if camera.fov else near[hit]) * pixels_deep(camera, size, zoom / SMOOTH)
-    light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w))[:, None]) ** 2
+    light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w))[:, None]) ** 2 if hollows else 1
     pictures = []
     for light, wear in looks:
         over, much = wear(places, normal) if wear else (0, 0)

@@ -277,7 +277,7 @@
     {
       "id": "turnaround-sheet",
       "name": "Turnaround sheet",
-      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
+      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. With --no-hollows, only the mesh's own shading shows. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
@@ -287,6 +287,7 @@
         { "path": "explained/turnaround-flipped-closeup.png", "name": "Flipped faces in red" },
         { "path": "explained/turnaround-triangles.png", "name": "Triangles over the surface" },
         { "path": "explained/turnaround-two-sided.png", "name": "One-sided, two-sided and flipped" },
+        { "path": "explained/turnaround-no-hollows.png", "name": "Shading with and without darkened hollows" },
         { "path": "explained/turnaround-two-lights.png", "name": "Close-up lit from left and right" },
         { "path": "explained/turnaround-reference.png", "name": "Reference beside earlier and newest rounds" }
       ],
