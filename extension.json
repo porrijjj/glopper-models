@@ -1,15 +1,16 @@
 {
-  "format": 2,
+  "format": 4,
   "id": "models",
   "name": "Models",
   "version": "0.1.0",
   "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
-  "asset_types": [
+  "types": [
     {
       "id": "static-mesh",
       "name": "Static mesh",
+      "of": "asset",
       "about": "A model without a skeleton, such as a prop, a weapon or a structure. Runs from Reference to LODs.",
       "stages": ["reference", "blockout", "refine", "mesh", "surface", "lod"],
       "optional": ["lod"],
@@ -18,6 +19,7 @@
     {
       "id": "skeletal-mesh",
       "name": "Skeletal mesh",
+      "of": "asset",
       "about": "A model that bends or moves with a skeleton, such as a character or a creature. Adds Rigging.",
       "stages": ["reference", "blockout", "refine", "mesh", "surface", "rig", "lod"],
       "optional": ["lod"],
@@ -29,7 +31,7 @@
       "id": "reference",
       "name": "Reference",
       "goal": "Gather the reference images that show what the user asked for and govern the asset's shape, with well-separated sides and close views of every distinct part from all the sides the camera sees. Any source works, including photos, drawings, existing models or generated images, plus web links for mood, footage or further looking.",
-      "done": "The set shows what the user asked for; the user's words and pictures outrank everything made or found. The Reference set tag matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction and study images are saved files (links are for mood, footage or further looking), every image records its tools and sources, and every generated or edited view was compared with real pictures and holds up. Each distinct part the camera comes close to has pictures of its sides and close detail (with real things standing in where the design's own pictures leave gaps), and anything still open is written down as a chosen guess. A model that moves has a few pictures of extreme movement, which set no limits.",
+      "done": "The set shows what the user asked for; the user's words and pictures outrank everything made or found. The chosen Reference set matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction and study images are saved files (links are for mood, footage or further looking), every image records its tools and sources, and every generated or edited view was compared with real pictures and holds up. Each distinct part the camera comes close to has pictures of its sides and close detail (with real things standing in where the design's own pictures leave gaps), and anything still open is written down as a chosen guess. A model that moves has a few pictures of extreme movement, which set no limits.",
       "holds": "several",
       "links": true
     },
@@ -39,7 +41,7 @@
       "goal": "Match the silhouette and distribution of volume through the turn.",
       "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures or decoration. Only the big shapes that set outline and volume, what something fits against and the features of a close face belong here; treads, wrinkles, single locks and other smaller forms wait for Refinement.",
       "holds": "one",
-      "requires": ["reference-set"]
+      "requires": ["models/reference-set"]
     },
     {
       "id": "refine",
@@ -77,77 +79,76 @@
       "holds": "several"
     }
   ],
-  "tag_groups": [
+  "properties": [
     {
       "id": "reference-set",
       "name": "Reference set",
-      "about": "Pick one tag for the final construction pictures that set the whole asset's proportions; one part with better pictures does not change it, and a generated turnaround replaces the photos it came from."
+      "about": "Pick the kind of final construction pictures that set the whole asset's proportions. One part with better pictures does not change it, and a generated turnaround replaces the photos it came from.",
+      "types": { "asset": "saved" },
+      "kind": "choice",
+      "filter": { "asset-type": ["models/static-mesh", "models/skeletal-mesh"] },
+      "details_only": true,
+      "after": "tags",
+      "choices": [
+        {
+          "id": "turnaround-views",
+          "name": "Turnaround views",
+          "about": "Pictures of one design with two or more straight views (such as front and side, front and back, or side and top), including a generated turnaround or a sheet with slight disagreements where notes say which view wins for each size, so outlines lay over each other directly. Choose Angled views when there are fewer than two straight views, Unrelated views when several individuals guide proportions together, or Single view when you have only one view."
+        },
+        {
+          "id": "angled-views",
+          "name": "Angled views",
+          "about": "Two or more pictures of the same single subject without two straight views; the pose may differ between pictures, and the camera must be worked out before comparing outlines. Choose Turnaround views once two or more straight views exist, Unrelated views when the pictures show different individuals, or Single view when you have only one view."
+        },
+        {
+          "id": "unrelated-views",
+          "name": "Unrelated views",
+          "about": "Two or more pictures of different individuals of the same animal, plant or natural form guiding proportions together, where no single outline matches, so you compare relative proportions and curves and note which picture leads for each feature. Choose Turnaround views or Angled views when every picture shows one subject, or Single view when you have only one. Clearly different designs still need one chosen design (with the rest marked Vibe), and an invented creature needs a design picture first."
+        },
+        {
+          "id": "single-view",
+          "name": "Single view",
+          "about": "Only one view of the subject, so that view is compared directly while depth and hidden sides are recorded as chosen guesses a modeler can shape. Choose Turnaround views, Angled views or Unrelated views whenever two or more views set the whole asset's proportions."
+        }
+      ]
     }
   ],
-  "tags": [
+  "choices": [
     {
-      "id": "turnaround-views",
-      "name": "Turnaround views",
-      "about": "Pictures of one design with two or more straight views (such as front and side, front and back, or side and top), including a generated turnaround or a sheet with slight disagreements where notes say which view wins for each size, so outlines lay over each other directly. Choose Angled views when there are fewer than two straight views, Unrelated views when several individuals guide proportions together, or Single view when you have only one view.",
-      "types": ["static-mesh", "skeletal-mesh"],
-      "group": "reference-set"
-    },
-    {
-      "id": "angled-views",
-      "name": "Angled views",
-      "about": "Two or more pictures of the same single subject without two straight views; the pose may differ between pictures, and the camera must be worked out before comparing outlines. Choose Turnaround views once two or more straight views exist, Unrelated views when the pictures show different individuals, or Single view when you have only one view.",
-      "types": ["static-mesh", "skeletal-mesh"],
-      "group": "reference-set"
-    },
-    {
-      "id": "unrelated-views",
-      "name": "Unrelated views",
-      "about": "Two or more pictures of different individuals of the same animal, plant or natural form guiding proportions together, where no single outline matches, so you compare relative proportions and curves and note which picture leads for each feature. Choose Turnaround views or Angled views when every picture shows one subject, or Single view when you have only one. Clearly different designs still need one chosen design (with the rest marked Vibe), and an invented creature needs a design picture first.",
-      "types": ["static-mesh", "skeletal-mesh"],
-      "group": "reference-set"
-    },
-    {
-      "id": "single-view",
-      "name": "Single view",
-      "about": "Only one view of the subject, so that view is compared directly while depth and hidden sides are recorded as chosen guesses a modeler can shape. Choose Turnaround views, Angled views or Unrelated views whenever two or more views set the whole asset's proportions.",
-      "types": ["static-mesh", "skeletal-mesh"],
-      "group": "reference-set"
-    },
-    {
-      "id": "organic",
-      "name": "Organic",
-      "about": "Rounded, living or soft forms shaped by volume and continuous curves, compared through named landmarks, profile lines and the forms between them (such as people, animals, trunks or cushions).",
-      "types": ["static-mesh", "skeletal-mesh"]
-    },
-    {
-      "id": "hard-surface",
-      "name": "Hard surface",
-      "about": "Rigid forms built around exact sizes, flat planes, crisp edges and parts that fit or move against each other with clean clearances (such as machines, props or buildings).",
-      "types": ["static-mesh", "skeletal-mesh"]
-    },
-    {
-      "id": "cloth",
-      "name": "Cloth",
-      "about": "Thin closed sheets that drape, hang or fold over a surface underneath, requiring even wall thickness and clearance so nothing pokes through.",
-      "types": ["static-mesh", "skeletal-mesh"]
-    },
-    {
-      "id": "cards",
-      "name": "Cards",
-      "about": "Hair, fur or leaves that will become flat cards in the game mesh, so Blockout shapes the bare form first and then the solid outer volume the cards must fill, and Refinement gives that volume its main locks, clumps and gaps. Hair or leaves that stay solid shapes, such as sculpted clumps or a stylized hairdo, do not need this tag.",
-      "types": ["static-mesh", "skeletal-mesh"]
-    },
-    {
-      "id": "baked",
-      "name": "Baked detail",
-      "about": "Fine relief of the clay is baked into the textures as bumps. Set it once the bake list names something, so Materials asks for a result on the bake, and leave it away when nothing is baked.",
-      "types": ["static-mesh", "skeletal-mesh"]
-    },
-    {
-      "id": "multi-part",
-      "name": "Multi-part",
-      "about": "The asset has parts that are made and reviewed separately and must fit together.",
-      "types": ["static-mesh", "skeletal-mesh"]
+      "property": "tags",
+      "filter": { "asset-type": ["models/static-mesh", "models/skeletal-mesh"] },
+      "choices": [
+        {
+          "id": "organic",
+          "name": "Organic",
+          "about": "Rounded, living or soft forms shaped by volume and continuous curves, compared through named landmarks, profile lines and the forms between them (such as people, animals, trunks or cushions)."
+        },
+        {
+          "id": "hard-surface",
+          "name": "Hard surface",
+          "about": "Rigid forms built around exact sizes, flat planes, crisp edges and parts that fit or move against each other with clean clearances (such as machines, props or buildings)."
+        },
+        {
+          "id": "cloth",
+          "name": "Cloth",
+          "about": "Thin closed sheets that drape, hang or fold over a surface underneath, requiring even wall thickness and clearance so nothing pokes through."
+        },
+        {
+          "id": "cards",
+          "name": "Cards",
+          "about": "Hair, fur or leaves that will become flat cards in the game mesh, so Blockout shapes the bare form first and then the solid outer volume the cards must fill, and Refinement gives that volume its main locks, clumps and gaps. Hair or leaves that stay solid shapes, such as sculpted clumps or a stylized hairdo, do not need this tag."
+        },
+        {
+          "id": "baked",
+          "name": "Baked detail",
+          "about": "Fine relief of the clay is baked into the textures as bumps. Set it once the bake list names something, so Materials asks for a result on the bake, and leave it away when nothing is baked."
+        },
+        {
+          "id": "multi-part",
+          "name": "Multi-part",
+          "about": "The asset has parts that are made and reviewed separately and must fit together."
+        }
+      ]
     }
   ],
   "validations": [
@@ -158,6 +159,7 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],
+      "method": "manual",
       "required": true,
       "evidence": true,
       "files": [
@@ -173,6 +175,7 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],
+      "method": "manual",
       "required": true,
       "evidence": true,
       "files": [
@@ -187,6 +190,7 @@
       "types": ["skeletal-mesh"],
       "stages": ["blockout", "mesh"],
       "on": ["whole", "part"],
+      "method": "manual",
       "required": true,
       "evidence": true,
       "files": [
@@ -201,6 +205,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh", "surface"],
       "on": ["whole", "part"],
+      "method": "manual",
+      "tools": ["reference-overlay", "shape-comparison"],
       "required": true,
       "evidence": true,
       "files": [
@@ -216,6 +222,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
+      "method": "manual",
+      "tools": ["turnaround-sheet"],
       "required": true,
       "evidence": true,
       "files": [
@@ -231,6 +239,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "on": ["whole", "part"],
+      "method": "automatic",
+      "tools": ["file-summary"],
       "required": true,
       "evidence": true,
       "files": [
@@ -246,6 +256,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
+      "method": "assisted",
+      "tools": ["file-summary"],
       "required": true,
       "evidence": true,
       "files": [
@@ -259,8 +271,10 @@
       "proves": "Contacts and gaps where parts meet match the reference. In Materials, color, sharpness and wear also run on across every join, unless the reference shows a change there.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh", "surface"],
-      "tags": ["multi-part"],
+      "filter": { "tags": "models/multi-part" },
       "on": ["whole"],
+      "method": "assisted",
+      "tools": ["part-contacts", "textured-views"],
       "required": true,
       "evidence": true,
       "files": [
@@ -276,6 +290,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh"],
       "on": ["whole", "part"],
+      "method": "assisted",
+      "tools": ["file-summary"],
       "required": true,
       "evidence": true,
       "files": [
@@ -291,6 +307,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh"],
       "on": ["whole", "part"],
+      "method": "assisted",
+      "tools": ["file-summary"],
       "required": true,
       "evidence": true,
       "files": [
@@ -305,6 +323,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "on": ["whole", "part"],
+      "method": "assisted",
+      "tools": ["poses", "part-contacts", "turned-part"],
       "required": true,
       "evidence": true,
       "files": [
@@ -320,6 +340,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["surface"],
       "on": ["whole", "part"],
+      "method": "assisted",
+      "tools": ["textured-views"],
       "required": true,
       "evidence": true,
       "files": [
@@ -334,8 +356,10 @@
       "proves": "Everything on the bake list shows in the bare bumps where the clay copy has it, as large and as strong, and stands out or sinks in the right way in light from both sides. No spot is missed, and nothing from a neighboring part has landed on it.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["surface"],
-      "tags": ["baked"],
+      "filter": { "tags": "models/baked" },
       "on": ["whole", "part"],
+      "method": "manual",
+      "tools": ["textured-views"],
       "required": true,
       "evidence": true,
       "files": [
@@ -351,6 +375,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["surface"],
       "on": ["whole", "part"],
+      "method": "manual",
+      "tools": ["textured-views"],
       "required": true,
       "evidence": true,
       "files": [
@@ -366,6 +392,8 @@
       "types": ["skeletal-mesh"],
       "stages": ["rig"],
       "on": ["whole"],
+      "method": "assisted",
+      "tools": ["file-summary"],
       "required": true,
       "evidence": true,
       "files": [
@@ -381,6 +409,8 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["lod"],
       "on": ["whole"],
+      "method": "assisted",
+      "tools": ["file-summary", "textured-views"],
       "required": true,
       "evidence": true,
       "files": [
@@ -427,7 +457,7 @@
       "use": "Grows hair, fur or a mane as one closed mass on a finished head or body, fits it to traced picture outlines, and carves large clumps along lines you draw. Use it in Blockout once the skull is right; it reports misses in millimeters, but cannot fix a skull or make single locks, curls or plaits.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout"],
-      "tags": ["organic"],
+      "filter": { "tags": "models/organic" },
       "args": "HEAD.glb HAIR.json --marks marks.json --out HAIR.glb --show hair.png",
       "files": [
         { "path": "explained/hair-mass.md", "name": "How it works" },
@@ -442,7 +472,7 @@
       "use": "Makes shirts, trousers, skirts, dresses, capes and belts on a finished body from a few heights, widths and fold lines, each a closed thin sheet clear of the skin and layers below. Use it in Blockout once the body is in its neutral pose; it reports any spots that touch or cross, but makes no buckles, collars, hoods or wrinkles.",
       "types": ["skeletal-mesh", "static-mesh"],
       "stages": ["blockout"],
-      "tags": ["cloth"],
+      "filter": { "tags": "models/cloth" },
       "args": "BODY.glb CLOTHES.json --marks marks.json --out CLOTHES.glb --show clothes.png",
       "files": [
         { "path": "explained/clothes-from-body.md", "name": "How it works" },
@@ -583,7 +613,7 @@
       "use": "Compares depth guessed from one reference picture with the model's depth from the same camera (accepting the same --marks camera match or manual angles as Reference overlay), coloring where large and small forms stick out or sink in too far relative to nearby clay. Use it as a hint to spot interior volume faults an outline misses, then inspect them by eye from another angle.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
-      "tags": ["turnaround-views", "angled-views", "single-view"],
+      "filter": { "models/reference-set": ["turnaround-views", "angled-views", "single-view"] },
       "args": "MODEL.glb --reference PICTURE --yaw 0 --depth DEPTH_PICTURE --out depth-front.png",
       "files": [
         { "path": "explained/depth-map.md", "name": "How it works" },
@@ -613,7 +643,7 @@
       "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file. With --only, it does the reverse: extracts selected parts from one file (such as a fitted person's head) into their own file.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
-      "tags": ["multi-part"],
+      "filter": { "tags": "models/multi-part" },
       "args": "PART.glb OTHER.glb --out WHOLE.glb",
       "files": [
         { "path": "explained/join-parts.md", "name": "How it works" },

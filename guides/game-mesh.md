@@ -17,7 +17,7 @@ Keep `mesh-notes.md` beside the mesh for steps 1 to 5.
 
    The mesh keeps the clay's neutral pose ("Neutral pose" in `making.md`), so both share place, size and pose; clay in any other pose goes back to Blockout. A hand closing around what it holds is one of the posed models.
 3. **Set the triangle budget.** Without a project budget, choose a number and explain it: that distance, how many appear on screen together, engine limits and what similar shipped games spend. Published counts often omit equipment, platform or level of detail, so separate what is known from guesses. Count character and props separately, and watch the count of separate parts, which also costs even when sharing one material.
-4. **Fix the clay in a copy first.** Review every passed-on Refinement note (`glopper show`, under "Previous approved steps") and fix each form change in a clay copy (`glopper tool clay-brush` is for clay, never the mesh). Leave the approved clay untouched; otherwise baking puts the old form back onto the new mesh. A wrong big form returns to its own stage.
+4. **Fix the clay in a copy first.** Review every passed-on Refinement note (`glopper show`, under "Previous completed steps") and fix each form change in a clay copy (`glopper tool clay-brush` is for clay, never the mesh). Leave the approved clay untouched; otherwise baking puts the old form back onto the new mesh. A wrong big form returns to its own stage.
 5. **Decide what stays mesh and what gets baked.** Anything that changes an outline, gap, contact, shadow or movement at the closest distance stays mesh. Only surface relief can be baked. The bake list may be empty: hard surfaces often need no bake.
 
 ## 2. Build over the clay copy

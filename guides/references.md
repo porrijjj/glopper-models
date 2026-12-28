@@ -3,7 +3,7 @@
 Any source works: photos, drawings, existing models or generated images. Follow this order:
 
 1. **Read the user's request and the camera.**
-2. **Gather the Construction pictures the model is made from** and choose the **Reference set** tag.
+2. **Gather the Construction pictures the model is made from** and choose the **Reference set**.
 3. **Go through the parts one by one** for real **Study** pictures, shipped games, extreme movement and chosen guesses.
 4. **If any picture is generated or AI-edited, compare it with real pictures** and fix or narrow what fails.
 5. **Write `notes.md` and hand in everything together.**
@@ -36,7 +36,7 @@ Save **Construction** and **Study** pictures as files, since web links can chang
 
 ### Choose the Reference set
 
-Set one **Reference set** tag with `glopper set NAME --reference-set TAG` (required before Blockout approval) for the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the tag if the whole set changes (such as loose photos turned into a turnaround).
+Pick one **Reference set** with `glopper set NAME --models/reference-set CHOICE` (required before Blockout approval) to match the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the choice if the whole set changes (such as loose photos turned into a turnaround).
 
 | Reference set | Line up | Measure | Watch out for | Conflict winner |
 | --- | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Set one **Reference set** tag with `glopper set NAME --reference-set TAG` (requi
 
 - **Turnaround views:** two or more straight views (front and side, front and back, or side and top) set matching sizes. On a generated sheet, trust a fault only when nearby angles agree.
 - **Unrelated views:** keep only traits holding when any one individual is left out; this catches shared traits and gross faults, never exact likeness. `glopper tool turnaround-sheet --marks` (or `glopper tool reference-overlay`, ignoring outline fit) gives side-by-side renders from matched cameras. Skip `glopper tool fit-to-marks` (it copies one individual's outline); shape to the leads in `notes.md`.
-- **Single view:** most parts show one side only, so this set needs the most **Study** pictures. Where likeness depends on an unseen side (such as a close face), settle front and side views of the design before Blockout, plus a back view for hair or fur with flow notes. They stay chosen guesses and the tag stays `single-view` unless the whole asset's Construction set becomes a turnaround. If a clay review finds such views missing, return to Reference and add them.
+- **Single view:** most parts show one side only, so this set needs the most **Study** pictures. Where likeness depends on an unseen side (such as a close face), settle front and side views of the design before Blockout, plus a back view for hair or fur with flow notes. They stay chosen guesses and the Reference set stays `single-view` unless the whole asset's Construction set becomes a turnaround. If a clay review finds such views missing, return to Reference and add them.
 - **Camera perspective:** nearer parts look larger; a slight turn adds body length to the outline, while a flat width turned away looks narrower. Note this beside each lead and allow for it when sizing.
 
 ### Gather Construction views
@@ -123,7 +123,7 @@ Single-part pictures go here too; never give a part its own Reference stage, or 
 Start with `--fresh` (`start.md`), read the user's request, and open all handed-in pictures before reading `notes.md` or running `glopper show` without `--fresh`. Confirm `references-agree` and `generated-pictures-hold-up` (`glopper validation ID`):
 
 - Do the pictures show what the user asked for (section 1)? A self-consistent set missing the request needs changes.
-- Does the **Reference set** tag fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
+- Does the chosen **Reference set** fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
 - Start with the sides seen most and closest, then walk the part table and open its pictures. A close side needs changes if unshown, or shown only by another sort of thing, too dark or too blurred at size. Is any distinct part missing? Can a maker tell at every join, opening and fitting what connects to what and how, invented ones included?
 - Are guesses chosen, believable, concrete enough to model from, and consistent with each other, the visible outline and, for hidden parts, their **Study** pictures?
 - Compare every crop, generated or edited view against user originals (crops match, user wins), tracing one-sided features by the subject's own left and right. Inspect hair and neck in an angled original too, since front and side outlines leave the shape between them open.
@@ -133,7 +133,7 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 
 **Require changes** when any fault (including a wrong role or camera angle) would cause a maker to model the wrong shape or invent one. For each, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
 
-**Approve with notes** when a slip would not. Write its correction in the review: the next maker reads it under "Previous approved steps" and follows it. `notes.md` is corrected whenever Reference is next handed in, with no new round for the slip alone.
+**Approve with notes** when a slip would not. Write its correction in the review: the next maker reads it under "Previous completed steps" and follows it. `notes.md` is corrected whenever Reference is next handed in, with no new round for the slip alone.
 
 ## Landmarks and matching
 
