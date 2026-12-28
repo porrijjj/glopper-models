@@ -41,6 +41,8 @@ class Part:
     among: int = 0                                 # how many parts the model has
     two_sided: np.ndarray = None                   # (m,), which faces have a material marked two-sided
     joints: int = 0                                # how many joints the skeletons in its file have
+    file: "File" = None                            # where it was read from
+    surfaces: list = field(default_factory=list)   # for each material, what the file says about its faces, and the rows of the stored points at their corners
 
     def __post_init__(self):
         self.path, self.title = self.path or ("", self.name), self.title or self.name
@@ -91,6 +93,11 @@ class Part:
         """The same, but flat where the file says nothing usable, as glTF asks."""
         flat = np.repeat(unit(facing(self.points, self.faces))[:, None], 3, 1)
         return flat if self.normals is None else np.where(np.abs(self.normals).max(2, keepdims=True) > 0, self.normals, flat)
+
+    def corner_values(self, number, name):
+        """What the file stores under this name for every corner of the faces of one surface, or None."""
+        stored, rows = self.surfaces[number]
+        return self.file._values(stored["attributes"][name])[rows] if name in stored["attributes"] else None
 
 
 def contents(path):
@@ -167,7 +174,7 @@ class File:
 
     def _part(self, above, mesh, place):
         number, name = above[-1]
-        part, points, faces, normals, both = Part(name, None, None, node=number, matrix=place, above=above), [], [], [], []
+        part, points, faces, normals, both = Part(name, None, None, node=number, matrix=place, above=above, file=self), [], [], [], []
         if not np.linalg.det(place[:3, :3]):
             raise Unreadable(f"{name} is scaled to zero and has no volume.")
         for surface in mesh["primitives"]:
@@ -191,6 +198,7 @@ class File:
             points.append(p)
             part.materials.append(self.json["materials"][surface["material"]] if "material" in surface else None)
             both.append(np.full(len(f), bool((part.materials[-1] or {}).get("doubleSided"))))
+            part.surfaces.append((surface, f))
             part.painted |= any(a.startswith("COLOR_") for a in has)
         part.points, part.faces, normals = map(np.concatenate, (points, faces, normals))
         part.normals, part.two_sided = None if np.isnan(normals).all() else normals, np.concatenate(both)
