@@ -28,9 +28,27 @@ Find the camera with --marks (normal way):
      for one picture with several views, listed once for each).
   5. Refine marks directly off match.png ([across, down, "match.png"] works for both clay and picture), saving to a
      new output file. Add --around ACROSS DOWN HEIGHT to zoom in without refitting the camera.
-     After larger changes to the clay, mark it again on a new sheet, above all if you use only two or three points.
+  6. After a change to the clay, run the same marks again. If you only move the points of a mesh and never add, remove or
+     reorder any, name the file you marked under "model", beside "points". Every mark then stays on its own spot of the
+     surface, however far that has moved, so you never mark the model twice:
+
+       {"model": "round-1/head.glb", "points": ..., "pictures": ...}
+
+     Keep that file as it is and save each round as a new one. The tool refuses marks that cannot follow, as on clay that
+     was built anew. Mark such clay again on a new sheet, above all if you use only two or three points.
 
 Green rings show the marks; over the reference, each ring stretches from your mark to where that spot lands on the clay.
+
+What to change, for a picture of this exact design (three or more points):
+
+  Every mark that the clay misses is listed with how far to move it, the largest first, and drawn as an arrow in a close-up.
+  Then come the distances between marks that differ most for their length. To choose them yourself, add "pairs" beside
+  "points", like [["upper lip", "lower lip"]]. What fits is left out: by default that is within 1% of the span across the
+  marks ("off" in a picture sets it in pixels), and twice that for a distance.
+  "Less sure" means that a slightly different camera, or leaving out one mark, takes away half of it or more, or that the
+  camera is in doubt.
+  Place and size come from the marks themselves, so a shift or a wrong size that all of them share does not show. Distances
+  between marks do not depend on that shift. A picture shows no depth, so look at the change from other sides too.
 
 Direction lines (find the angle without relying on the clay):
 
@@ -69,15 +87,17 @@ not transparent, or pass --spot twice to align two firm points when one mis-size
 """
 import argparse
 import warnings
+from collections import Counter
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
+from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 import build_clay
-from camera import SURE, every_part, find_camera, marks_of, open_marks, picture_names, read_pair
+from camera import OFF, SURE, TURNS, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, read_pair, short
 from model import Unreadable, bounds
 from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, in_rows, labels, mark, on_paper, page, pen_over, run, shown
 
@@ -85,6 +105,7 @@ OUTLINE, MISSING, SPOT, LINE = "#ff1f6b", "#1677d2", "#12a150", "#00b4d8"
 BEHIND = 0.2  # of how far apart places are: seen closer together than this, a few degrees more or less change the size too much
 MISFIT = 0.2  # of the span across the points: more than photos of other animals miss by from the right side
 TALL, WIDE = 1000, 2000  # pixels: one picture, and a row of them
+DISTANCES = 5  # said when the marks do not name any
 
 
 @contextmanager
@@ -185,21 +206,26 @@ def fit(points, camera, box, size, seen=True):
     return camera, np.subtract(*extent(points, camera, size)[::-1]) / want, side
 
 
-def fit_spots(spots, camera, size):
-    """Put two or more places on the model as near to their pixels as an even scale and a move can. Also gives how far off they stay."""
+def fit_spots(spots, camera, size, soft=None):
+    """Put two or more places on the model as near to their pixels as an even scale and a move can. Also gives how far off they stay. Places that stay
+    off by more than `soft` pixels pull less, so a few wrong ones do not drag the others along."""
     want, places = np.split(np.array(spots), [2], 1)
-    apart = want - want.mean(0)
-    if not apart.any():
+    if soft:
+        camera, _ = fit_spots(spots, camera, size)
+    if not np.ptp(want, 0).any():
         raise Unreadable("The spots all fall on the same pixel.")
 
     def error(camera):
         xy = camera.project(places, size)[:, :2]
-        got = xy - xy.mean(0)
-        if np.linalg.norm(got) < BEHIND * np.linalg.norm(places - places.mean(0)) * size[1] / camera.height:
+        pull = np.ones(len(xy)) if soft is None else (1 + ((xy - want) ** 2).sum(1) / soft ** 2) ** -0.5
+        pull /= pull.sum()
+        middle, there = pull @ xy, pull @ want
+        got, apart = ((v - m) * pull[:, None] ** 0.5 for v, m in ((xy, middle), (want, there)))
+        if np.linalg.norm(xy - xy.mean(0)) < BEHIND * np.linalg.norm(places - places.mean(0)) * size[1] / camera.height:
             raise Unreadable("From this angle the places marked lie almost behind each other, so they cannot say how large the subject is. Check the angle, or mark places that lie apart in the picture.")
         if (got * apart).sum() <= 0:
             raise Unreadable("The spots appear reversed on the model. Confirm their order and the camera angle.")
-        return (got ** 2).sum() / (got * apart).sum(), xy.mean(0) - want.mean(0)
+        return (got ** 2).sum() / (got * apart).sum(), middle - there
     camera = settle(camera, size, error)
     return camera, np.linalg.norm(camera.project(places, size)[:, :2] - want, axis=1).max()
 
@@ -252,6 +278,8 @@ class LinedUp:
     directions: dict = field(default_factory=dict)  # by name, the ends of each line along the model, as marked and as this camera sees them
     places: np.ndarray = None                  # where the marks are on the model
     around: list = None                        # the close-up to show when the marks cover only a part
+    others: list = ()                          # more cameras that the marks allow
+    largest: str = ""                          # the sentence about the largest misses in `fitted`
 
 
 def line_up(args, parts, reference):
@@ -322,10 +350,12 @@ def place(args, parts, size, marks, given, held=(None,) * 4, around=None):
         return {**find_camera(parts, points, pixels, lines, size, held, around), "places": places}
     if len(points) < 2:
         raise Unreadable(f"Mark two or more points in {Path(given['file']).name} that are also on the model. They say where it sits and how large it is.")
-    camera, off = fit_spots(np.c_[pixels, places], Camera(*angle[:2], tuple(places.mean(0)), 4 * np.linalg.norm(np.ptp(places, 0)) or 1, *angle[2:]), size)
-    there, wrong = camera.project(places, size)[:, :2], []
+    spots, span = np.c_[pixels, places], np.linalg.norm(np.ptp(pixels, 0))
+    soft = max(OFF * span, 1)
+    camera, off = fit_spots(spots, Camera(*angle[:2], tuple(places.mean(0)), 4 * np.linalg.norm(np.ptp(places, 0)) or 1, *angle[2:]), size, soft)
+    there, wrong, others = camera.project(places, size)[:, :2], [], []
     seen, want = ((xy - xy.mean(0)) @ [1, 1j] for xy in (there, pixels))
-    turned, span = np.vdot(seen, want) / np.vdot(seen, seen), np.linalg.norm(np.ptp(pixels, 0))
+    turned = np.vdot(seen, want) / np.vdot(seen, seen)
     turn, rest = np.degrees(np.angle(turned)), np.abs(seen * turned - want).max()  # what no tilt can explain
     if rest > MISFIT * span:
         wrong.append(f"The points do not fit this angle: one misses by {rest / span:.0%} of the span across them, however the clay is tilted. Inspect the angle first, then the marks. "
@@ -334,9 +364,141 @@ def place(args, parts, size, marks, given, held=(None,) * 4, around=None):
         wrong.append(f"The marks lie {abs(turn):.0f}° {'clockwise' if turn > 0 else 'counterclockwise'} of the same places on the clay. If the marks and the angle are right, the subject is "
                      "tilted in the picture, or its proportions differ, as those of another animal do. "
                      f"For a tilt, turn the clay to match: \"angle\": [{angle[0]:g}, {angle[1]:g}, {camera.roll + turn:.0f}].")
+    if len(points) > 2 and rest <= MISFIT * span:  # the angle can be a little off, and so can each mark
+        tilted = [replace(camera, roll=camera.roll + turn), *(replace(camera, yaw=camera.yaw + a, elevation=camera.elevation + b) for a, b in TURNS)]
+        for some, c in [*((spots, c) for c in tilted), *((np.delete(spots, i, 0), camera) for i in range(len(spots)))]:
+            try:
+                other = fit_spots(some, c, size, soft)[0]
+            except Unreadable:  # from there, or without that mark, nothing says how large it is
+                continue
+            if len(some) < len(spots) or fits_too(other.project(places, size)[:, :2] - pixels, there - pixels, soft):
+                others.append(other)
     share, unused = f" ({off / span:.0%} of the span across them)" * (len(points) > 2), " The direction lines are not used, as the file gives the angle." * bool(lines)
-    return dict(camera=camera, places=places, marks=dict(zip(points, np.stack([pixels, there], 1))), wrong=wrong,
+    return dict(camera=camera, places=places, others=others, marks=dict(zip(points, np.stack([pixels, there], 1))), wrong=wrong,
                 fitted=f"Placed by {len(points)} points at the angle in the marks file, within {max(np.ceil(off), 1):.0f} px{share}.{unused}")
+
+
+@dataclass
+class Moves:
+    """How far the clay is from each mark, for every camera that the marks allow, this one first. Rows are cameras, columns are marks."""
+    names: list
+    clay: np.ndarray   # right and up of the picture, in meters
+    marks: np.ndarray  # the same for the picture's marks, as deep as the clay
+    ways: np.ndarray   # for this camera, the shortest way there along x, y and z
+    least: float       # meters: careful marks can be this far off
+
+    def off(self, one, other=None):
+        """How far a mark misses, or how far it is from another on the clay and in the picture. Then whether it is sure: other cameras are known, and all
+        agree on at least half of it."""
+        if other is None:
+            miss = (self.marks - self.clay)[:, one]
+            far = np.linalg.norm(miss[0])
+            return far, len(miss) > 1 and (miss @ miss[0] >= far ** 2 / 2).all()
+        clay, mark = (np.linalg.norm(at[:, one] - at[:, other], axis=1) for at in (self.clay, self.marks))
+        return clay[0], mark[0], len(clay) > 1 and ((mark - clay) * (mark - clay)[0] >= (mark - clay)[0] ** 2 / 2).all()
+
+
+def measured(found, size, off=None):
+    names, places, pixels = list(found.marks), found.places, np.array([want for want, _ in found.marks.values()])
+    clay, marks, ways = [], [], None
+    for camera in (found.camera, *found.others):
+        there = np.array([camera.place(pixel, near, size) for pixel, near in zip(pixels, camera.project(places, size)[:, 2])])
+        ways = there - places if ways is None else ways
+        clay.append(places @ camera.axes()[:, :2])
+        marks.append(there @ camera.axes()[:, :2])
+    off = max(OFF * np.linalg.norm(np.ptp(pixels, 0)), 1) if off is None else build_clay.numbers('"off" of a picture', off, least=0)
+    return Moves(names, np.array(clay), np.array(marks), ways, off * found.camera.height / size[1])
+
+
+def millimeters(most):
+    """Writes meters in millimeters, all as fine as two digits of the largest."""
+    digits = max(1 - int(np.floor(np.log10(max(most * 1000, 1e-9)))), 0)
+    return lambda v: f"{round(v * 1000, digits) + 0.0:.{digits}f}"
+
+
+def say_moves(moves):
+    """What to move, in words, and by name how to draw it: its length and whether it is sure."""
+    far = {i: moves.off(i) for i in range(len(moves.names))}
+    wrong = sorted((i for i, (long, _) in far.items() if long > moves.least), key=lambda i: -far[i][0])
+    said, drawn = [], {}
+    if wrong:
+        write = millimeters(far[wrong[0]][0])
+
+        def line(i):
+            right, up = (moves.marks - moves.clay)[0, i]
+            ways = [f"{way} {write(abs(v))}" for v, way in sorted(((up, "up" if up > 0 else "down"), (right, "right" if right > 0 else "left")), key=lambda t: -abs(t[0])) if float(write(abs(v)))]
+            return f"  {moves.names[i]}: {', '.join(ways)} (x {write(moves.ways[i][0])}, y {write(moves.ways[i][1])}, z {write(moves.ways[i][2])})"
+        said.append("If the picture shows this exact design, move the clay like this. In millimeters, first as seen in the picture, then the shortest way there on the model, as a picture does not show depth:")
+        said += [line(i) for i in wrong if far[i][1]]
+        if doubt := [line(i) for i in wrong if not far[i][1]]:
+            said += ["Less sure, as a slightly different camera or one wrong mark could explain half of it or more:", *doubt]
+        drawn = {moves.names[i]: (write(far[i][0]), far[i][1]) for i in wrong}
+    return said, drawn
+
+
+def say_distances(moves, pairs):
+    """The distances between marks that differ, the most for their length first."""
+    number = {name: i for i, name in enumerate(moves.names)}
+    named = combinations(number, 2) if pairs is None else [pair for pair in pairs if all(name in number for name in pair)]
+    found = [(pair, *moves.off(*(number[name] for name in pair))) for pair in named]
+    wrong = sorted((f for f in found if abs(f[2] - f[1]) > 2 * moves.least and (f[3] or pairs is not None)), key=lambda f: -abs(f[2] - f[1]) / max(f[1:3]))
+    if pairs is None:  # one mark that is off changes its distance to every other
+        some, wrong, seen = wrong, [], Counter()
+        for f in some:
+            if len(wrong) < DISTANCES and max(seen[name] for name in f[0]) < 2:
+                wrong.append(f)
+                seen.update(f[0])
+    if not wrong:
+        return []
+    write = millimeters(max(max(f[1:3]) for f in wrong) / 10)
+    return ["Distances as seen in the picture, in millimeters:", *(f"  {a} to {b}: {write(clay)} on the clay, {write(mark)} in the picture" + ", less sure" * (not sure)
+                                                                  for (a, b), clay, mark, sure in wrong)]
+
+
+def named_pairs(marks):
+    """The distances that the marks ask for, or None."""
+    pairs = marks.get("pairs")
+    if pairs is not None and not (isinstance(pairs, list) and all(isinstance(p, list) and len(p) == 2 and all(isinstance(name, str) and name in marks["points"] for name in p) for p in pairs)):
+        raise Unreadable('"pairs" in the marks file must be a list of pairs of its points, like [["nose tip", "chin"]].')
+    return pairs
+
+
+def stacked(photo, here, there, cut_out):
+    """The model over the reference."""
+    over = on_paper(photo)
+    if cut_out:
+        over = Image.blend(over, Image.new("RGB", over.size, PAPER), 0.45)
+        over.paste(TROUBLE, mask=Image.fromarray((here & ~there) * np.uint8(190)))
+        over.paste(MISSING, mask=Image.fromarray((there & ~here) * np.uint8(190)))
+    else:
+        shape = Image.fromarray(here * np.uint8(255))
+        over.paste(OUTLINE, mask=Image.fromarray(np.asarray(shape.filter(ImageFilter.MaxFilter(5))) - np.asarray(shape.filter(ImageFilter.MinFilter(3)))))
+    over.info["views"] = photo.info["views"]
+    return over
+
+
+def close_to(spots):
+    """The area around the marks, with room for their names."""
+    low, high = np.min(spots, (0, 1)), np.max(spots, (0, 1))
+    edge = 0.2 * (high - low).max()
+    return (*(low - edge), *(high + edge))
+
+
+def draw_moves(picture, spots, drawn):
+    """An arrow from the clay to each mark that it misses. One that is less sure is hollow."""
+    with pen_over(picture) as pen:
+        for name, (_, sure) in drawn.items():
+            end, start = spots[name] * SMOOTH
+            way = (end - start) / max(np.linalg.norm(end - start), 1e-9)
+            head = min(14 * SMOOTH, 0.7 * np.linalg.norm(end - start))
+            neck, side = end - way * head, way[::-1] * (-1, 1) * head * 0.55
+            tip = [tuple(p) for p in (end, neck + side, neck - side)]
+            for color, wide in ((PAPER, 7), (SPOT, 3)):
+                pen.line([tuple(start), tuple(neck)], color, wide * SMOOTH)
+                pen.line([*tip, *tip[:2]], color, (wide - 1) * SMOOTH // 2 * 2, "curve")
+            pen.polygon(tip, SPOT if sure else PAPER)
+            if not sure:
+                pen.line([*tip, tip[0]], SPOT, SMOOTH * 3 // 2)
 
 
 def line_up_options(ap, close="", several=False):
@@ -461,7 +623,12 @@ def reference_overlay(args, parts):
         return from_lines(args, reference)
     found = line_up(args, parts, reference)
     camera, area, cut, cut_out = found.camera, found.area, found.cut, found.known is not None
-    said = [found.fitted, found.sizes]
+    marks, (told, drawn), apart = marks_of(args) if args.marks else ({}, {}), ([], {}), []
+    if len(found.marks) > 2:
+        moves = measured(found, reference.size, marks[1].get("off"))
+        told, drawn = say_moves(moves)
+        apart = say_distances(moves, named_pairs(marks[0]))
+    said = [found.fitted.replace(found.largest, "").strip() if told else found.fitted, found.sizes]
     if cut.any():
         lost = "" if args.box else " and ".join(np.array(["width", "height"])[cut.reshape(2, 2).any(0)])
         said.append(f"Subject is cut off at the {edges(cut)}" + (f", so its {lost} cannot be compared." if lost else "."))
@@ -475,15 +642,7 @@ def reference_overlay(args, parts):
         photo, model, here, there = compare(parts, camera, reference, args.box, area, found.known)
         notes.append(close if found.around else f"{close} Fit and error apply to the whole model.")
 
-    over = on_paper(photo)
-    if cut_out:
-        over = Image.blend(over, Image.new("RGB", over.size, PAPER), 0.45)
-        over.paste(TROUBLE, mask=Image.fromarray((here & ~there) * np.uint8(190)))
-        over.paste(MISSING, mask=Image.fromarray((there & ~here) * np.uint8(190)))
-    else:
-        shape = Image.fromarray(here * np.uint8(255))
-        over.paste(OUTLINE, mask=Image.fromarray(np.asarray(shape.filter(ImageFilter.MaxFilter(5))) - np.asarray(shape.filter(ImageFilter.MinFilter(3)))))
-    pictures, zoom = [on_paper(photo), on_paper(model), over], TALL / max(area[2] - area[0], area[3] - area[1])
+    pictures, zoom = [on_paper(photo), on_paper(model), stacked(photo, here, there, cut_out)], TALL / max(area[2] - area[0], area[3] - area[1])
     if lines:
         lines = {name: (line - area[:2]) * zoom for name, line in lines.items()}
         _, outside = (draw_lines(picture, lines) for picture in pictures[:2])
@@ -493,6 +652,8 @@ def reference_overlay(args, parts):
         for picture, spots in zip(pictures, (want, camera.project(places, reference.size)[:, :2], want)):
             for spot in (spots - area[:2]) * zoom:
                 mark(picture, spot[None], SPOT)
+    if "model" in marks[0]:
+        notes.append(f"The marks follow from {short(marks[0]['model'])}.")
     marks = {name: (spots - area[:2]) * zoom for name, spots in found.marks.items()}
     marks = {name: spots for name, spots in marks.items() if (spots > 0).all() and (spots < pictures[0].size).all()}
     for i, picture in enumerate(pictures[:2]):
@@ -503,8 +664,17 @@ def reference_overlay(args, parts):
         if i < 2:
             along = {name: (ends - area[:2]) * zoom for name, (ends, _) in found.directions.items() if i == 0}
             name_all(picture, {name: spots[i] for name, spots in marks.items()}, {**along, **lines})
-    said = [note if isinstance(note, str) else note[0] for note in notes]
-    sheet = page("Reference overlay", [*notes, view(camera)], in_rows(list(zip(pictures, (title(reference), "Model", "Model over reference"))), 3 if 3 * photo.width <= WIDE else 2))
+    names = [title(reference), "Model", "Model over reference"]
+    if drawn := {name: how for name, how in drawn.items() if name in marks}:
+        area = around and area or close_to(list(found.marks.values()))
+        photo, _, here, there = compare(parts, camera, reference, args.box, area, found.known)
+        pictures.append(stacked(photo, here, there, cut_out))
+        names.append("Moves in millimeters, from the clay to your marks" + " (hollow: less sure)" * any(not sure for _, sure in drawn.values()))
+        spots = {name: (found.marks[name] - area[:2]) * TALL / max(area[2] - area[0], area[3] - area[1]) for name in drawn}
+        draw_moves(pictures[-1], spots, drawn)
+        labels(pictures[-1], {f"{name} {long}": spots[name][0] for name, (long, _) in drawn.items()}, lines=[np.linspace(*ends, 9) for ends in spots.values()])
+    said = [note if isinstance(note, str) else note[0] for note in notes] + told + apart
+    sheet = page("Reference overlay", [*notes, view(camera)], in_rows(list(zip(pictures, names)), 3 if 3 * pictures[0].width <= WIDE else 2))
     return sheet, f"{args.out}: " + ("\n".join([*said, *found.more]) if args.marks else " ".join(said)), True
 
 

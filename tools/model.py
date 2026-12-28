@@ -4,6 +4,7 @@ Everything here follows glTF: meters, Y up, and the front of the model facing +Z
 """
 import json
 import struct
+import zlib
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import cached_property
@@ -46,6 +47,11 @@ class Part:
 
     def __post_init__(self):
         self.path, self.title = self.path or ("", self.name), self.title or self.name
+
+    @cached_property
+    def stamp(self):
+        """A number that changes with the place of any point."""
+        return zlib.crc32(self.points.astype("<f4").tobytes())
 
     @cached_property
     def places(self):
@@ -306,6 +312,16 @@ def facing(points, faces):
     """The direction each face points. Its length is twice the area."""
     a, b, c = points[faces].transpose(1, 0, 2)
     return np.cross(b - a, c - a)
+
+
+def on_face(points, a, b, c):
+    """The place on each face that is nearest to its point: straight below it, or on one of the three sides."""
+    across, sides = np.cross(b - a, c - a), ((a, b), (b, c), (c, a))
+    flat = points - across * (((points - a) * across).sum(1) / np.maximum((across ** 2).sum(1), 1e-300))[:, None]
+    inside = np.all([(np.cross(q - p, flat - p) * across).sum(1) > 0 for p, q in sides], 0)
+    places = [p + (q - p) * np.clip(((points - p) * (q - p)).sum(1) / np.maximum(((q - p) ** 2).sum(1), 1e-300), 0, 1)[:, None] for p, q in sides]
+    places = np.where(inside[:, None], flat, places)
+    return places[np.linalg.norm(places - points, axis=2).argmin(0), np.arange(len(points))]
 
 
 def unit(v):

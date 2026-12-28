@@ -2,8 +2,9 @@
 
 glopper tool shape-comparison MODEL.glb --marks marks.json --yaw 90 --out shape.png [--elevation 10]
 
-Use it when the pictures do not show one exact design, or when a curve looks off and a full overlay misses it. Mark the same
-few points on the model and in each picture. The tool turns and scales everything until two chosen points match, then compares
+Use it when the pictures do not show one exact design, or when a curve looks off and a full overlay misses it. For one exact
+design, glopper tool reference-overlay reads the same marks and says in millimeters what to move. Mark the same few points on
+the model and in each picture. The tool turns and scales everything until two chosen points match, then compares
 relative distances and outline curves.
 
     {"points": {"nose": [0, 1.5, 0.3], "brow": [0, 1.62, 0.24], "crown": [0, 1.75, 0.1], "chin": [0, 1.4, 0.22]},
@@ -15,7 +16,8 @@ relative distances and outline curves.
         "outline": [[900, 610], [880, 570], [850, 510], [820, 455], [812, 410], [790, 350], [740, 300], [680, 265], [610, 250]]}]}
 
   points    On the model, [across, down, "sheet.png"] (a pixel from the top-left corner of any clay sheet saved by our tools)
-            or [x, y, z] in meters. In a picture, [across, down] pixels (or [across, down, "match.png"] off a saved overlay).
+            or [x, y, z] in meters. With "model" beside them they follow a mesh from an earlier file, as the help of
+            glopper tool reference-overlay explains. In a picture, [across, down] pixels (or [across, down, "match.png"] off a saved overlay).
             A picture can omit hidden points, except those used in "base" or "outline".
   base      Two points aligned across every picture. Every distance is shown as a share of the span between them. Choose two
             firm points about as far apart as the longest distance you compare, on the same solid form and away from any
@@ -47,7 +49,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from build_clay import numbers
-from camera import every_part, open_marks, read_point
+from camera import every_part, open_marks, places_of, read_point
 from cross_sections import COLORS
 from model import Unreadable, bounds
 from picture import INK, PAPER, QUIET, SMOOTH, TROUBLE, Camera, closeness, command, draw, font, in_rows, labels, on_paper, page, pen_over, run, spare
@@ -127,7 +129,7 @@ def degrees(bends, side):
 def read_marks(path, parts):
     marks = open_marks(path)
     names, marks["off"] = list(marks["points"]), numbers('"off"', marks["off"], least=0) if "off" in marks else None
-    marks["points"] = {name: read_point(f'"{name}" on the model', at, path.parent, parts) for name, at in marks["points"].items()}
+    marks["points"] = places_of(path, marks, names, parts)
 
     def chosen(what, value, least, most):
         if not isinstance(value, list) or not least <= len(value) <= most or not all(isinstance(v, str) for v in value) or len(set(value)) < len(value):

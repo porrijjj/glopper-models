@@ -490,13 +490,14 @@
     {
       "id": "reference-overlay",
       "name": "Reference overlay",
-      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. Use it to find a picture's camera for any tool, to compare outlines and inner lines on one exact design, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
+      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. For a picture of one exact design it also says in millimeters how far and which way the clay misses each marked point, which distances between them are off, and which of that is less sure. After a mesh is reshaped, the same marks follow by themselves. Use it to find a picture's camera for any tool, to compare points, outlines and inner lines on one exact design after every change, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out match.png",
       "files": [
         { "path": "explained/reference-overlay.md", "name": "How it works" },
         { "path": "explained/overlay-real-catch.png", "name": "Model over reference" },
+        { "path": "explained/overlay-moves.png", "name": "Moves in millimeters" },
         { "path": "explained/overlay-two-spots.png", "name": "Whole fit vs two spots" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/reference_overlay.py"]
@@ -518,7 +519,7 @@
     {
       "id": "shape-comparison",
       "name": "Shape comparison",
-      "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; to find a picture's camera first, use Reference overlay.",
+      "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; to find a picture's camera first, or to learn in millimeters what to move on one exact design, use Reference overlay.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --yaw 90 --out shape.png",
