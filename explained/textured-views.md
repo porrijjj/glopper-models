@@ -57,5 +57,5 @@ They list every map with its size, how many texture pixels each part has per met
 - Nothing casts a shadow, and nothing mirrors its neighbors.
 - Skin that light shines through, clear coats, glass that bends light and velvet are left out. The sheet names them.
 - See-through surfaces are always in the right order here. A game can get that wrong.
-- A model with a skeleton is drawn as it is stored, not in a pose.
+- A model with a skeleton is drawn at rest. Poses can save it bent, as a plain model.
 - Every engine has its own light, so the model can look a little different there.

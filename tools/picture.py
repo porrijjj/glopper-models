@@ -18,7 +18,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from PIL.PngImagePlugin import PngInfo
 
-from model import Unreadable, bounds, facing, read, spread, unit
+from model import Unreadable, at_rest, bounds, facing, read, spread, unit
 
 PAPER, INK, QUIET, TROUBLE = "#f5f5f3", "#1f2428", "#6b7278", "#d92d20"
 CLAY = np.array([186, 180, 172.0])
@@ -574,8 +574,8 @@ def spare(out, *paths):
             raise Unreadable(f"--out would overwrite {path.name}. Choose a different output path.")
 
 
-def run(tool, ap):
-    """Run a tool that draws a picture, or several, each with what to add to the name of its file."""
+def run(tool, ap, moves=False):
+    """Run a tool that draws a picture, or several, each with what to add to the name of its file. `moves` is for one that shows how a model moves."""
     def drawn(args):
         if args.out.suffix.lower() != ".png":
             raise Unreadable("Name the picture something.png.")
@@ -590,6 +590,6 @@ def run(tool, ap):
                 sheet.save(file, pnginfo=note)
             except OSError as e:
                 raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
-        print(words)
+        print("\n".join([words, *([] if moves else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)
     start(drawn, ap)

@@ -388,10 +388,6 @@ def cannot(found):
             left.setdefault(what, []).append(s.material.name)
     said = [f"No texture coordinates (set {number}) for the {MAPS[what]}, so it is left out: {listed(dict.fromkeys(names))}." for (what, number), names in missing.items()]
     said += [f"Not drawn: {what}, which {listed(dict.fromkeys(names))} asks for." for what, names in left.items()]
-    files = {id(s.part.file): s.part.file for s in found}.values()
-    nodes = [(file.json, file.json["nodes"][s.part.node]) for file in files for s in found if s.part.file is file]
-    said += ["Has a skeleton. It is drawn as its points are stored, not in a pose."] * any("skin" in node for _, node in nodes)
-    said += ["Has face or body shapes that are switched on in the file. They are not drawn."] * any(any(node.get("weights", doc["meshes"][node["mesh"]].get("weights", ()))) for doc, node in nodes)
     return said
 
 

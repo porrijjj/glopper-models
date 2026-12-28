@@ -77,6 +77,12 @@ class Part:
         stored, rows = self.surfaces[number]
         return self.file._values(stored["attributes"][name])[rows] if name in stored["attributes"] else None
 
+    def tangents(self, number):
+        """The file's own tangents for them, in world space, or None."""
+        stored, rows = self.surfaces[number]
+        own = self.file.posed(self.node, stored)[2]
+        return None if own is None else own[rows]
+
 
 def contents(path):
     """The description and the numbers in a GLB, just as they are stored."""
@@ -98,15 +104,17 @@ def contents(path):
 
 
 class File:
-    def __init__(self, path):
-        self.path = Path(path)
+    """A model at rest, or in a pose: `places` has the matrices of the nodes that moved and `shapes` how far the shapes of a node are on."""
+
+    def __init__(self, path, places=None, shapes=None):
+        self.path, self.places, self.shapes, self.worlds = Path(path), places or {}, shapes or {}, {}
         self.json, self.bytes = contents(self.path)
         needs = set(self.json.get("extensionsRequired", [])) - CAN_IGNORE
         if needs:
             raise Unreadable(f"{self.path.name} needs {', '.join(sorted(needs))}. Export it without compression.")
         try:
             self.parts = list(self._parts())
-        except (KeyError, IndexError, TypeError, ValueError) as e:
+        except (KeyError, IndexError, TypeError, ValueError, RecursionError) as e:
             raise e if isinstance(e, Unreadable) else Unreadable(f"{self.path.name} is damaged: {e!r}.") from None
         if not self.parts:
             raise Unreadable(f"{self.path.name} has no surface in it.")
@@ -121,35 +129,113 @@ class File:
 
     def _values(self, number):
         a = self.json["accessors"][number]
-        if "sparse" in a or "bufferView" not in a:
-            raise Unreadable(f"{self.path.name} stores its shape sparsely. Export it plainly.")
-        view, kind, width = self.json["bufferViews"][a["bufferView"]], np.dtype(KINDS[a["componentType"]]), WIDTH[a["type"]]
-        rows = np.ndarray((a["count"], width), kind, self.bytes, view.get("byteOffset", 0) + a.get("byteOffset", 0),
-                          (view.get("byteStride", width * kind.itemsize), kind.itemsize))
+        few, kind, width = a.get("sparse"), np.dtype(KINDS[a["componentType"]]), WIDTH[a["type"]]
+
+        def stored(where, kind, count, width):
+            view = self.json["bufferViews"][where["bufferView"]]
+            return np.ndarray((count, width), kind, self.bytes, view.get("byteOffset", 0) + where.get("byteOffset", 0), (view.get("byteStride", width * kind.itemsize), kind.itemsize))
+        if not few and "bufferView" not in a:
+            raise Unreadable(f"{self.path.name} leaves out numbers that it needs. Export it without compression.")
+        rows = stored(a, kind, a["count"], width) if "bufferView" in a else np.zeros((a["count"], width), kind)
+        if few:  # only some rows differ from the rest
+            rows = rows.copy()
+            rows[stored(few["indices"], np.dtype(KINDS[few["indices"]["componentType"]]), few["count"], 1)[:, 0]] = stored(few["values"], kind, few["count"], width)
         if a.get("normalized"):
             return np.maximum(rows / np.iinfo(kind).max, -1.0)
         return rows.astype(np.int64 if a["type"] == "SCALAR" and kind.kind in "iu" else float)
+
+    @cached_property
+    def holder(self):
+        """The node each node hangs on."""
+        return {child: number for number, node in enumerate(self.json.get("nodes", [])) for child in node.get("children", [])}
+
+    def world(self, number):
+        """Where a node is, with everything it hangs on."""
+        if number not in self.worlds:
+            own = self.places[number] if number in self.places else placement(self.json["nodes"][number])
+            self.worlds[number] = self.world(self.holder[number]) @ own if number in self.holder else own
+        return self.worlds[number]
+
+    def held(self, number, surface):
+        """Which joints hold each point of a surface, as nodes, and how much. None where no skeleton does."""
+        node, has = self.json["nodes"][number], surface["attributes"]
+        if "skin" not in node or "JOINTS_0" not in has:
+            return None
+        sets = [k for k in range(len(has)) if f"JOINTS_{k}" in has]
+        joints, much = (np.hstack([self._values(has[f"{what}_{k}"]) for k in sets]) for what in ("JOINTS", "WEIGHTS"))
+        nodes = np.array(self.json["skins"][node["skin"]]["joints"])
+        joints = np.where(much > 0, joints, 0).astype(int)
+        if joints.max() >= len(nodes):
+            raise Unreadable(f"{self.path.name} has points that hang on joint number {joints.max()}, but its skeleton has only {len(nodes)} joints, counted from 0.")
+        return nodes, joints, much
+
+    def moves(self, number):
+        """How each joint of a node's skeleton moves what it holds, from where that is stored to where it is."""
+        skin = self.json["skins"][self.json["nodes"][number]["skin"]]
+        now = np.array([self.world(joint) for joint in skin["joints"]])
+        if "inverseBindMatrices" not in skin:
+            return now
+        return now @ self._values(skin["inverseBindMatrices"])[:len(now)].reshape(-1, 4, 4).transpose(0, 2, 1)
+
+    def shapes_on(self, number):
+        """How far each face or body shape of a node is on, or nothing where none is."""
+        node = self.json["nodes"][number]
+        on = self.shapes.get(number, node.get("weights", self.json["meshes"][node["mesh"]].get("weights", ())))
+        return on if np.any(on) else ()
+
+    def posed(self, number, surface):
+        """The points of a surface, the way it faces at each and its tangents, in world space as its node, its joints and its shapes put them. The last
+        two are None where the file has none. A mesh with a skeleton stays out of its own node's place, as glTF asks."""
+        has = surface["attributes"]
+        p, n, t = own = [self._values(has[what]) if what in has else None for what in ("POSITION", "NORMAL", "TANGENT")]
+        for much, shape in zip(self.shapes_on(number), surface.get("targets", ())):
+            for values, what in zip(own, ("POSITION", "NORMAL", "TANGENT")):
+                if much and values is not None and what in shape:
+                    values[:, :3] += much * self._values(shape[what])
+        if n is not None:
+            n[~np.isfinite(n).all(1)] = 0
+        held = self.held(number, surface)
+        if held is None:
+            place = self.world(number)
+            turn, flip = place[:3, :3], np.sign(np.linalg.det(place[:3, :3]))
+            p = p @ turn.T + place[:3, 3]
+            n = None if n is None else unit(n @ np.linalg.inv(turn))  # so they still stand off the surface, however the part is scaled
+            return p, n, None if t is None else np.c_[unit(t[:, :3] @ turn.T), t[:, 3] * flip]
+        _, joints, much = held
+        moves = self.moves(number)
+        total, blend = much.sum(1), np.zeros((len(p), 3, 4))
+        for joint, share in zip(joints.T, (much / np.where(total > 0, total, 1)[:, None]).T):
+            blend += share[:, None, None] * moves[joint, :3]
+        blend[total <= 0] = np.eye(3, 4)  # no joint holds it, so it stays
+        turn = blend[..., :3]
+        p = np.einsum("nij,nj->ni", turn, p) + blend[..., 3]
+        if n is not None:
+            a, b, c = turn.transpose(2, 0, 1)
+            across = np.stack([np.cross(b, c), np.cross(c, a), np.cross(a, b)], 2)
+            n = unit(np.einsum("nij,nj->ni", across, n) * np.sign((a * across[..., 0]).sum(1))[:, None])
+        return p, n, None if t is None else np.c_[unit(np.einsum("nij,nj->ni", turn, t[:, :3])), t[:, 3]]
 
     def _parts(self):
         nodes = self.json.get("nodes", [])
         scenes = self.json.get("scenes")
         below = {c for n in nodes for c in n.get("children", [])}
         roots = scenes[self.json.get("scene", 0)].get("nodes", []) if scenes else [n for n in range(len(nodes)) if n not in below]
-        waiting, seen = [(n, np.eye(4), []) for n in roots], set()
+        waiting, seen = [(n, []) for n in roots], set()
         while waiting:
-            number, outer, above = waiting.pop(0)
+            number, above = waiting.pop(0)
             if number in seen:
                 raise Unreadable(f"{self.path.name} lists node {number} twice.")
             seen.add(number)
             node = nodes[number]
-            place, name = outer @ placement(node), node.get("name") or "mesh" in node and self.json["meshes"][node["mesh"]].get("name") or self.path.stem
+            name = node.get("name") or "mesh" in node and self.json["meshes"][node["mesh"]].get("name") or self.path.stem
             above = [*above, (number, " ".join(name.encode("utf-8", "replace").decode().split()))]
-            waiting += [(c, place, above) for c in node.get("children", [])]
+            waiting += [(c, above) for c in node.get("children", [])]
             if "mesh" in node:
-                yield self._part(above, self.json["meshes"][node["mesh"]], place)
+                yield self._part(above, self.json["meshes"][node["mesh"]])
 
-    def _part(self, above, mesh, place):
+    def _part(self, above, mesh):
         number, name = above[-1]
+        place = np.eye(4) if any(self.held(number, surface) for surface in mesh["primitives"]) else self.world(number)
         part, points, faces, normals = Part(name, None, None, node=number, matrix=place, above=above, file=self), [], [], []
         if not np.linalg.det(place[:3, :3]):
             raise Unreadable(f"{name} is scaled to zero and has no volume.")
@@ -157,19 +243,13 @@ class File:
             if surface.get("mode", 4) != 4:
                 raise Unreadable(f"{name} is not made of plain triangles.")
             has = surface["attributes"]
-            p = self._values(has["POSITION"])
+            p, n, _ = self.posed(number, surface)
             f = (self._values(surface["indices"]).ravel() if "indices" in surface else np.arange(len(p))).reshape(-1, 3)
             if not np.isfinite(p).all() or (len(f) and f.max() >= len(p)):
                 raise Unreadable(f"{name} has points that are not numbers or do not exist.")
-            p = p @ place[:3, :3].T + place[:3, 3]
             if np.linalg.det(place[:3, :3]) < 0:  # glTF turns the faces of a mirrored part around
                 f = f[:, ::-1]
-            n = np.full_like(p, np.nan)
-            if "NORMAL" in has:  # turned so they still stand off the surface, however the part is scaled
-                n[:] = self._values(has["NORMAL"])
-                n[~np.isfinite(n).all(1)] = 0
-                n = unit(n @ np.linalg.inv(place[:3, :3]))
-            normals.append(n[f])
+            normals.append((np.full_like(p, np.nan) if n is None else n)[f])
             faces.append(f + sum(map(len, points)))
             points.append(p)
             part.materials.append(self.json["materials"][surface["material"]] if "material" in surface else None)
@@ -335,6 +415,21 @@ def listed(names, most=FEW):
     """A list in a message, which stays short with hundreds of names."""
     names = list(names)
     return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
+
+
+def many(number, thing):
+    return f"{number:,} {thing}{'s' * (number != 1)}"
+
+
+def at_rest(parts):
+    """What the files of these parts hold that a picture of them at rest does not show, in words."""
+    for file in {id(p.file): p.file for p in parts if p.file}.values():
+        joints = len({joint for skin in file.json.get("skins", ()) for joint in skin["joints"]})
+        shapes = max(len(surface.get("targets", ())) for p in file.parts for surface, _ in p.surfaces)
+        has = [text for number, text in ((joints, f"a skeleton with {many(joints, 'joint')}"), (len(file.json.get("animations", ())), many(len(file.json.get("animations", ())), "clip")),
+                                         (shapes, many(shapes, "face or body shape"))) if number]
+        if has:
+            yield f"{file.path.name} has {' and '.join(filter(None, [', '.join(has[:-1]), has[-1]]))}. It is shown at rest. To see it move, use glopper tool poses."
 
 
 def bounds(parts):

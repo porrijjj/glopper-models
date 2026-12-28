@@ -212,10 +212,9 @@ class Surface:
         """Which way the bump map's right side points at every corner, and in the fourth number whether its top is mirrored. The file's own, or else
         worked out as MikkTSpace does, which bakers and engines agree on: averaged by angle over the faces that share a corner's place, normal and
         coordinates and are not mirrored to each other."""
-        own, bumps = self.part.corner_values(self.number, "TANGENT") if self.smooth else None, self.map("bumps")
+        own, bumps = self.part.tangents(self.number) if self.smooth else None, self.map("bumps")
         if own is not None:
-            turn = self.part.matrix[:3, :3]
-            return np.concatenate([unit(own[..., :3] @ turn.T), own[..., 3:] * np.sign(np.linalg.det(turn))], 2)
+            return own
         uv, places, normals = self.uv(bumps.coordinates) @ bumps.turn.T, self.corners, self.normals
         (a, b), (c, d) = np.moveaxis(uv[:, 1:] - uv[:, :1], 0, 2)
         area = a * d - b * c
