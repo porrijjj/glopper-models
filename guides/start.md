@@ -27,7 +27,7 @@ Read only the guide for your current task:
 - **"Changed" in `glopper show`:** one of the step's own files, or something it depends on (the references, a part of the whole, or a part inside it), changed after approval. The step needs approval again, later steps wait, and every required result must be recorded again even when the step's files stay the same (old results stay under "Before this change").
   - **The maker goes first** when the step says "Hand in the current files first", and always on the whole asset after a part changes: join the parts and hand in the whole again, even though Glopper does not ask.
   - **Otherwise a reviewer goes first:** inspect what changed and whether the step still fits.
-- **Record your own results after handing in:** read the new revision in `glopper show`, record a `glopper result` for each required validation, and leave the verdict to an independent reviewer. A result counts for the exact files it was recorded on, whoever recorded it, until the step shows "Changed". Say how you confirmed it so others can weigh it without repeating the work: which file, pictures and views, and what you saw or measured, shown with `--evidence`.
+- **Record your own results after handing in:** read the new revision in `glopper show`, record a `glopper result` for each required validation, and leave the verdict to an independent reviewer. `open` is for what no picture settles, never for a miss you can see. A result counts for the exact files it was recorded on, whoever recorded it, until the step shows "Changed". Say how you confirmed it so others can weigh it without repeating the work: which file, pictures and views, and what you saw or measured, shown with `--evidence`.
 
 ## Review a stage
 
