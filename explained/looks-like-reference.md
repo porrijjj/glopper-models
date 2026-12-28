@@ -6,6 +6,8 @@ Hold the clay next to its reference set, and it should look like the same subjec
 
 When this goes right, the main masses sit at the right width, height and balance, and in Refinement the smaller forms and surface relief visible at the closest camera distance match as well. With turnaround or angled views of one design, the outline and proportions match directly across views; with **Unrelated views**, different individuals never share one exact outline, so shared relative proportions and curves count; with a **Single view**, the clay matches that view while depth and hidden sides are reviewed on whether they are believable. When proportions go wrong, a head runs too large, feet sit too narrow or a beak starts too low, making the model feel like a different creature even if the clay looks smooth.
 
+In Materials, color, pattern and surface count as well. A photo brings its own sunshine and shadows, so compare what a thing is made of, not how it was lit that day.
+
 ## How to compare clay with a picture
 
 - **Start with the big silhouette:** compare overall shape and part sizes across straight and angled views before looking at small ridges.

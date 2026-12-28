@@ -14,6 +14,10 @@ This standard applies whenever an asset is made of more than one part, and it is
 
 ![Slicing through the neck shows exactly how wide the air gap is and how deep the scarf buries into the body.](neighbors-slice.png)
 
+## Once there is color
+
+In Materials the surface has to run on too. A sharp sleeve beside a blurry hand, or a clean glove on a dusty arm, looks like two models put together.
+
 ## Why outside angles can fool you
 
 A scarf or sleeve can look snug from straight ahead while secretly sinking deep into the chest or hovering behind the neck. Turning around the join and looking at a slice through the contact reveals hidden overlaps and gaps right away.

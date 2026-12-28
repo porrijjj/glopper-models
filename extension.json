@@ -3,7 +3,7 @@
   "id": "models",
   "name": "Models",
   "version": "0.1.0",
-  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, or reviewing a 3D model handoff.",
+  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
   "asset_types": [
@@ -58,8 +58,8 @@
     {
       "id": "surface",
       "name": "Materials",
-      "goal": "Match surface detail and light response.",
-      "done": "Required UV islands are free of distortion and overlap with clean padding, and UVs, maps and shading hold up under moving light and at target distance.",
+      "goal": "Give every surface its color, fine detail and shine, matching the reference in any light.",
+      "done": "The model looks like the reference in color and surface at the closest and the usual camera distance, and every surface acts like what it is as the light moves. Textures lie on it without unplanned stretch, jumps in sharpness, mirrored letters or visible seams, and everything on the bake list shows the right way round. The approved mesh keeps its shape and every point, apart from cuts along its edges. One file holds the mesh and its maps, every note passed forward is settled, and a short note says how to set it up in an engine.",
       "holds": "one"
     },
     {
@@ -145,6 +145,12 @@
       "types": ["static-mesh", "skeletal-mesh"]
     },
     {
+      "id": "baked",
+      "name": "Baked detail",
+      "about": "Fine relief of the clay is baked into the textures as bumps. Set it once the bake list names something, so Materials asks for a result on the bake, and leave it away when nothing is baked.",
+      "types": ["static-mesh", "skeletal-mesh"]
+    },
+    {
       "id": "multi-part",
       "name": "Multi-part",
       "about": "The asset has parts that are made and reviewed separately and must fit together.",
@@ -170,9 +176,9 @@
     {
       "id": "looks-like-reference",
       "name": "Looks like the reference",
-      "proves": "The model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view. In a Game mesh, only relief on its bake list may be missing.",
+      "proves": "The model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view. In a Game mesh, only relief on its bake list may be missing. In Materials, color, pattern and surface match too, once the light in the pictures is left out.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine", "mesh"],
+      "stages": ["blockout", "refine", "mesh", "surface"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -229,9 +235,9 @@
     {
       "id": "fits-neighbors",
       "name": "Fits neighboring parts",
-      "proves": "Contacts and gaps where parts meet match the reference.",
+      "proves": "Contacts and gaps where parts meet match the reference. In Materials, color, sharpness and wear also run on across every join, unless the reference shows a change there.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine", "mesh"],
+      "stages": ["blockout", "refine", "mesh", "surface"],
       "tags": ["multi-part"],
       "on": ["whole"],
       "required": true,
@@ -284,6 +290,52 @@
         { "path": "explained/bends-and-moves.md", "name": "How it works" },
         { "path": "explained/bends-good-and-pinched.png", "name": "Loops vs no loops" },
         { "path": "explained/bends-opening-shows.png", "name": "A pose uncovers a hole" }
+      ]
+    },
+    {
+      "id": "texture-fits-surface",
+      "name": "Texture fits the surface",
+      "proves": "On the exported model, the textures lie without stretch, sudden jumps in sharpness, mirrored letters or marks, or seams that show at the closest camera distance, unless the material notes say it is there on purpose. If every part has a plain color and no texture, the result says so.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/texture-fits-surface.md", "name": "How it works" },
+        { "path": "explained/layout-good-and-bad.png", "name": "Even vs stretched and blurry" },
+        { "path": "explained/layout-checkerboard.png", "name": "The same two in squares" }
+      ]
+    },
+    {
+      "id": "baked-detail-matches-clay",
+      "name": "Baked detail matches the clay",
+      "proves": "Everything on the bake list shows in the bare bumps where the clay copy has it, as large and as strong, and stands out or sinks in the right way in light from both sides. No spot is missed, and nothing from a neighboring part has landed on it.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface"],
+      "tags": ["baked"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/baked-detail-matches-clay.md", "name": "How it works" },
+        { "path": "explained/bake-good-and-missed.png", "name": "Clay, good bake, missed spots" },
+        { "path": "explained/bake-turned-over.png", "name": "Bumps turned over in two lights" }
+      ]
+    },
+    {
+      "id": "materials-hold-in-every-light",
+      "name": "Materials hold in every light",
+      "proves": "As the light moves around the model, every surface acts like what it is, with its own roughness and with metal only where there is metal. No cast shadow, highlight or light from one side is painted into the color, and hair and other cut-out edges keep their cover on light and on dark, close and small. A painted or flat look named in the material notes is weighed as that look.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/materials-hold-in-every-light.md", "name": "How it works" },
+        { "path": "explained/light-good-and-plastic.png", "name": "Own surfaces vs all plastic" },
+        { "path": "explained/light-painted-in.png", "name": "A shadow that stays" }
       ]
     }
   ],
