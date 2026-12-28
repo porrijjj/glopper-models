@@ -2,7 +2,7 @@
   "format": 2,
   "id": "models",
   "name": "Models",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
@@ -185,7 +185,7 @@
     {
       "id": "holds-through-turn",
       "name": "Holds volume through turn",
-      "proves": "The volume and sculpted forms read right all around, from a raised angle, and from an angle chosen after handoff.",
+      "proves": "The volume and sculpted forms read right all around and from a raised angle.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "on": ["whole", "part"],

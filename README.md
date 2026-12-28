@@ -2,7 +2,9 @@
 
 An extension of [Glopper](https://github.com/porrijjj/glopper) for making and changing 3D game assets.
 
-**Early work, no release yet.** Reference, Blockout and Refinement have guides, validations and tools, including tools to shape, brush and crease plain clay. Reference and Blockout have been tried on several assets; later stages (Game mesh through LODs) have no guides or tools yet.
+**First version: plain clay sculpts only, not finished game models yet.** It covers **Reference**, **Blockout** and **Refinement**, from gathering pictures to a finished sculpt in plain clay, with [guides](guides/start.md), validations and tools (including tools to shape, brush and crease plain clay). All three stages have been tried on several assets. **Game mesh**, **Materials**, **Rigging**, **Animation** and **LODs** are planned stages with no guides or tools yet.
+
+It works without any other 3D program or paid service. The tools are suggestions, and an agent may make a model with any program.
 
 ## Install
 
@@ -10,21 +12,16 @@ First install [Glopper](https://github.com/porrijjj/glopper) (its README says ho
 
 ~~~sh
 glopper init
-glopper install https://github.com/porrijjj/glopper-models/archive/refs/heads/main.zip
+glopper install https://github.com/porrijjj/glopper-models
 ~~~
 
-Leave out `glopper init` when the folder is a Glopper project already. Until there is a release, install from the ZIP address above (the bare repo address is refused); `glopper install` also gets everything the tools need. To update once `main` moves on, run that `glopper install` command again with `--replace` at the end (without `--replace` it is refused). Then run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need: about 60 MB on Windows, or about 85 MB if Python 3.12 to 3.14 is not installed yet. Glopper shows updates in Settings. Run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+
+Only tried on Windows so far. The tools should install on Linux and Macs, though nobody has tried them there yet. Macs with Apple chips need macOS 14 or newer, or installation stops. Estimating a depth map does not work on Macs with an Intel processor.
 
 ## Extend it
 
-To add a guide of your own (such as house rules), put a short `extension.json` and the guide file in a folder and run `glopper install ../house`; it works beside Models (`glopper guide extending` explains the rest). A mistake or a missing tool is best proposed to this repo; a project with needs of its own uses its own copy.
-
-## What's inside
-
-- `extension.json` lists the asset types, tags, stages, validations and tools.
-- `guides/` holds the guides, starting at [start.md](guides/start.md) (`glopper guide models`).
-- `explained/` holds a short page with pictures for each validation and tool.
-- `tools/` holds the tools, run with `glopper tool ID`.
+To add a guide of your own (such as house rules) beside Models, see `glopper guide extending`. Propose fixes or missing tools to this repo; a project with needs of its own uses its own copy.
 
 ## License
 
