@@ -4,7 +4,7 @@ Game mesh turns approved clay into the light mesh a game draws and moves: far fe
 
 Any program and workflow is fine. An asset brought in with a finished mesh is not covered yet: tell the user and stop.
 
-**Flow:** Plan (`mesh-notes.md` and a clay copy) → Build over the clay copy → Pose to every limit and set edges → Inspect the export and hand in.
+**Flow:** Plan (`mesh-notes.md` and a clay copy) → Build over the clay copy → Set edges and pose to every limit → Inspect the export and hand in.
 
 ## 1. Plan before building
 
