@@ -187,7 +187,8 @@ def separate(part):
             del volume[hollow]
     rows = [shape == n for n in sorted(volume, key=lambda n: -volume[n])]
     names = [f"{part.title} {n}" for n in range(1, len(rows) + 1)]
-    return [replace(part, name=name, title=name, faces=part.faces[some], normals=None if part.normals is None else part.normals[some], group=(name, name)) for name, some in zip(names, rows)]
+    return [replace(part, name=name, title=name, faces=part.faces[some], normals=None if part.normals is None else part.normals[some],
+                    two_sided=None if part.two_sided is None else part.two_sided[some], group=(name, name)) for name, some in zip(names, rows)]
 
 
 def ends(solid, least=None, spots=SPOTS):

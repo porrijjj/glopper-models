@@ -11,10 +11,18 @@ This tool gives the clay file a quick health summary before handoff. Whenever so
 
 ![A faulty summary lists surface leaks and the painted beak in red words, and rings each broken surface spot on the gray clay.](summary-faulty.png)
 
+## A game mesh can be open on purpose
+
+Clay has to be closed, so every open edge is a fault. A game mesh may be open where cloth has one layer or an end is hidden. The file cannot say which of the two it is, so whoever runs the tool does. For a game mesh, openings are counted, measured and ringed in blue as places to look at: is each one meant, and can a camera see into it? Every other fault stays red, and clay that is not said to be a game mesh is checked as strictly as before.
+
+![A game mesh of a chest with a blue ring around the cloth over its lid and one around its open bottom.](summary-game-mesh.png)
+
+The summary also says when a skeleton is still in the file.
+
 ## Catches invisible technical faults in seconds
 
 Many file problems are nearly impossible to spot on a normal render, such as a single face folded flat onto its neighbor, a pinhole hidden behind a flipper, or two parts saved in slightly different grays. The summary catches them automatically, ringing surface faults on the clay and listing material problems in red.
 
 ## What a clean summary cannot promise
 
-A clean summary only confirms that the surface is closed, any saved shading normals fit the shape, and the clay uses one neutral, opaque, non-metallic color with no paint, texture, glow or mixed shades. It cannot tell you whether the clay is glossy, looks like the reference, holds volume through the turn, keeps walls thick enough to read well, or fits neighboring parts cleanly.
+A clean summary only confirms that the surface is closed, any saved shading normals fit the shape, and the clay uses one neutral, opaque, non-metallic color with no paint, texture, glow or mixed shades. It cannot tell you whether the clay is glossy, looks like the reference, holds volume through the turn, keeps walls thick enough to read well, or fits neighboring parts cleanly. It also cannot tell a hard box that is shaded as if it were round from a soft post with four sides, because both are saved the same way. Look at the shading yourself.

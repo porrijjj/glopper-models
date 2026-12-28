@@ -12,6 +12,9 @@ When --angle is combined with --around or --earlier, only the named angles are d
 sheet draws each picture's angle and any --angle views at double size. With --around or --marks, each angle is drawn twice,
 first lit from the left and then lit from the right, because one light can hide a form or make it look the wrong way round;
 a form that shows under only one light is still there.
+Red is a face seen from behind. The back of an open surface is not red if its material is marked two-sided, but a face in it
+that is turned against the rest still is.
+--triangles draws the triangles of a game mesh over the clay.
 If another part covers the one you want to see, name yours with --only.
 
 Reference pictures beside the clay (--marks):
@@ -123,7 +126,7 @@ def turnaround_sheet(args, parts):
         shown = dict(zip(groups, colors(len(groups))))
         paint = [[shown[p.group] for p in version] for version in versions]
     looks = [(LIGHT, None), (OTHER_LIGHT, None)][:2 if large and point else 1]
-    drawn = in_rows(draw_all([(version, c, whole, looks, crop, tint) for c, whole, crop, _ in shots for version, tint in zip(versions, paint)]), len(names))
+    drawn = in_rows(draw_all([(version, c, whole, looks, crop, tint, args.triangles) for c, whole, crop, _ in shots for version, tint in zip(versions, paint)]), len(names))
     tiles = [(ruler(on_paper(seen[i]), c) if args.ruler and not c.fov else on_paper(seen[i]), f"{n}  {label}{', lit from the right' * i}".strip())
              for (c, *_, label), row in zip(shots, drawn) for i in range(len(looks)) for n, seen in zip(names, row)]
     if pictures:  # both lights in one row, or below each other where that keeps the sheet from getting too wide
@@ -137,7 +140,7 @@ def turnaround_sheet(args, parts):
         half = size[0] // 2 - 7, round(size[1] * (size[0] // 2 - 7) / size[0])
         outlines = [(solid(drawn[views.index(v)][0][0]).resize(half), angle(*v)) for v in OUTLINES]
         rows = [*in_rows(tiles[:len(more)], 4), *in_rows(tiles[len(more):], 4), outlines]
-    notes = [f"{words}One scale. Each frame is {length(tall)} tall. Red marks flipped faces.", *about]
+    notes = [f"{words}One scale. Each frame is {length(tall)} tall. Red marks flipped faces.{' Thin lines are the sides of the triangles.' * args.triangles}", *about]
     if pictures:  # each once, in the first of its rows
         each, blank = len(rows) // len(shots), (Image.new("RGB", (LARGE, LARGE), PAPER), "")
         places = {i * each: picture for i, picture in enumerate(pictures)}
@@ -158,6 +161,7 @@ if __name__ == "__main__":
     ap.add_argument("--angle", type=float, nargs=2, action="append", default=[], metavar=("YAW", "ELEVATION"),
                     help="add a custom view at the top (repeat for several views); with --around or --earlier, draw only the named views at double size; with --marks, add extra clay angles beside the pictures' own (with --around or --marks, each view is drawn lit from the left and from the right)")
     ap.add_argument("--colors", action="store_true", help="give each part its own color, so you can see what pokes through what. With several files, each file is one part")
+    ap.add_argument("--triangles", action="store_true", help="draw the sides of every triangle over the clay, to see where they are spent. Where they are too close to tell apart, add --around")
     close_up(ap)
     ap.add_argument("--marks", type=Path, metavar="MARKS.json", help="show every reference picture in this marks file beside clay seen from its angle, at the same place and size")
     run(turnaround_sheet, ap)

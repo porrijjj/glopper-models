@@ -1,12 +1,17 @@
 """List what is in a model file, whether its surface is closed and whether its clay is plain.
 
 glopper tool file-summary MODEL.glb --out summary.png
+glopper tool file-summary MODEL.glb --game-mesh --out summary.png
+
+Clay has to be closed, so every open edge is a fault. A game mesh can be open on purpose, as cloth, cards and hidden ends are.
+The file cannot say which of the two it is, so add --game-mesh for one: its openings are then listed and ringed in blue as
+places to look at. Everything else stays a fault.
 
 Ends with exit code 1 if anything is wrong.
 """
 import numpy as np
 
-from model import bounds, facing, joined, unit
+from model import bounds, facing, joined, listed, unit
 from picture import TROUBLE, closeness, command, draw, frame, length, mark, on_paper, page, run
 from surface import overlapping, surface
 
@@ -14,7 +19,9 @@ VIEWS = [(30, 20), (210, 20), (120, -20), (300, 60)]
 NEUTRAL = 0.1    # how far apart red, green and blue can look, from 0 to 1
 SAME = 1 / 255   # colors closer than this look the same
 LOOKS_PLAIN = {"KHR_materials_unlit"}
-CROSSING, MISFIT = "pair of crossing faces", "face with wrong normals"
+CROSSING, MISFIT, OPEN = "pair of crossing faces", "face with wrong normals", "open edge"
+LOOK = "#2b63b8"  # places to look at that are no fault
+RINGED = 20      # openings in the pictures
 LEAN = 25        # degrees. Every way to smooth or crease that we tried stays under 15
 
 
@@ -94,20 +101,36 @@ def faults(found, near):
     return [(points[fault == n].reshape(-1, 3), least[fault == n].min()) for n in np.unique(fault)]
 
 
+def openings(edges):
+    """The open edges of each opening together, and how wide it is, the widest first."""
+    places, place = np.unique(edges.reshape(-1, 3), axis=0, return_inverse=True)
+    opening = joined(len(places), place.reshape(-1, 2))[place.reshape(-1, 2)[:, 0]]
+    found = [edges[opening == n] for n in np.unique(opening)]
+    return sorted(((some, 2 * np.linalg.norm(some - some.mean((0, 1)), axis=2).max()) for some in found), key=lambda one: -one[1])
+
+
 def file_summary(args, parts):
+    game_mesh = bool(args and args.game_mesh)
     cameras, size = frame(parts, VIEWS, 420)
     low, high = bounds(parts)
     wide, tall, deep = map(length, high - low)
-    about, spots, faulty, crossed, odd = [], [], [], [], []
+    about, spots, faulty, crossed, odd, is_open, holes = [], [], [], [], [], [], []
     groups = list(dict.fromkeys(p.group for p in parts))
     for p in sorted(parts, key=lambda p: groups.index(p.group)):
         found, shape = surface(p)
+        around = openings(found.pop(OPEN)) if game_mesh and len(found[OPEN]) else []
+        holes += around
+        is_open += [p.title] if around else []
         found = {k: v for k, v in {**found, MISFIT: misfits(p)}.items() if len(v)}
         spots += faults(found, np.ptp([low, high], 0).max() / 50) if found else []
         text = f"{p.title}: {len(p.faces):,} triangles, {many(len(np.unique(shape)), 'shape')}. "
         digits = max(0, 3 - int(np.floor(np.log10(max(np.ptp(bounds([p]), 0).max(), 1e-9)))))  # to a thousandth of its size or finer
         wrong = [f"{many(len(v), k)} near {' '.join(f'{x:.{digits}f}' for x in v[0].reshape(-1, 3).mean(0))}" for k, v in found.items()]
-        about.append((text + ", ".join(wrong) + ".", TROUBLE) if wrong else text + "Closed.")
+        if around:
+            (widest, far), *more = around
+            place = " ".join(f"{x:.{digits}f}" for x in widest.reshape(-1, 3).mean(0))
+            text += f"{len(around):,} openings, the widest" * bool(more) + "1 opening," * (not more) + f" {length(far)} across near {place}. "
+        about.append((text + ", ".join(wrong) + ".", TROUBLE) if wrong else (text.strip(), LOOK) if around else text + "Closed.")
         crossed += [p.title] if CROSSING in found else []
         odd += [p.title] if MISFIT in found else []
         faulty += [p.title] if found.keys() - {CROSSING, MISFIT} else []
@@ -121,28 +144,38 @@ def file_summary(args, parts):
     if crossed:
         facts.append((f"Surface passes through itself: {', '.join(crossed)}.", TROUBLE))
     if not (faulty or crossed):
-        facts.append("Every surface is closed, with no flipped, folded or crossing faces.")
+        facts.append("No flipped, folded or crossing faces." if is_open else "Every surface is closed, with no flipped, folded or crossing faces.")
+    if is_open:
+        facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it meant, and can a camera see into it?", LOOK))
     if odd:
         facts.append((f"Stored normals do not fit the shape: {', '.join(odd)}.", TROUBLE))
     if bare := [p.title for p in parts if p.normals is None or np.isnan(p.normals).any()]:
         facts.append(f"No stored normals, shaded flat: {', '.join(bare)}.")
+    if joints := sum({p.path[0]: p.joints for p in parts}.values()):
+        facts.append(f"The file has a skeleton with {joints} {'joint' if joints == 1 else 'joints'}. Leave it out if it was only for testing, because Rigging makes the real one.")
     facts += [(f"Clay is not plain: {', '.join(plain)}.", TROUBLE) if plain else "Clay is plain.", *about]
 
+    rings = [(*spot, TROUBLE) for spot in spots]
+    for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
+        rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, LOOK))
     tiles = []
     for camera in cameras:
         tile = on_paper(draw(parts, camera, size))
-        near = spots and closeness(parts, camera, size, (0, 0, *size), size)
-        for spot, least in spots:
+        near = rings and closeness(parts, camera, size, (0, 0, *size), size)
+        for spot, least, color in rings:
             spot = camera.project(spot, size)
             across, down, close = (spot[2::3] * [1, 1, size[1] / camera.height]).T
             seen = close > near[down.astype(int), across.astype(int)] - 1
-            mark(tile, spot, dashed=seen.mean() < least)
+            mark(tile, spot, color, dashed=seen.mean() < least)
         tiles.append((tile, camera.label))
     words = "\n".join(f if isinstance(f, str) else f[0] for f in facts)
-    if spots:
-        facts.append("Red rings mark each fault. A dashed ring means it is partly or fully hidden.")
+    if rings:
+        what = ["Red rings mark each fault."] * bool(spots) + [f"Blue rings mark {f'the {RINGED} widest openings' if len(holes) > RINGED else 'each opening'}."] * bool(holes)
+        facts.append(f"{' '.join(what)} A dashed ring means it is partly or fully hidden.")
     return page("File summary", facts, [tiles]), words, not (spots or plain)
 
 
 if __name__ == "__main__":
-    run(file_summary, command(__doc__))
+    ap = command(__doc__)
+    ap.add_argument("--game-mesh", action="store_true", help="the model is a game mesh and not clay, so list its open edges as places to look at and not as faults")
+    run(file_summary, ap)

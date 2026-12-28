@@ -9,9 +9,20 @@ Reading a turnaround sheet is like walking in a full circle around a statue with
 - **Added custom angles:** any extra angle chosen for a closer look appears right at the top.
 - **Black silhouettes:** flat shadow outlines along the bottom that make lopsided edges or awkward gaps jump out.
 - **Red warning patches:** any surface pointing the wrong way lights up in bright red.
+- **Triangles:** an optional view draws the sides of every triangle over paler clay, to see where a game mesh spends them.
 - **Per-part colors:** an optional color view gives each part its own color with a key at the top so spots where one part pokes through another stand out.
 
 ![A close-up turnaround view highlights a flipped cheek patch and the inside of an open belly hole in bright red.](turnaround-flipped-closeup.png)
+
+## Triangles and two-sided sheets
+
+On a game mesh you can draw the triangles over the clay, on the full sheet and on close-ups. The lines grow fainter where triangles are tiny, so the form still shows; zoom in there to tell them apart.
+
+![Triangle lines over a chest: long ones on its flat sides and many small ones on the cloth over the lid.](turnaround-triangles.png)
+
+Cloth, hair cards and other open sheets are often marked two-sided, so a game draws them from behind too. Their back is then plain clay, lit like a front. A face in the sheet that is turned against the others is still red from the side where it is wrong. Without the mark the whole back is red, because a game would not draw it.
+
+![A sheet of cloth three times: one-sided with a red back, two-sided with a plain back, and two-sided with one flipped face in red.](turnaround-two-sided.png)
 
 ## Shaded hollows and two lights on close-ups
 

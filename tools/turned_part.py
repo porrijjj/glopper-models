@@ -32,7 +32,8 @@ bury it together, such as two halves of a socket. The line names the one that co
 
 --end only draws a rough bend of one continuous surface (such as an arm on a body or a head on a neck), beside rest.
 Nothing is measured, as a real skeleton and skin bend differently. Put --pin in the joint center and --end at the far
-end of what moves. List the bending body first after --turn; parts listed after it (hair, sleeve) follow the nearest clay.
+end of what moves. List the bending body first after --turn; parts listed after it (hair, sleeve) follow the nearest clay. That
+body has to be a closed surface.
 
 Limits (what it misses):
   - cuts thinner than the two sizes named on the page: one between the angles drawn, and one beside clay that overlaps or
@@ -305,6 +306,9 @@ def bent(parts, words, pin, end):
                     x = np.clip((share * much[faces[face]]).sum(1), 0, 1)
                     found[n] = x * x * (3 - 2 * x)
                 return found
+    if broken := [parts[n].title for n in named(words, parts) if measurable(parts[n])[0] is None]:
+        raise Unreadable(f"--end only bends closed surfaces, and these are open or broken: {listed(broken)}. Bend a closed copy, or save the bent pose as a model of "
+                         "its own and look at it with glopper tool turnaround-sheet.")
     raise Unreadable("The clay does not come apart in two around the pin, so nothing can bend there. Give a place in the middle of the joint after "
                      "--pin and the far end of what moves after --end, or leave out --end to turn the parts as they are.")
 

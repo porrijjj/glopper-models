@@ -23,6 +23,8 @@ from model import Unreadable, bounds, facing, read, spread, unit
 PAPER, INK, QUIET, TROUBLE = "#f5f5f3", "#1f2428", "#6b7278", "#d92d20"
 CLAY = np.array([186, 180, 172.0])
 LIGHT, OTHER_LIGHT = np.array([(-0.45, 0.6, 0.66), (0.45, 0.6, 0.66)])  # over the viewer's left shoulder, and over the right one
+INKED = np.array(ImageColor.getrgb(INK))  # the sides of the triangles
+LINE, CROWDED = 0.8, 16  # how far a line reaches from a side, and the size of triangle below which lines get fainter, in pixels before shrinking
 SMOOTH = 2          # drawn this many times larger, then shrunk
 AT_ONCE = 250_000  # pixels worked on together, to limit memory
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
@@ -176,9 +178,9 @@ def draw(parts, camera, size, crop=None, paint=None):
     return draw_each(parts, camera, size, [(LIGHT, None)], crop, paint)[0]
 
 
-def draw_each(parts, camera, size, looks, crop=None, paint=None):
+def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False):
     """The same picture in several looks: a light, and nothing or a `wear` that lays other colors over the clay. From places on the clay and the
-    way it faces there, `wear` gives a color for each and how much of it shows."""
+    way it faces there, `wear` gives a color for each and how much of it shows. `triangles` draws the sides of every face."""
     left, top, zoom, w, h = crop or (0, 0, 1, *size)
     shows = [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts)) for view in shown((round(w), round(h)), (left, top, zoom), astuple(camera), size)]
     w, h, zoom = round(w * SMOOTH), round(h * SMOOTH), zoom * SMOOTH
@@ -186,7 +188,7 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None):
     hit, axes, before = np.flatnonzero(near > -np.inf), camera.axes(), 0
     (row, column), face = np.divmod(hit, w), face[hit]
     normal, flat, places, tint = np.ones((4, len(hit), 3))
-    back = np.zeros(len(hit), bool)
+    back, line = np.zeros(len(hit), bool), np.zeros((len(hit), 1))
     for number, part in enumerate(parts):
         mine = np.flatnonzero((face >= before) & (face < before + len(part.faces)))
         rows = face[mine] - before
@@ -194,13 +196,19 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None):
         double, longest = twice_area(*corners.transpose(1, 0, 2)), np.hypot(*(corners - corners[:, [1, 2, 0]])[..., :2].transpose(2, 0, 1)).max(1)
         slope, start = weights(corners, double, slice(None), row[mine])
         weight = slope * (column[mine] + 0.5)[:, None] + start
-        back[mine] = behind(corners, spots[number])
-        normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows]))
+        away = behind(corners, spots[number])
+        fine = away & part.fine_behind[rows]
+        back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
+        normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
         # A sliver thinner than a pixel can face anywhere without a bump to see, so it counts as facing the way it is shaded.
         sliver = np.abs(double) < SMOOTH * longest
-        flat[mine] = np.where(sliver[:, None], normal[mine], unit(facing(part.points, part.faces[rows])))
+        flat[mine] = np.where(sliver[:, None], normal[mine], unit(facing(part.points, part.faces[rows])) * side)
         if any(wear for _, wear in looks):
             places[mine] = np.einsum("ij,ijk->ik", weight, part.points[part.faces[rows]])
+        if triangles:  # how many pixels away the nearest side is
+            sides = np.hypot(*(corners[:, [1, 2, 0]] - corners[:, [2, 0, 1]])[..., :2].transpose(2, 0, 1))
+            off = (weight * np.abs(double)[:, None] / np.maximum(sides, 1e-9)).min(1)
+            line[mine, 0] = np.clip(LINE + 0.5 - off, 0, 1) * np.clip(np.sqrt(np.abs(double)) / CROWDED, 0.25, 1)
         if paint:
             tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
         before += len(part.faces)
@@ -209,8 +217,11 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None):
     pictures = []
     for light, wear in looks:
         over, much = wear(places, normal) if wear else (0, 0)
+        clay = np.where(back[:, None], (217, 45, 32), np.minimum(shade(normal @ axes, light) * tint, 255) * light_in * (1 - much) + over * much)
+        if triangles:  # paler, so the lines also show where it is dark
+            clay = (0.65 * clay + 0.35 * 255) * (1 - line) + INKED * line
         color = np.zeros((w * h, 4))
-        color[hit, :3] = np.where(back[:, None], (217, 45, 32), np.minimum(shade(normal @ axes, light) * tint, 255) * light_in * (1 - much) + over * much)
+        color[hit, :3] = clay
         color[hit, 3] = 255
         picture = Image.fromarray(color.reshape(h, w, 4).round().astype("u1"), "RGBA")
         pictures.append(picture.resize((round(w / SMOOTH), round(h / SMOOTH)), Image.Resampling.BOX))

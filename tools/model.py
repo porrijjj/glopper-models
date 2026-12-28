@@ -39,6 +39,8 @@ class Part:
     path: tuple = ()                               # their names in the file
     title: str = ""                                # what every tool calls it, which names it again
     among: int = 0                                 # how many parts the model has
+    two_sided: np.ndarray = None                   # (m,), which faces have a material marked two-sided
+    joints: int = 0                                # how many joints the skeletons in its file have
 
     def __post_init__(self):
         self.path, self.title = self.path or ("", self.name), self.title or self.name
@@ -63,6 +65,26 @@ class Part:
     def welded(self):
         """The same as `places`, with only whole faces."""
         return self.places[0], self.places[1][self.whole]
+
+    @cached_property
+    def fine_behind(self):
+        """Which faces are fine to see from behind: marked two-sided, on a surface that is open, and turned the way most of that surface is."""
+        fine, (points, faces) = np.zeros(len(self.faces), bool), self.welded
+        if self.two_sided is None or not self.two_sided.any():
+            return fine
+        ends = np.stack([faces, np.roll(faces, -1, 1)], 2).reshape(-1, 2)
+        edge, count = np.unique(ends.min(1) * len(points) + ends.max(1), return_inverse=True, return_counts=True)[1:]
+        order = np.argsort(edge, kind="stable")
+        pairs = order[(count == 2)[edge[order]]].reshape(-1, 2)
+        sheet = joined(len(faces), pairs // 3)
+        alike = joined(len(faces), pairs[ends[pairs[:, 0], 0] != ends[pairs[:, 1], 0]] // 3)
+        area = np.bincount(alike, np.linalg.norm(facing(points, faces), axis=1), len(faces))
+        groups, most = np.unique(alike), np.zeros(len(faces), int)
+        groups = groups[np.argsort(area[groups], kind="stable")]
+        most[sheet[groups]] = groups  # the largest is last, so it stays
+        is_open = np.bincount(np.repeat(sheet, 3), count[edge] != 2, len(faces)) > 0
+        fine[self.whole] = is_open[sheet] & (alike == most[sheet])
+        return fine & self.two_sided
 
     @cached_property
     def shading(self):
@@ -103,7 +125,9 @@ class File:
             raise e if isinstance(e, Unreadable) else Unreadable(f"{self.path.name} is damaged: {e!r}.") from None
         if not self.parts:
             raise Unreadable(f"{self.path.name} has no surface in it.")
+        joints = len({joint for skin in self.json.get("skins", []) for joint in skin["joints"]})
         for p in self.parts:
+            p.joints = joints
             p.above = [(0, self.path.stem), *p.above]
             p.path = tuple(name for _, name in p.above)
         holds = {p.path[:last] for p in self.parts for last in range(1, len(p.path))}
@@ -143,7 +167,7 @@ class File:
 
     def _part(self, above, mesh, place):
         number, name = above[-1]
-        part, points, faces, normals = Part(name, None, None, node=number, matrix=place, above=above), [], [], []
+        part, points, faces, normals, both = Part(name, None, None, node=number, matrix=place, above=above), [], [], [], []
         if not np.linalg.det(place[:3, :3]):
             raise Unreadable(f"{name} is scaled to zero and has no volume.")
         for surface in mesh["primitives"]:
@@ -166,9 +190,10 @@ class File:
             faces.append(f + sum(map(len, points)))
             points.append(p)
             part.materials.append(self.json["materials"][surface["material"]] if "material" in surface else None)
+            both.append(np.full(len(f), bool((part.materials[-1] or {}).get("doubleSided"))))
             part.painted |= any(a.startswith("COLOR_") for a in has)
         part.points, part.faces, normals = map(np.concatenate, (points, faces, normals))
-        part.normals = None if np.isnan(normals).all() else normals
+        part.normals, part.two_sided = None if np.isnan(normals).all() else normals, np.concatenate(both)
         return part
 
 
