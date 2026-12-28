@@ -11,6 +11,7 @@ import numpy as np
 from soft_clay import gap
 
 FLIP = np.array([-1.0, 1, 1])
+LEAST = 1e-6  # of what usually moves, squared: marks that already fit say no more than this
 AT_ONCE = 1_000_000  # pairs of a point and a mark, to limit memory
 
 
@@ -42,7 +43,8 @@ class Warp:
         together += (slope * loose ** 2) @ slope.T + np.diag(off ** 2)
         self.inverse = np.linalg.inv(together)
         self.pull = self.inverse @ wanted
-        self.likely = -len(wanted) / 2 * np.log(max(wanted @ self.pull, 1e-300)) - np.linalg.slogdet(together)[1] / 2
+        more = max(wanted @ self.pull / len(wanted), LEAST)  # everything moves this many times more than usual, squared
+        self.likely = -(len(wanted) * np.log(more) + wanted @ self.pull / more + np.linalg.slogdet(together)[1]) / 2
         self.cameras = loose ** 2 * (slope.T @ self.pull)
         self.push = np.zeros_like(self.at)
         np.add.at(self.push, self.row, ways * self.pull[:, None])

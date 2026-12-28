@@ -9,12 +9,13 @@ import numpy as np
 from PIL import Image
 
 from build_clay import known, numbers, opened
-from model import Unreadable, bounds, listed, on_face, read, told_apart
+from model import Unreadable, bounds, listed, many, on_face, read, told_apart
 from picture import SIDES, Camera, length, spare
 from soft_clay import cast
 
 WAYS = ["right to left", "bottom to top", "back to front"]  # of the model, along x, y and z
 OFF = 0.01   # of the distance across the points: how far off a careful mark can be
+TWICE = "{} lists {} twice. Put the second set of marks in a marks file of its own."
 SURE = 5     # degrees. A camera further off than this can hide or invent a difference
 TURNS = np.array([(far * a, far * b) for far in (SURE, SURE / 2) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))])  # yaw and elevation, for an angle set by hand
 WIDEST = 80  # degrees of field of view, about the widest lens without a bent picture
@@ -22,6 +23,10 @@ NEAR = np.array(sorted(product(range(-3, 4), repeat=2), key=lambda p: p[0] ** 2 
 
 
 # Reading the points
+
+class NotHere(Unreadable):
+    """A picture marks only parts that this model does not have, though the model comes from the one that was marked."""
+
 
 def open_marks(path, twice=False):
     """What the marks file says. `twice` allows a picture that shows the subject from several sides, with marks for each."""
@@ -41,13 +46,15 @@ def open_marks(path, twice=False):
         if not isinstance(given.get("mirror", False), bool):
             raise Unreadable(f'{name}: "mirror" must be true or false.')
         if "angle" in given:
-            given["angle"] = numbers(f'{name}: "angle"', given["angle"], 2, 3)
+            given["angle"] = numbers(f'{name}: "angle"', given["angle"], 2, 3, 4)
+            if len(given["angle"]) == 4:
+                numbers(f'{name}: lens (4th number in "angle")', float(given["angle"][3]), least=0, most=WIDEST)
         ways = given.setdefault("directions", {})
         if not isinstance(ways, dict) or not all(isinstance(lines, list) and all(isinstance(line, list) and len(line) == 2 for line in lines) for lines in ways.values()):
             raise Unreadable(f'"directions" of {name} needs a list of lines for each direction, and two pixels for each line.')
         known(f'"directions" of {name}', ways, WAYS)
         if file in files and not twice:
-            raise Unreadable(f"{path.name} lists {name} twice. Put the second set of marks in a marks file of its own.")
+            raise Unreadable(TWICE.format(path.name, name))
         files.add(file)
     return marks
 
@@ -65,11 +72,15 @@ def picture_names(files):
 def marks_of(args):
     """The marks file, and what it says about this picture. When every picture is asked for, `number` says which, as one file can be in there twice."""
     path, reference, number = args.marks, args.reference, getattr(args, "number", None)
-    marks = open_marks(path, twice=number is not None)
-    given = marks["pictures"][number] if number is not None else next((g for g in marks["pictures"] if (path.parent / g["file"]).resolve() == reference.resolve()), None)
+    marks = open_marks(path, twice=True)
+    if number is not None:
+        return marks, marks["pictures"][number]
+    given = [g for g in marks["pictures"] if (path.parent / g["file"]).resolve() == reference.resolve()]
     if not given:
         raise Unreadable(f"{path.name} has no marks for {reference.name}. Its pictures: {', '.join(g['file'] for g in marks['pictures'])}.")
-    return marks, given
+    if len(given) > 1:
+        raise Unreadable(TWICE.format(path.name, reference.name))
+    return marks, given[0]
 
 
 def read_point(what, at, folder, parts=None, same=False):
@@ -78,6 +89,23 @@ def read_point(what, at, folder, parts=None, same=False):
     if not (isinstance(at, list) and len(at) == 3 and isinstance(at[2], str)):
         return numbers(what, at, 3 if parts else 2)
     pixel, sheet = numbers(what, at[:2], 2), folder / at[2]
+    for pixel, zoom, camera, size, shows, few in on_sheet(pixel, sheet, bool(parts)):
+        if same and set(*shows[2:3]) - {p.stamp for p in parts}:  # older sheets have no stamps
+            raise Unreadable(f'{what} was marked on {sheet.name}, which shows different clay from "model". Set "model" to the unchanged file {sheet.name} was made from.')
+        if parts and shows:  # another part can hide what the sheet shows
+            parts = drawn(parts, *[*shows, few][:2], f"{what} was marked on {sheet.name}")
+        elif size and not parts:  # a picture turned back from its mirror image
+            pixel = (size, 0) + pixel * (-1, 1)
+        places = seen_at(parts, camera, size, pixel + NEAR / zoom) if parts else pixel[None]
+        if (hit := np.isfinite(places).all(1)).any():
+            return places[hit.argmax()]
+    raise Unreadable(f"{what} misses {'the clay' if parts else 'the reference'} in {sheet.name}. Read pixels from the top-left corner of the whole sheet."
+                     + f" If they are right, the clay has changed since {sheet.name} was made, or the sheet shows it turned. Mark this place on a new sheet, or take it out of the marks." * bool(parts))
+
+
+def on_sheet(pixel, sheet, clay):
+    """What a pixel of a sheet lies on, in each of its views of the clay, or of a reference, that holds it: the pixel in the whole view, how many times
+    larger the sheet shows it, the camera, the size of the view and what else the sheet says of it."""
     try:
         with Image.open(sheet) as picture:
             views, few = json.loads(picture.info["views"]), "only" in picture.info  # older sheets say it once for all views
@@ -86,19 +114,8 @@ def read_point(what, at, folder, parts=None, same=False):
     except (OSError, SyntaxError, ValueError):
         raise Unreadable(f"Could not read the picture {sheet.name}.") from None
     for left, top, wide, tall, (*corner, zoom), camera, size, *shows in views:
-        if 0 <= pixel[0] - left < wide and 0 <= pixel[1] - top < tall and bool(camera) == bool(parts):
-            pixel = corner + (pixel - (left, top)) / zoom
-            if same and set(*shows[2:3]) - {p.stamp for p in parts}:  # older sheets have no stamps
-                raise Unreadable(f'{what} was marked on {sheet.name}, which shows different clay from "model". Set "model" to the unchanged file {sheet.name} was made from.')
-            if parts and shows:  # another part can hide what the sheet shows
-                parts = drawn(parts, *[*shows, few][:2], f"{what} was marked on {sheet.name}")
-            elif size and not parts:  # a picture turned back from its mirror image
-                pixel = (size, 0) + pixel * (-1, 1)
-            places = seen_at(parts, Camera(*camera), size, pixel + NEAR / zoom) if parts else pixel[None]
-            if (hit := np.isfinite(places).all(1)).any():
-                return places[hit.argmax()]
-    raise Unreadable(f"{what} misses {'the clay' if parts else 'the reference'} in {sheet.name}. Read pixels from the top-left corner of the whole sheet."
-                     + f" If they are right, the clay has changed since {sheet.name} was made, or the sheet shows it turned. Mark this place on a new sheet, or take it out of the marks." * bool(parts))
+        if 0 <= pixel[0] - left < wide and 0 <= pixel[1] - top < tall and bool(camera) == clay:
+            yield corner + (pixel - (left, top)) / zoom, zoom, camera and Camera(*camera), size, shows, few
 
 
 def short(file):
@@ -106,9 +123,23 @@ def short(file):
     return "/".join(Path(file).parts[-2:])
 
 
-def places_of(path, marks, names, parts):
+def same_triangles(a, b):
+    return len(a.points) == len(b.points) and np.array_equal(a.faces, b.faces)
+
+
+def renamed(part, then, parts):
+    """The part that this one is now, if it has another name or is in another group, as after joining files. None if its triangles do not say which."""
+    old, new = ({p.path[1:] for p in some} for some in (then, parts))
+    before, now = [p for p in then if p.path[1:] not in new and same_triangles(p, part)], [p for p in parts if p.path[1:] not in old and same_triangles(p, part)]
+    if len(now) > 1:  # such as two eyes
+        before, now = ([p for p in some if p.path[-1] == part.path[-1]] for some in (before, now))
+    return now[0] if len(before) == len(now) == 1 else None
+
+
+def places_of(path, marks, names, parts, absent=None):
     """Where the points of these names are on the model. Those marked on an earlier model, "model" in the marks, stay on the same spot of the same
-    triangle, wherever that is now."""
+    triangle, wherever that is now. A saved part of that model lacks the rest: `absent` takes the names of the points there, with what their part is
+    called. Without it they are refused."""
     folder = path.parent
     if "model" not in marks:
         return {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names}
@@ -117,9 +148,16 @@ def places_of(path, marks, names, parts):
     if not len(at):
         return {}
     corners = np.concatenate([p.points[p.faces] for p in then])
-    near = [on_face(np.broadcast_to(place, (len(corners), 3)), *corners.transpose(1, 0, 2)) for place in at]
-    faces = [np.linalg.norm(places - place, axis=1).argmin() for places, place in zip(near, at)]
-    on = np.array([places[face] for places, face in zip(near, faces)])
+    middle, faces, on = corners.mean(1), [], []
+    reach = np.linalg.norm(corners - middle[:, None], axis=2).max(1)
+    for place in at:
+        far = np.linalg.norm(middle - place, axis=1)
+        close = np.flatnonzero(far - reach <= far.min() * (1 + 1e-9))  # no other face can be nearer
+        there = on_face(np.broadcast_to(place, (len(close), 3)), *corners[close].transpose(1, 0, 2))
+        best = np.linalg.norm(there - place, axis=1).argmin()
+        faces.append(close[best])
+        on.append(there[best])
+    on = np.array(on)
     away = np.linalg.norm(on - at, axis=1)
     if (most := away.max()) > max(OFF * np.linalg.norm(np.ptp(at, 0)), 1e-6):
         raise Unreadable(f'"{names[away.argmax()]}" is {length(most, 2)} off the clay of {short(marks["model"])} ("model"). Mark it on the clay, or set "model" to the unchanged file it was marked on.')
@@ -128,15 +166,20 @@ def places_of(path, marks, names, parts):
         number = np.searchsorted(starts, face, "right") - 1
         part = then[number]
         twins = sum(p.path[1:] == part.path[1:] for p in then[:number])  # before it, with the same name
-        now = next(iter([p for p in parts if p.path[1:] == part.path[1:]][twins:]), None)
-        if now is None or len(now.points) != len(part.points) or not np.array_equal(now.faces, part.faces):
-            lost[name] = part.title
+        now = next(iter([p for p in parts if p.path[1:] == part.path[1:]][twins:]), None) or renamed(part, then, parts)
+        if now is None and absent is not None:
+            absent[name] = part.title
+            continue
+        if now is None or not same_triangles(now, part):
+            lost[name] = part.title, now is None
             continue
         beside = corners[face] - place
         much = np.linalg.lstsq(np.vstack([beside.T / max(np.abs(beside).max(), 1e-12), np.ones(3)]), np.array([0, 0, 0, 1.0]), rcond=None)[0]
         found[name] = much @ now.points[now.faces[face - starts[number]]]
     if lost:
-        raise Unreadable(f"{listed(lost) if found else 'The marks'} cannot follow from {short(marks['model'])}. Parts with different triangles or missing: {listed(dict.fromkeys(lost.values()))}. "
+        gone, other = ([title for title, missing in dict.fromkeys(lost.values()) if missing == which] for which in (True, False))
+        why = f"No part named {listed(gone)} (nor another part with the same triangles). " * bool(gone) + f"{listed(other)} {'has' if len(other) == 1 else 'have'} different triangles now. " * bool(other)
+        raise Unreadable(f"{listed(lost) if found else 'The marks'} cannot follow from {short(marks['model'])}. {why}"
                          'Re-mark every point on a sheet of this model and remove "model"' + (f", or drop {'that point' if len(lost) == 1 else 'those points'}") * bool(found) + ".")
     return found
 
@@ -166,19 +209,38 @@ def every_part(args, parts):
     return read(args.models) if getattr(args, "only", None) else parts
 
 
+def sheets_in(marks, folder):
+    """Every sheet that something in the marks was read off."""
+    if isinstance(marks, dict):
+        return [sheet for some in marks.values() for sheet in sheets_in(some, folder)]
+    if not isinstance(marks, list):
+        return []
+    return [folder / marks[-1]] if marks and isinstance(marks[-1], str) and not isinstance(marks[0], str) else [sheet for some in marks for sheet in sheets_in(some, folder)]
+
+
 def read_pair(path, marks, given, parts, out, wide):
     """What the marks say about one picture: the places on the model by name, their pixels, and the way and two pixels of each line. Without a
-    model, only the lines. The marks of a mirrored picture come turned back, as it is `wide` pixels wide."""
+    model, only the lines. The marks of a mirrored picture come turned back, as it is `wide` pixels wide. Last come the points that `places_of` left out."""
     folder, reference = path.parent, path.parent / given["file"]
     given = given if parts else {**given, "points": {}}
     lines = [(WAYS.index(way), ends) for way in WAYS for ends in given["directions"].get(way, [])]
-    spare(out, path, reference, *[folder / at[-1] for at in [*marks["points"].values(), *given["points"].values(), *(at for _, ends in lines for at in ends)] if isinstance(at, list) and at and isinstance(at[-1], str)])
+    spare(out, path, reference, *sheets_in(marks, folder))
 
     def pixel(name, at):
         at = read_point(f"{reference.name}: {name}", at, folder)
         return (wide, 0) + at * (-1, 1) if given.get("mirror") else at
-    return (places_of(path, marks, list(given["points"]), parts),
-            np.array([pixel(name, at) for name, at in given["points"].items()]).reshape(-1, 2), [(way, [pixel(WAYS[way], at) for at in ends]) for way, ends in lines])
+    absent = {}
+    places = places_of(path, marks, list(given["points"]), parts, absent)
+    if absent and not places:
+        if places_of(path, marks, sorted({name for other in marks["pictures"] for name in other["points"]}), parts, {}):
+            raise NotHere(f"Skipped {reference.name}: only marks {listed(dict.fromkeys(absent.values()))} (not in this model).")
+        places_of(path, marks, list(given["points"]), parts)  # refused, as nothing of the marked model is here
+    return places, np.array([pixel(name, given["points"][name]) for name in places]).reshape(-1, 2), [(way, [pixel(WAYS[way], at) for at in ends]) for way, ends in lines], absent
+
+
+def without(absent):
+    """What to say of points on parts that this model does not have."""
+    return f" Skipped {many(len(absent), 'point')} ({listed(dict.fromkeys(absent.values()))} not in this model)." if absent else ""
 
 
 def seen_at(parts, camera, size, pixels):
@@ -516,7 +578,7 @@ def find_camera(parts, points, pixels, lines, size, held, close=None):
             here = side(camera, show)
     if steady and not wrong:
         about.insert(0, steady)
-    more = [f"Camera: --yaw {x[0]:g} --elevation {x[1]:g} --roll {x[2]:g} --fov {x[6]:g}. Pass these with --marks to keep this camera after editing the clay.",
+    more = [f'Camera: --yaw {x[0]:g} --elevation {x[1]:g} --roll {x[2]:g} --fov {x[6]:g}. Pass with --marks, or set "angle": [{x[0]:g}, {x[1]:g}, {x[2]:g}, {x[6]:g}] in the marks file, to lock this camera after edits.',
             f"This side in glopper tool turnaround-sheet: --angle {here[0]:g} {here[1]:g}" +
             (" --around " + " ".join(f"{v:.{max(5 - int(np.floor(np.log10(search.wide))), 0)}f}" for v in [*show, tall]) if tall else "") +
             (". (Not the camera's own yaw: in perspective, a place away from the picture's middle is seen from another side.)" if np.linalg.norm(aimed(camera, show)[:, 2] - camera.axes()[:, 2]) > 0.01 else "")]

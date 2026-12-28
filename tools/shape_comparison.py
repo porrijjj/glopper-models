@@ -128,8 +128,13 @@ def degrees(bends, side):
 
 def read_marks(path, parts):
     marks = open_marks(path)
-    names, marks["off"] = list(marks["points"]), numbers('"off"', marks["off"], least=0) if "off" in marks else None
-    marks["points"] = places_of(path, marks, names, parts)
+    # A base person's marks name far more points than the pictures show, some of them inside the limbs. Only those in use have to be on the clay.
+    pairs = marks["pairs"] if isinstance(marks.get("pairs"), list) else []
+    said = {name for some in (marks.get("base"), marks.get("outline"), *pairs) if isinstance(some, list) for name in some if isinstance(name, str)}
+    said |= {name for given in marks["pictures"] for name in given["points"]}
+    names, marks["off"] = [name for name in marks["points"] if name in said], numbers('"off"', marks["off"], least=0) if "off" in marks else None
+    marks["points"] = places_of(path, marks, names, parts, {})
+    names = list(marks["points"])
 
     def chosen(what, value, least, most):
         if not isinstance(value, list) or not least <= len(value) <= most or not all(isinstance(v, str) for v in value) or len(set(value)) < len(value):
@@ -153,7 +158,7 @@ def read_picture(folder, given, marks):
     for name in [*marks["base"], *marks["outline"]]:
         if name not in given["points"]:
             raise Unreadable(f"{file.name} needs {name}, as it is part of the base or the outline.")
-    points = {name: complex(*read_point(f"{file.name}: {name}", at, folder)) for name, at in given["points"].items()}
+    points = {name: complex(*read_point(f"{file.name}: {name}", at, folder)) for name, at in given["points"].items() if name in marks["points"]}
     off = numbers(f'{file.name}: "off"', given["off"], least=0) if "off" in given else OFF * widest(points)
     shape, line, wanted = Shape(file.name, points, off, path=folder / file, picture=load(folder / file), mirror=given.get("mirror", False)), given.get("outline"), marks["outline"]
     if wanted and line is not None:

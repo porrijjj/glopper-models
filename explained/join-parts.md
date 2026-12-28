@@ -8,6 +8,10 @@ Think of placing finished toy parts together in one box without shifting or resh
 - **Nothing moves:** the tool never slides, scales or reshapes clay, so every part must already sit in its right place before joining.
 - **Nothing is silently dropped:** credits and notes in each file are kept, and if a file holds something the tool cannot carry over, such as an animation or a skeleton, it stops with a clear message.
 
+## Taking parts out again
+
+It works in reverse too. Pass one file and name the parts you want with `--only` to save just those as their own file—like lifting one toy out of the box. For example, a person is fitted as a whole, while the head is handed in alone. The source file stays untouched, the saved part keeps its position, name and shading, and marks from the whole person keep working on it.
+
 ## What joining does not tell you
 
 Joining only packs separate parts into one file. It does not inspect whether neighboring parts touch, overlap or leave the right gap; part contacts and the reviewer handle that.

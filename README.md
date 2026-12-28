@@ -25,4 +25,4 @@ To add a guide of your own (such as house rules) beside Models, see `glopper gui
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The [base people](people/README.md) are based on [Human Base Meshes](https://www.blender.org/download/demo-files/) by the Blender community, [CC0 1.0](people/LICENSE).

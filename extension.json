@@ -406,9 +406,55 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/build_clay.py"]
     },
     {
+      "id": "base-person",
+      "name": "Base person",
+      "use": "Writes a realistic adult woman or man in plain clay at any adult height in neutral pose (8 closed parts), with a pre-filled marks file naming 94 points, 9 lines and 12 joints. Use it to start a person in Blockout, then mark your pictures and fit the clay with Fit to marks. Includes two average builds; hair, clothes and stylized shapes are up to you.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout"],
+      "args": "woman --height 1.72 --marks marks.json --out woman.glb",
+      "files": [
+        { "path": "explained/base-person.md", "name": "How it works" },
+        { "path": "explained/base-person-both.png", "name": "The woman and the man" },
+        { "path": "explained/base-person-parts.png", "name": "Eight closed parts" },
+        { "path": "explained/base-person-names.png", "name": "Where every named point sits" },
+        { "path": "explained/base-person-other-pose.png", "name": "Marks from another pose" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/base_person.py"]
+    },
+    {
+      "id": "hair-mass",
+      "name": "Hair mass",
+      "use": "Grows hair, fur or a mane as one closed mass on a finished head or body, fits it to traced picture outlines, and carves large clumps along lines you draw. Use it in Blockout once the skull is right; it reports misses in millimeters, but cannot fix a skull or make single locks, curls or plaits.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout"],
+      "tags": ["organic"],
+      "args": "HEAD.glb HAIR.json --marks marks.json --out HAIR.glb --show hair.png",
+      "files": [
+        { "path": "explained/hair-mass.md", "name": "How it works" },
+        { "path": "explained/hair-mass-steps.png", "name": "From bald head to clumps" },
+        { "path": "explained/hair-mass-kinds.png", "name": "Very short, combed and tied" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/hair_mass.py"]
+    },
+    {
+      "id": "clothes-from-body",
+      "name": "Clothes from body",
+      "use": "Makes shirts, trousers, skirts, dresses, capes and belts on a finished body from a few heights, widths and fold lines, each a closed thin sheet clear of the skin and layers below. Use it in Blockout once the body is in its neutral pose; it reports any spots that touch or cross, but makes no buckles, collars, hoods or wrinkles.",
+      "types": ["skeletal-mesh", "static-mesh"],
+      "stages": ["blockout"],
+      "tags": ["cloth"],
+      "args": "BODY.glb CLOTHES.json --marks marks.json --out CLOTHES.glb --show clothes.png",
+      "files": [
+        { "path": "explained/clothes-from-body.md", "name": "How it works" },
+        { "path": "explained/clothes-from-body-steps.png", "name": "An outfit, layer by layer" },
+        { "path": "explained/clothes-from-body-layers.png", "name": "Cut through all the layers" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/clothes_from_body.py"]
+    },
+    {
       "id": "fit-to-marks",
       "name": "Fit to marks",
-      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small corrections that keep the detail; it cannot add new parts, and a single picture leaves depth unchanged.",
+      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small fixes without losing detail; it cannot add new parts, and a single picture leaves depth unchanged.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --out NEW.glb --show fit.png",
@@ -490,7 +536,7 @@
     {
       "id": "reference-overlay",
       "name": "Reference overlay",
-      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. For one exact design, it also tells you in millimeters how far and which way to move each missed point, which distances between points are off, and which readings are less sure; marks follow automatically as you reshape a mesh. Use it to find a picture's camera for any tool, to compare points, outlines and inner lines on one exact design after every edit, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
+      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. For one exact design, it also reports in millimeters where the clay edge misses each traced outline (too large or too small), how far and which way to move each missed point, off point-to-point distances, and less-sure readings; marks follow automatically as you reshape a mesh. Use it to find a picture's camera for any tool, to compare points, outlines and inner lines on one exact design after every edit, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out match.png",
@@ -564,7 +610,7 @@
     {
       "id": "join-parts",
       "name": "Join parts",
-      "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file.",
+      "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file. With --only, it does the reverse: extracts selected parts from one file (such as a fitted person's head) into their own file.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "tags": ["multi-part"],
