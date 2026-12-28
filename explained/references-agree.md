@@ -15,6 +15,12 @@ Any source works: photos, drawings, existing models or generated images, plus we
 - **Put real things beside it:** a generated picture is like a story about a place, and photos show whether the place looks like that. Every generated or edited view comes with real sources of the same thing from the same side: photos, bare game models, sculpts or scans. An invented creature gets the closest real hide, horn or wing. If the generated one looks less real or harder to build, it goes.
 - **Confirm sources and labels:** every picture should list where it came from, say whether it was generated, and separate mood-only inspiration and real things to learn from (**Study**) from working views.
 
+## Every part, from every side you will see
+
+One picture of a whole character shows the front of its boots and nothing else about them. Cutting the boots out and enlarging them adds no new side. So each part gets pictures of a similar real thing: a boot from behind, a boot from below, the palm of a hand. A cartoon boot needs them too, since a real one shows how sole and seam go together.
+
+The notes list every part in a small table with its pictures and what is still a guess. Go down the table and look for empty places. A small plain button is fine without a photo. A hand seen close with no palm anywhere is not.
+
 ## Pictures of movement
 
 A model that bends or turns gets a few pictures of its most extreme movements, such as a cat at full stretch. They only give ideas. They do not say how far a joint goes, and it is fine when some joints are not shown.
