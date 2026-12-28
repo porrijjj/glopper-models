@@ -16,6 +16,7 @@ from picture import length
 
 WAYS = {"up": (0, 1, 0), "down": (0, -1, 0), "front": (0, 0, 1), "back": (0, 0, -1), "left": (1, 0, 0), "right": (-1, 0, 0)}
 STILL = {"translation": (0, 0, 0), "rotation": (0, 0, 0, 1), "scale": (1, 1, 1)}
+CLEAR = 0.8    # how much of a word has to lie along one side of a joint. The four that a joint names itself have 0.86 or more at any angle
 UNEVEN = 0.02  # how far from 1 the weights of a point may add up to. Rounding in small numbers stays under it
 
 
@@ -53,13 +54,16 @@ class Joint:
         words = {1: ("up", "down"), 2: ("front", "back"), 0: ("left", "right")}
         return np.stack([one, two]), (words[first][0], words[second][0], words[first][1], words[second][1])
 
-    def toward(self, word):
-        """One of the six words as those two numbers."""
+    def side(self, word):
+        """Which of its four sides one of the six words means: the nearest. Limits, poses and what is suggested all go by these sides, so a word means
+        the same in each, also on a joint that points at an angle."""
         way = np.array(WAYS[word], float)
-        across = way - way @ self.along * self.along
-        if np.linalg.norm(across) < 0.3:
-            raise Unreadable(f"{self.name} already points {'the other way from ' if way @ self.along < 0 else ''}{word}, so it cannot turn {word}. Use {listed(self.sides[1])} or twist.")
-        return self.sides[0] @ unit(across)
+        across = self.sides[0] @ way
+        k = np.abs(across).argmax()
+        if np.linalg.norm(across) < 0.3 or abs(unit(across)[k]) < CLEAR:
+            why = f"already points {'the other way from ' if way @ self.along < 0 else ''}{word}" if np.linalg.norm(across) < 0.3 else f"points at an angle where {word} is between two of its ways"
+            raise Unreadable(f"{self.name} {why}, so it cannot turn {word}. Use {listed(self.sides[1])} or twist.")
+        return int(k + 2 * (across[k] < 0))
 
     def turn(self, state):
         """The matrix for (one way, the other way, twist), or for a row of them: first the twist, then the end goes to its place."""
@@ -307,6 +311,20 @@ def doubts(file):
     return said
 
 
+def left_behind(file):
+    """What does not follow the skeleton of a finished rig, in words: a part has to be held by joints, or hang under one."""
+    joints = {joint for skin in file.json.get("skins", ()) for joint in skin["joints"]}
+    if not joints:
+        return [f"{file.path.name} has no skeleton, so nothing can bend it."]
+
+    def hangs(number):
+        while number is not None and number not in joints:
+            number = file.holder.get(number)
+        return number is not None
+    loose = [part.title for part in file.parts if any(file.held(part.node, surface) is None for surface, _ in part.surfaces) and not hangs(part.node)]
+    return [f"{listed(loose)} {'does' if len(loose) == 1 else 'do'} not follow the skeleton: no weights, and not under a joint."] * bool(loose)
+
+
 def rigged(file):
     """What a file holds to move its model with, a sentence for each. One about a skeleton comes first."""
     rig, joints = Rig(file), len({joint for skin in file.json.get("skins", ()) for joint in skin["joints"]})
@@ -376,8 +394,7 @@ def still(file):
             own["mesh"] = len(meshes) - 1
         below = [add(child) for child in node.get("children", []) if child in kept]
         return at if not below else own.update(children=below) or at
-    tops = list(dict.fromkeys(p.above[1][0] for p in file.parts))
-    roots = [add(number) for number in tops]
+    roots = [add(number) for number in file.roots if number in kept]
     same = {k: moved(doc[k], to) for k in ("images", "samplers", "textures", "materials") if k in doc}
     more = {k: doc[k] for k in ("asset", "extensionsUsed", "extensionsRequired", "extensions", "extras") if k in doc}
     return glb({**more, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes, "meshes": meshes, **same, "accessors": lists, "bufferViews": views}, b"".join(data))

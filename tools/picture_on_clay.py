@@ -81,7 +81,7 @@ def picture_on_clay(args, parts):
     camera, area, around = found.camera, found.area, args.around or found.around
     if around:
         middle, tall = close_middle(camera, reference, around, parts)
-        area, size = close_area((*around[:2], 2 * around[2]), reference)[0], (SIZE, SIZE)  # more than the close-up, as other angles show more
+        area, size = close_area(around, reference, 2)[0], (SIZE, SIZE)  # more than the close-up, as other angles show more
     else:
         middle = np.mean(bounds(parts), 0)
     own = side(camera, middle)

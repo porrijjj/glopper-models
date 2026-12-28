@@ -11,7 +11,8 @@ The file cannot say which stage it is at, so add --stage from Game mesh on. With
   surface, rig, lod Materials, Rigging and LODs: the same, and every material is listed with its maps and what is missing
 
 A skeleton, clips and shapes are named wherever the file has them. Red lines say if points hang on no joint, if their weights do
-not add up, or if the model is saved in another pose than its skeleton was fitted in.
+not add up, or if the model is saved in another pose than its skeleton was fitted in. With --stage rig they also say if there is
+no skeleton, or if a part does not follow it, neither by weights nor by hanging under a joint.
 
 Each part comes with its middle and its size in meters. To see one up close, give the middle and a height a little larger
 than its size to --around in glopper tool turnaround-sheet. Parts that repeat share a line if nothing is wrong with them.
@@ -26,7 +27,7 @@ import numpy as np
 
 from model import bounds, facing, joined, listed, unit
 from picture import INK, QUIET, TROUBLE, closeness, columns, command, draw, frame, length, mark, on_paper, page, run
-from rig import doubts, rigged
+from rig import doubts, left_behind, rigged
 from surface import overlapping, surface
 from textured_views import material_said
 from textures import MAPS, surfaces
@@ -202,7 +203,7 @@ def file_summary(args, parts):
     checked, spots, faulty, crossed, odd, is_open, holes = [], [], [], [], [], [], []
     for p in parts:
         found, shape = surface(p)
-        around = [] if stage in CLAY or not len(found[OPEN]) else openings(found.pop(OPEN))
+        around = [] if stage in CLAY or not len(found.get(OPEN, ())) else openings(found.pop(OPEN))
         found = {k: v for k, v in {**found, MISFIT: misfits(p)}.items() if len(v)}
         spots += faults(found, np.ptp([low, high], 0).max() / 50) if found else []
         place = placed([p])
@@ -240,10 +241,8 @@ def file_summary(args, parts):
             if file.json.get("skins") and stage not in ("rig", "lod"):
                 about_rig.insert(1, "Leave it out if it was only for trying poses, because Rigging makes the real one.")
             facts.append(" ".join(about_rig))
-    broken = [text for file in files for text in doubts(file)]
+    broken = [text for file in files for text in [*doubts(file), *(left_behind(file) if stage == "rig" else ())]]
     facts += [(text, TROUBLE) for text in broken]
-    if stage == "rig" and not any(file.json.get("skins") for file in files):
-        facts.append("The file has no skeleton, so its parts can only move whole.")
     if stage in TEXTURED:
         facts += [(text, TROUBLE) for text in missing] + whole
     else:

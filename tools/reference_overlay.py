@@ -354,13 +354,16 @@ def line_up_options(ap, close="", several=False):
     ap.add_argument("--fov", type=float, help="vertical field of view in degrees (omit for flat views); with --marks, keeps field of view fixed")
 
 
-def close_area(around, reference):
-    """The area of a close-up, and how to say it in the pixels of the file."""
+def close_area(around, reference, room=1):
+    """The area of a close-up, and how to say it in the pixels of the file. `room` is how many times as large the area is."""
     x, y, tall = around
     own = wide - x if (wide := reference.info["mirrored"]) else x
     if not tall > 0:
         raise Unreadable("Height after --around must be greater than zero.")
-    return (x - tall / 2, y - tall / 2, x + tall / 2, y + tall / 2), f"Close-up around pixel {own:g} {y:g}, {tall:g} pixels tall."
+    if tall > (most := 2 * max(reference.size)):
+        raise Unreadable(f"Height after --around must be at most {most} pixels, twice the longer side of the picture.")
+    half = room * tall / 2
+    return (x - half, y - half, x + half, y + half), f"Close-up around pixel {own:g} {y:g}, {tall:g} pixels tall."
 
 
 def read_lines(path):

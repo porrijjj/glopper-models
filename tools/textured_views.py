@@ -25,6 +25,8 @@ earlier round, the full model beside a lighter level, or the clay. Give it once 
 --pixels draws the model exactly this many pixels tall, as a game shows it from far away, and below that the same pixels
 enlarged. Look at the sheet at its full size, because a shrunken sheet hides what this is for. Without --show it uses light
 from the left. With --show edges you see whether thin strands vanish.
+From afar, textures are drawn from smaller versions of their pictures (mipmaps), as engines do. Where the file asks for none,
+each pixel shows only one spot of the picture, which flickers in a game as the camera moves.
 
 Metal mirrors a simple room that is the same in every picture and stays with the viewer. Nothing casts a shadow.
 """
@@ -44,6 +46,7 @@ from turnaround_sheet import LARGE, read_earlier
 
 VIEWS = [(30, 15), (210, 15)]
 SMALL, WIDE = 340, 1402  # pixels: a picture on the sheet of everything, and a row
+MOST = 1920 * 1080     # pixels in one of those. A model that fills a whole screen is not far away
 FINER = 4              # samples along each side of a pixel in a picture at its true size
 LIGHTS = {"left": (-0.65, 0.45, 0.6), "right": (0.65, 0.45, 0.6), "behind": (0.3, 0.6, -0.75), "below": (0.1, -0.8, 0.6)}  # to the light, as the viewer sees it
 BRIGHT = 2.6           # that light
@@ -62,28 +65,37 @@ Look = namedtuple("Look", "name paint firm backs paper", defaults=(False, False,
 class Piece:
     """The samples of a picture that show one surface."""
 
-    def __init__(self, surface, camera, size):
-        self.surface = surface
+    def __init__(self, surface, camera, size, fine):
+        self.surface, self.fine = surface, fine
         spots = camera.project(surface.part.points, size)
         self.spots, self.corners = spots, spots[surface.faces]
         self.double, self.back = twice_area(*self.corners.transpose(1, 0, 2)), behind(self.corners, spots)
         self.wide = size[0]
 
     def put(self, rows, faces, pixels):
-        self.rows, self.on = rows, faces
-        slope, start = weights(self.corners[faces], self.double[faces], slice(None), pixels // self.wide)
-        self.weight = (slope * (pixels % self.wide + 0.5)[:, None] + start).astype("f4")
+        self.rows, self.on, self.pixels = rows, faces, pixels
+        self.weight = self.weights(pixels % self.wide, pixels // self.wide)
         return self
 
-    def at(self, values):
+    def weights(self, x, y):
+        slope, start = weights(self.corners[self.on], self.double[self.on], slice(None), y)
+        return (slope * (x + 0.5)[:, None] + start).astype("f4")
+
+    @property
+    def once(self):
+        """The weights in the middle of the pixel of the finished picture that each sample is in. A graphics card looks a map up only there."""
+        middle = (self.fine - 1) / 2
+        return self.weights(*(n // self.fine * self.fine + middle for n in (self.pixels % self.wide, self.pixels // self.wide)))
+
+    def at(self, values, weight=None):
         """What lies at every sample, from what the corners have."""
-        return np.einsum("ij,ijk->ik", self.weight, values[self.on])
+        return np.einsum("ij,ijk->ik", self.weight if weight is None else weight, values[self.on])
 
     def look(self, m, uv, coarser=1):
-        """A map there."""
+        """A map there. Several looks for each pixel would hide how one without smaller versions flickers, so it gets one, as in a game."""
         b, c = self.corners[:, [1, 2, 0]], self.corners[:, [2, 0, 1]]
         across = np.stack([(b - c)[..., 1], (c - b)[..., 0]], 1) / np.where(self.double, self.double, 1)[:, None, None]
-        return m(self.at(uv), across @ uv * coarser, self.on)
+        return m(self.at(uv), across @ uv * coarser, self.on) if m.smaller else m(self.at(uv, self.once), across @ uv * self.fine, self.on)
 
     def sample(self, what, coarser=1):
         m = self.surface.map(what)
@@ -103,7 +115,7 @@ class Seen:
         big = size[0] * fine, size[1] * fine
         near, top, first, clear, pieces = np.full(big[0] * big[1], -np.inf), np.full(big[0] * big[1], -1), 0, [], []
         for surface in found:
-            piece, material = Piece(surface, camera, big), surface.material
+            piece, material = Piece(surface, camera, big, fine), surface.material
             shown = np.flatnonzero(~piece.back | material.two_sided | backs)
             for f, pixel, depth in fragments(piece.spots, surface.faces[shown], big, 1e-6 * camera.height):
                 kept = np.flatnonzero(depth >= near[pixel])
@@ -355,6 +367,7 @@ def material_said(m):
     said = [f"{' with '.join(MAPS[what] for what in some)} {m.maps[some[0]].texture.size[0]} × {m.maps[some[0]].texture.size[1]}" for some in by.values()]
     said += ["no maps, one plain color"] if not by else ["no color map"] if "color" not in m.maps else []
     said += [] if "rough" in m.maps or m.unlit else [f"roughness {m.rough:g} and metal {m.metal:g} all over"]
+    said += ["no smaller versions of its pictures from afar, so it flickers there"] * any(not one.smaller for one in m.maps.values())
     said += [{"OPAQUE": "solid", "MASK": f"cut out where opacity is under {m.cut:g}", "BLEND": "see-through"}[m.mode], *["two-sided"] * m.two_sided, *["ignores light"] * m.unlit]
     return f"{m.name}: {', '.join(said)}."
 
@@ -397,8 +410,11 @@ def true_size(cameras, size, parts, tall):
     """The same views, with the model just this many pixels tall in each."""
     for camera in cameras:
         up = np.concatenate([p.points[np.unique(p.faces)] for p in parts]) @ camera.axes()[:, 1]
-        meters = np.ptp(up) / tall
-        fits = [int(np.ceil(camera.height * n / size[1] / meters)) for n in size]
+        meters, whole = np.ptp(up) / tall, np.multiply(size, camera.height / size[1])
+        if whole.prod() > MOST * meters ** 2:  # as for a flat part from its edge, which has no height to go by
+            raise Unreadable(f"At {tall} pixels tall from {camera.label}, the picture would be too large: the model is {length(np.ptp(up))} tall in that view, in a frame {length(whole[0])} wide. "
+                             "Choose another --angle, or fewer --pixels.")
+        fits = [int(np.ceil(n / meters)) for n in whole]
         yield replace(camera, height=fits[1] * meters), tuple(fits)
 
 

@@ -21,7 +21,8 @@ The poses file says how far each joint can turn, and holds the poses:
        "smile": {"shapes": {"mouth wide": 1}, "moves": {"hips": [0, -0.1, 0]}}}}
 
 A turn says where the far end of a joint goes, in degrees from rest: up, down, front, back, left or right, all as the model
-itself sees them. Name two to go in between. "twist" turns a joint around its own line, clockwise looking from the joint
+itself sees them. Name two to go in between. On a joint that points at an angle, a word means the nearest of its own four
+ways, in the limits, the poses and the suggestions alike. "twist" turns a joint around its own line, clockwise looking from the joint
 toward its far end. Every turn rides along with what the joint hangs on. --list prints all joints with the words that fit.
 
 joints  How far each one can go, as its maker decides from the anatomy or design. What you leave out is 0. "cannot" names
@@ -45,7 +46,7 @@ poses   Joint turns, a clip and time in seconds, or both (named joints override 
 import argparse
 import json
 from dataclasses import dataclass, field, replace
-from itertools import product
+from itertools import count, islice, product
 from pathlib import Path
 
 import numpy as np
@@ -123,14 +124,22 @@ def number(where, given, count=1):
     return rows.astype(float) if count > 1 else float(rows[0])
 
 
+def by_side(joint, where, given):
+    """How far the file says a joint goes to each of its sides, by their numbers in `sides`."""
+    found = {}
+    for word in WAYS.keys() & given.keys():
+        found.setdefault(joint.side(word), []).append(word)
+    if twice := next((words for words in found.values() if len(words) > 1), None):
+        raise Unreadable(f"{' and '.join(sorted(twice))} in {where} are the same way for this joint. Keep one.")
+    return {side: (word, number(f"{word} in {where}", given[word])) for side, (word,) in found.items()}
+
+
 def turned(joint, where, given):
     """What the file says about one joint as its three numbers."""
     state = np.zeros(3)
-    for word, much in given.items():
-        if word == "twist":
-            state[2] = number(f"twist in {where}", much)
-        else:
-            state[:2] += joint.toward(word) * number(f"{word} in {where}", much)
+    for side, (_, much) in by_side(joint, where, given).items():
+        state[side % 2] += much if side < 2 else -much
+    state[2] = number(f"twist in {where}", given.get("twist", 0))
     return state
 
 
@@ -152,12 +161,10 @@ def open_poses(path, model):
     rig, ranges, poses = Rig(model, lines), {}, []
     for name, some in limits.items():
         joint, out = rig.joint(name), np.zeros(4)
-        for word in WAYS.keys() & some.keys():
-            place, much = joint.toward(word), number(f"{word} in {name}", some[word])
+        for side, (word, much) in by_side(joint, name, some).items():
             if not 0 <= much <= 180:
                 raise Unreadable(f"{word} in {name} must be from 0 to 180 degrees.")
-            side = np.abs(place).argmax()
-            out[side + 2 * (place[side] < 0)] = much
+            out[side] = much
         twist = number(f"twist in {name}", some.get("twist", [0, 0]), 2)
         if not twist[0] <= 0 <= twist[1]:
             raise Unreadable(f"twist in {name} must go from 0 or less to 0 or more, such as [-60, 80].")
@@ -384,10 +391,10 @@ def pose_sheets(args, skin, poses):
         words.append(f"{pose.name}: " + ("; ".join(f"{spot.said}, near {' '.join(f'{x:.3f}' for x in spot.place)}" for spot in spots[n]) or "nothing stands out") + "." if pose.name != "rest" else "")
     notes = [f"One scale. Each frame is {length(tall)} tall, a close-up {length(6 * skin.wide)}. Blue rings are places to look at, dashed where something hides them. Look at the rest of each pose too. Red is the inside of the surface.", *((doubt, TROUBLE) for doubt in doubts(skin.rig.file))]
     if len(poses) <= EACH:
-        return [("", page("Poses", notes, rows))], words
+        return [page("Poses", notes, rows)], words
     small = [(tile.resize((SMALL, SMALL), Image.Resampling.LANCZOS), pose.name) for pose, (tile, _) in zip(poses, whole)]
     pages = in_rows(rows, EACH)
-    return [("", page("Poses", [f"One scale. Each frame is {length(tall)} tall."], in_rows(small, 5))), *((f"-{k}", page(f"Poses, page {k} of {len(pages)}", notes, some)) for k, some in enumerate(pages, 1))], words
+    return [page("Poses", [f"One scale. Each frame is {length(tall)} tall."], in_rows(small, 5)), *(page(f"Poses, page {k} of {len(pages)}", notes, some) for k, some in enumerate(pages, 1))], words
 
 
 def limit_sheet(skin, span):
@@ -450,6 +457,7 @@ class Shown:
     poses: np.ndarray           # (n, 3), a row for each pose
     clips: list                 # (moments, 3) for each clip
     more: np.ndarray = field(default_factory=lambda: np.zeros((0, 3)))  # what is suggested
+    letters: list = field(default_factory=list)                         # and what each of those is called
 
     @property
     def given(self):
@@ -493,9 +501,10 @@ def turned_to(rig, poses, ranges):
     return found
 
 
-def letter(number):
-    """A to Z, then AA, BB and so on."""
-    return chr(65 + number % 26) * (number // 26 + 1)
+def letters(poses):
+    """A to Z, then AA, BB and so on, without those of earlier suggestions that somebody kept among the poses."""
+    taken = {pose.name for pose in poses}
+    return (letter for number in count() if f"suggestion {(letter := chr(65 + number % 26) * (number // 26 + 1))}" not in taken)
 
 
 def first(places, far_out, past, near):
@@ -504,9 +513,9 @@ def first(places, far_out, past, near):
     return places[new] if new.any() and not (new & far_out).any() else places[far_out] if far_out.any() else places
 
 
-def suggested(rig, found, count):
-    """Poses that go where nothing has been yet. Every joint with a range turns at once, and each looks for the place that is farthest from all
-    before it, alone and together with the joint it hangs on."""
+def suggested(rig, found, names):
+    """Poses that go where nothing has been yet, one for each of these letters or fewer. Every joint with a range turns at once, and each looks for the
+    place that is farthest from all before it, alone and together with the joint it hangs on."""
     past = {name: some.all / some.span.near for name, some in found.items()}
 
     above = {}
@@ -516,7 +525,7 @@ def suggested(rig, found, count):
             node = next(j.hangs_on for j in rig.joints.values() if j.node == node)
         above[name] = holder if node is not None else None
     poses = []
-    for number in range(count):
+    for letter in names:
         if not any(some.gaps() for some in found.values()):
             break
         chosen = {}
@@ -533,10 +542,11 @@ def suggested(rig, found, count):
                 apart = np.linalg.norm(tries[:, None] - past[name], axis=2) + np.linalg.norm(chosen[up] - past[up], axis=1)
                 worth += 0.5 * np.minimum(apart.min(1), 4)
             chosen[name] = tries[worth.argmax()]
-        poses.append(Pose(f"suggestion {letter(number)}", {name: np.round(state * found[name].span.near) for name, state in chosen.items()}))
+        # In whole degrees, and never past a limit between two of them.
+        poses.append(Pose(f"suggestion {letter}", {joint: np.trunc(np.round(state * found[joint].span.near, 3)) for joint, state in chosen.items()}))
         for name, some in found.items():
             past[name] = np.r_[past[name], chosen[name][None]]
-            some.more = np.array([pose.turns[name] for pose in poses])
+            some.more, some.letters = np.array([pose.turns[name] for pose in poses]), names[:len(poses)]
     return poses
 
 
@@ -597,7 +607,7 @@ def joint_map(some, locator):
         for clip in some.clips:
             pen.line([turn(clip[:, 2].min()), top + 7, turn(clip[:, 2].max()), top + 7], INK, 2)
     pen.text((middle, top + 30), "twist" if high > low else "does not twist", INK if high > low else QUIET, font(12), "ms")
-    for rows, names, hollow in ((some.poses, [str(n) for n in range(1, len(some.poses) + 1)], False), (some.more, map(letter, range(len(some.more))), True)):
+    for rows, names, hollow in ((some.poses, [str(n) for n in range(1, len(some.poses) + 1)], False), (some.more, some.letters, True)):
         for (u, v, t), text in zip(rows, names):
             if np.hypot(u, v) >= 0.5:
                 dot(middle + v * scale, middle - u * scale, text, hollow)
@@ -622,14 +632,14 @@ def located(locator, joint):
     return small
 
 
-def coverage_sheet(args, skin, poses, ranges):
+def coverage_sheet(args, skin, poses, ranges, names):
     """The maps, then the suggested poses."""
     if not ranges:
         raise Unreadable("The poses file has no ranges to draw a map of. Say under \"joints\" how far each one can turn.")
     rig = skin.rig
     found = turned_to(rig, poses, ranges)
     before = {name: some.gaps() for name, some in found.items()}
-    more = suggested(rig, found, args.suggest)
+    more = suggested(rig, found, names)
     parts = skin.shown(rig.file)
     (camera,), size = frame(parts, [(30, 10)], 76)
     locator = Image.blend(Image.new("RGB", size, PAPER), on_paper(draw(parts, camera, size)), 0.6), camera
@@ -670,6 +680,35 @@ def as_written(pose, rig):
     return {"turns": {name: some for name, some in turns.items() if some}}
 
 
+def suggestions(args):
+    return args.out.with_name(f"{args.out.stem}-suggested.json")
+
+
+def outputs(args, poses, ranges, more):
+    """What each picture adds to the name after --out, and the path of every still. Refuses before anything is drawn or saved if two files would get one
+    name, or if one would lie over a file that is read here. `more` has the letters of what may be suggested."""
+    def plain(name, keeps):
+        return "".join(c if c.isalnum() or c in keeps else "-" for c in name)
+    names, pages = [pose.name for pose in poses], []
+    if "poses" in args.show:
+        pages += [("the poses", ""), *((f"page {k} of the poses", f"-{k}") for k in range(1, len(in_rows(names, EACH)) + 1) if len(names) > EACH)]
+    if "limits" in args.show:
+        pages += [(f"the limits of {name}", f"-{plain(name, '_-')}") for name in ranges]
+    if "coverage" in args.show:
+        pages.append(("the coverage", "-coverage"))
+    if len(pages) == 1:
+        pages = [(pages[0][0], "")]
+    stills = {name: args.stills / f"{plain(name, ' _-')}.glb" for name in [*names, *(f"suggestion {letter}" for letter in more)]} if args.stills else {}
+    read, taken = [args.models[0], *filter(None, [args.poses]), *(args.poses.parent / pose.picture for pose in poses if pose.picture)], {}
+    for what, path, option in [*((what, args.out.with_stem(args.out.stem + page), "--out") for what, page in pages), *[("the suggestions", suggestions(args), "--out")] * bool(more),
+                               *((name, path, "--stills") for name, path in stills.items())]:
+        if any(path.exists() and other.exists() and path.samefile(other) for other in read):
+            raise Unreadable(f"{option} would overwrite {path.name}, which is read here. Choose another {'folder' if option == '--stills' else 'name'}.")
+        if (other := taken.setdefault(str(path.resolve()).casefold(), what)) is not what:  # capitals alone make no other file on many computers
+            raise Unreadable(f"{other} and {what} would both be saved as {path.name}. Rename one.")
+    return [page for _, page in pages], stills
+
+
 def poses(args, parts):
     if len(args.models) > 1:
         raise Unreadable("Give one rigged model at a time.")
@@ -688,6 +727,8 @@ def poses(args, parts):
     if "limits" in args.show and not args.joints:
         raise Unreadable("Name the joints to turn to their limits after --joints.")
     rest = [] if any(pose.name == "rest" for pose in all_poses) else [Pose("rest")]
+    more = list(islice(letters(all_poses), max(args.suggest, 0))) if "coverage" in args.show else []
+    pages, stills = outputs(args, [*rest, *all_poses], ranges, more)
     skin, sheets, words, extra = Skin(rig, args.only), [], [], []
     if "poses" in args.show:
         made, said = pose_sheets(args, skin, [*rest, *all_poses])
@@ -695,26 +736,21 @@ def poses(args, parts):
         words += said
     for name in ranges if "limits" in args.show else ():
         sheet, said = limit_sheet(skin, ranges[name])
-        sheets.append((f"-{''.join(c if c.isalnum() or c in '_-' else '-' for c in name)}", sheet))
+        sheets.append(sheet)
         words += said
     if "coverage" in args.show:
-        sheet, said, extra = coverage_sheet(args, skin, all_poses, ranges)
-        sheets.append(("-coverage", sheet))
+        sheet, said, extra = coverage_sheet(args, skin, all_poses, ranges, more)
+        sheets.append(sheet)
         words += said
         if extra:
-            path = args.out.with_name(f"{args.out.stem}-suggested.json")
+            path = suggestions(args)
             save(path, json.dumps({"poses": {pose.name: as_written(pose, rig) for pose in extra}}, indent=1).encode())
             words.append(f"The suggestions are in {path.name}. Copy what you want to keep into the poses file.")
     if args.stills:
         for pose in [*rest, *all_poses, *extra]:
-            path = args.stills / f"{''.join(c if c.isalnum() or c in ' _-' else '-' for c in pose.name)}.glb"
-            if path.exists() and path.samefile(args.models[0]):
-                raise Unreadable(f"--stills would overwrite {path.name}. Choose another folder.")
-            save(path, still(rig.posed(pose)))
+            save(stills[pose.name], still(rig.posed(pose)))
         words.append(f"{args.stills}: {many(len(rest) + len(all_poses) + len(extra), 'still')}.")
-    if len(sheets) == 1:
-        sheets = [("", sheets[0][1])]
-    return sheets, "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *filter(None, words)]), True
+    return list(zip(pages, sheets, strict=True)), "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *filter(None, words)]), True
 
 
 class List(argparse.Action):

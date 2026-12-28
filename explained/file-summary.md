@@ -33,7 +33,7 @@ Clay has to be closed, so every open edge is a fault. A game mesh may be open wh
 
 ## What moves the model
 
-Wherever the file has a skeleton, the summary says how many joints it has and the most joints that pull any single point. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, it says so if there is none.
+Wherever the file has a skeleton, the summary says how many joints it has and the most joints that pull any single point. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, a file without a skeleton is a fault, and so is a part that stays behind when the skeleton moves.
 
 Red lines name what is broken in a way no picture at rest shows:
 

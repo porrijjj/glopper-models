@@ -410,7 +410,7 @@
       "name": "Clay brush",
       "use": "Pushes, pulls, swells, sinks or smooths local spots with a soft edge, or presses sharp creases and pinches sharp ridges along a path, on a plain clay model while leaving the rest untouched. Use it to fix small local faults (like a dent or flat cheek) or to sculpt folds, wrinkles, seams and crisp plane edges without reshaping the whole model; for wrong overall proportions or straight seams on hard surfaces, reshape or cut in Clay from shapes.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb STROKES.json --out NEW.glb --show strokes.png",
       "files": [
         { "path": "explained/clay-brush.md", "name": "How it works" },
@@ -426,7 +426,7 @@
       "name": "Turnaround sheet",
       "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. With --no-hollows, only the mesh's own shading shows. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine", "mesh"],
+      "stages": ["blockout", "refine", "mesh", "surface", "rig"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
       "files": [
         { "path": "explained/turnaround-sheet.md", "name": "How it works" },
@@ -445,7 +445,7 @@
       "name": "Textured views",
       "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard with stretch and sharpness as colors, bare bumps on gray clay, and cut-out edges on light and dark. It also puts other versions beside it, large or at their true size in pixels, and lists the maps and how sharp they are. Use it to inspect a layout before baking, look at finished maps, find bumps the wrong way round or light painted into the color, and compare a lighter level with the one before; it only shows, leaving the verdict to the reviewer.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["surface", "lod"],
+      "stages": ["surface", "rig", "lod"],
       "args": "MODEL.glb --out views.png",
       "files": [
         { "path": "explained/textured-views.md", "name": "How it works" },
