@@ -601,6 +601,17 @@ def spare(out, *paths):
             raise Unreadable(f"--out would overwrite {path.name}. Choose a different output path.")
 
 
+def save_sheet(sheet, file):
+    """Save a sheet with the cameras of its views, so places can be marked on it."""
+    note = PngInfo()
+    note.add_text("views", json.dumps(sheet.info.get("views", ()), default=float))
+    try:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        sheet.save(file, pnginfo=note)
+    except OSError as e:
+        raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
+
+
 def run(tool, ap, moves=False):
     """Run a tool that draws a picture, or several, each with what to add to the name of its file. `moves` is for one that says itself how a model moves."""
     def drawn(args):
@@ -610,13 +621,7 @@ def run(tool, ap, moves=False):
         parts = read(args.models, args.only)
         sheets, words, fine = tool(args, parts)
         for page, sheet in [("", sheets)] if isinstance(sheets, Image.Image) else sheets:
-            file, note = args.out.with_stem(args.out.stem + page), PngInfo()
-            note.add_text("views", json.dumps(sheet.info.get("views", ()), default=float))
-            try:
-                file.parent.mkdir(parents=True, exist_ok=True)
-                sheet.save(file, pnginfo=note)
-            except OSError as e:
-                raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
+            save_sheet(sheet, args.out.with_stem(args.out.stem + page))
         print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)
     start(drawn, ap)

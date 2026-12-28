@@ -151,7 +151,7 @@ def numbers(what, value, *counts, above=-FAR, least=-FAR, most=FAR):
     values = value if counts and isinstance(value, list) else [value]
     if len(values) not in (counts or (1,)) or not all(type(v) in (int, float) and above < v and least <= v <= most for v in values):
         limits = [f", {word} {limit:g}" for word, limit in (("above", above), ("at least", least), ("at most", most)) if abs(limit) < FAR]
-        raise Unreadable(f"{what} must be {' or '.join(map(str, counts)) + ' numbers' if counts else 'a number'}{''.join(limits)}.")
+        raise Unreadable(f"{what} must be {' or '.join([', '.join(map(str, counts[:-1])), str(counts[-1])][len(counts) < 2:]) + ' numbers' if counts else 'a number'}{''.join(limits)}.")
     return np.array(values, float) if counts else value
 
 
@@ -279,6 +279,21 @@ def spans(s, grain):
         yield middle - reach, middle + reach, there
 
 
+def field(found, reach, first, size, grain):
+    """How far every point of a grid is from the clay in boxes made `reach` larger all around, see `spans`. FAR beyond them."""
+    d = np.full(size, FAR, "f4")
+    for low, high, far in found:
+        i = np.clip(np.floor(low / grain).astype(int) - first, 0, size)
+        j = np.clip(np.ceil(high / grain).astype(int) + 1 - first, i, size)
+        at = tuple(slice(*x) for x in zip(i, j))
+        axes = np.meshgrid(*[((first[k] + np.arange(i[k], j[k])) * grain).astype("f4") for k in range(3)], indexing="ij", sparse=True)
+        # An oval's distance can come out short. How far the point is from the box around the shape is the least it can be.
+        away = np.sqrt(sum(np.maximum(np.maximum(a - x, x - b), 0) ** 2 for a, b, x in zip(low + reach, high - reach, axes)))
+        near = far(*axes)
+        d[at] = np.minimum(d[at], np.where(away > 0, np.maximum(near, away), near))
+    return d
+
+
 def melt(shapes, grain, within, thin):
     """One closed skin around soft shapes, blended in order. Only the space `within` two corners counts. Walls that would break up go in `thin`."""
     reach = max(s["blend"] for s in shapes) + 2 * grain  # nothing blends farther than this
@@ -297,16 +312,7 @@ def melt(shapes, grain, within, thin):
         raise Unreadable(f"{shapes[0]['part']} is too large for its grain. Make its grain at least {(size.prod() / MOST) ** (1 / 3):.2g} times larger.")
     level = np.full(size, FAR, "f4")
     for s, found in zip(shapes, boxes):
-        d = np.full(size, FAR, "f4")
-        for low, high, far in found:
-            i = np.clip(np.floor(low / grain).astype(int) - first, 0, size)
-            j = np.clip(np.ceil(high / grain).astype(int) + 1 - first, i, size)
-            at = tuple(slice(*x) for x in zip(i, j))
-            axes = np.meshgrid(*[((first[k] + np.arange(i[k], j[k])) * grain).astype("f4") for k in range(3)], indexing="ij", sparse=True)
-            # An oval's distance can come out short. How far the point is from the box around the shape is the least it can be.
-            away = np.sqrt(sum(np.maximum(np.maximum(a - x, x - b), 0) ** 2 for a, b, x in zip(low + reach, high - reach, axes)))
-            near = far(*axes)
-            d[at] = np.minimum(d[at], np.where(away > 0, np.maximum(near, away), near))
+        d = field(found, reach, first, size, grain)
         if s["mirror"]:
             d = np.minimum(d, d[::-1])
         for cut, spots in thin.items():  # a wall that this shape covers or cuts away
@@ -366,16 +372,28 @@ def corners(grid, flat=None):
 def touching(inside):
     """The space around every spot where clay, or the gap in it, touches only itself corner to corner."""
     found = np.zeros_like(inside)
-    for axis in range(3):
-        a, b, c, d = corners(inside, axis)
-        for v in corners(found, axis):
-            v |= (a == d) & (b == c) & (a != b)
-    cube = corners(inside)
-    count = sum(v.astype("u1") for v in cube)
-    for a, b in zip(cube[:4], cube[:3:-1]):
-        for v in corners(found):
-            v |= (count == 2) & a & b | (count == 6) & ~a & ~b
+    code = sum(v.astype("u1") << k for k, v in enumerate(corners(inside)))
+    cell = np.argwhere(TOUCHES.any(1)[code])
+    marks = TOUCHES[code[tuple(cell.T)]]
+    for k, corner in enumerate(CORNERS):
+        found[tuple((cell[marks[:, k]] + corner).T)] = True
     return found & ~inside
+
+
+def touches():
+    """For every way the eight corners of a cell can be inside or not: the corners around a spot where the two sides only touch."""
+    found = np.zeros((256, 8), bool)
+    for code, marks in enumerate(found):
+        cube = code >> np.arange(8) & 1
+        for axis in range(3):
+            for side in (0, 1):
+                a, b, c, d = square = np.flatnonzero(CORNERS[:, axis] == side)
+                marks[square] |= cube[a] == cube[d] != cube[b] == cube[c]
+        marks |= any(cube[k] == cube[7 - k] == (cube.sum() == 2) for k in range(4)) and cube.sum() in (2, 6)
+    return found
+
+
+TOUCHES = touches()
 
 
 def skin(level, first, grain):
@@ -517,13 +535,13 @@ def build(shapes, grain):
                      "Where two shapes only just touch, make them clearly overlap or leave a small gap.")
 
 
-def pack(parts):
-    """The bytes of a GLB with one node for each part."""
-    doc = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": list(range(len(parts)))}],
+def pack(parts, **about):
+    """The bytes of a GLB with one node for each part. A part can bring the way to shade every corner of its faces. `about` says more about the file."""
+    doc = {"asset": {"version": "2.0", **about}, "scene": 0, "scenes": [{"nodes": list(range(len(parts)))}],
            "nodes": [{"name": name, "mesh": i} for i, name in enumerate(parts)], "meshes": [], "materials": [CLAY], "accessors": [], "bufferViews": []}
     data = b""
-    for name, (points, faces) in parts.items():
-        made, more = primitive(doc, len(data), points, faces, normals_to_write(points, faces))
+    for name, (points, faces, *shading) in parts.items():
+        made, more = primitive(doc, len(data), points, faces, shading[0] if shading else normals_to_write(points, faces))
         data += more
         doc["meshes"].append({"name": name, "primitives": [{**made, "material": 0}]})
     return glb(doc, data)

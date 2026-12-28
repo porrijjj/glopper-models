@@ -31,9 +31,11 @@ Reference pictures beside the clay (--marks):
      "pictures": [{"file": "front.jpg", "angle": [0, 10], "points": {"eye corner": [576, 97], "nose tip": [541, 148]}},
                   {"file": "side.jpg", "angle": [90, 0], "points": {"eye corner": [310, 180], "nose tip": [232, 240]}}]}
 
-  Without "angle", 8 or more points find the camera, with its roll and perspective (such views have no --ruler). An
-  "angle" that is far off often gets a red warning, most of all with three or more points, but not always. So compare
-  how both are turned and adjust it. A third number in "angle" turns the clay clockwise, for a tilted head or picture.
+  With 8 or more points, "angle" is only where the search for the camera starts, and can be left out; the tool then finds
+  roll and perspective too (such views have no --ruler). With fewer, the angle is kept, without perspective. One that is
+  far off often gets a red warning, most of all with three or more points, but not always. So compare how both are turned
+  and adjust it. A third number in "angle" turns the clay clockwise, for a tilted head or picture. All four numbers, [yaw,
+  elevation, roll, lens], keep a camera exactly.
   If one picture shows several views, list it once for each. The sheet shows the area the marks cover, so with marks
   near each other add --around to see more, and --angle adds clay from other sides. About four to six pictures in one
   marks file keep the sheet readable. If a place or size looks off, glopper tool reference-overlay with the same file puts
@@ -47,7 +49,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from camera import every_part, open_marks, picture_names, side
+from camera import NotHere, every_part, open_marks, picture_names, side
 from cross_sections import colors
 from model import Unreadable, read, told_apart
 from picture import LIGHT, OTHER_LIGHT, PAPER, TROUBLE, Camera, angle, close, close_up, command, draw_all, frame, in_rows, legend, length, on_paper, page, ruler, run, solid
@@ -79,9 +81,14 @@ def beside(args, parts):
             seen = place(args, whole, picture.size, marks, given)
             if not len(seen["places"]):
                 raise Unreadable("Direction lines do not say where the model sits. Add two or more points.")
+        except NotHere as e:
+            notes.append((str(e), TROUBLE))
+            continue
         except Unreadable as e:
             raise Unreadable(str(e) if file.name in str(e) else f"{file.name}: {e}") from None
         found.append((name, picture, seen))
+    if not found:
+        raise Unreadable(notes[0][0])
     places = np.concatenate([seen["places"] for *_, seen in found])
     point, tall, words = close(parts, args.around or [*(places.min(0) + places.max(0)) / 2, 1.6 * np.ptp(places, 0).max()])
     for name, picture, seen in found:

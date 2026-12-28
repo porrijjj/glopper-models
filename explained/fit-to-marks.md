@@ -12,7 +12,7 @@ It still needs the same kind of model. It can turn one hand into another hand, n
 
 - **Points:** recognizable spots on both model and picture, such as the tip of the beak (15 to 20 work well).
 - **The outline:** the figure's edge in the picture. It sets the width between points, so trace it wherever it is clear.
-- **Lines:** curves running across the surface, such as a seam or the edge of a face.
+- **Lines:** curves across the surface, such as a seam or face edge. Follow solid form, never hair or color—an eyebrow line pulls the clay into a frown.
 
 ![Left, points only: the green dots fit, yet the pink clay edge sticks out past the belly and back of the head. Right, with a traced outline, the clay follows the edge.](fit-with-and-without-outline.png)
 
@@ -20,7 +20,9 @@ Here the round penguin started 13 millimeters off the slim penguin's true shape 
 
 ## You do not need the exact camera
 
-Give roughly which side each picture shows, and the tool finds the exact camera angle on its own. If the camera lands far from your guess, the tool warns you—a mark is often wrong.
+Give roughly which side each picture shows, and the tool finds the exact camera on its own. With eight or more points, it finds the lens too—close-up photos make nearby parts look larger, and without the lens the tool would bend good clay to match. If the camera lands far from your guess, the tool warns you (a mark is often wrong).
+
+At the end it prints each camera it found; copy those numbers into the marks file so Reference overlay views the clay from the exact same spot.
 
 ## One picture has no depth
 
@@ -28,11 +30,13 @@ A front picture cannot show how long a beak is, so depth stays as it was on the 
 
 ## When marks are wrong
 
-If two dots are swapped, the clay between them would fold over itself; the tool saves nothing and names the marks to check. If one dot is far off, the tool usually sees that the other marks put it elsewhere and asks you to check it—in 56 tests with a single moved dot, it flagged the right one 52 times.
+If two dots are swapped, the clay between them would fold over itself; the tool saves nothing and names the marks to check. If one dot is far off, the tool usually sees that the other marks put it elsewhere and asks you to check it—the farther off, the surer it is. In 56 tests across four models, it flagged the right dot 45 times when shifted by a tenth of the mark span, and 53 times when shifted by a fifth. Small slips can still pass, so inspect the result too.
+
+A dot off by a pixel or two will not make a face lopsided: a mirrored model stays symmetric until the pictures clearly show both sides differ (and the tool says by how much). For a one-sided scar or dent, mark its matching spot on the other side too—otherwise the tool treats it as a slip and keeps both sides alike.
 
 ## Hard things inside soft ones
 
-A ball in a socket should stay round while the clay around it bends. Name that part and it moves in one piece, with the surrounding clay fitted back onto it.
+A ball in a socket should stay round while the clay around it bends. Name that part and it moves in one piece, with the surrounding clay fitted back onto it. Parts inside each other, like an eyeball and its iris, move together as one.
 
 ## What is left for you
 
