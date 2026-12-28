@@ -16,7 +16,11 @@ Any source works: photos, drawings, existing models or generated images, plus we
 
 ## Every part, from every side you will see
 
-One picture of a whole character shows the front of its boots and nothing else about them. Cutting the boots out and enlarging them adds no new side. So each part gets pictures of a similar real thing: a boot from behind, a boot from below, the palm of a hand. A cartoon boot needs them too, since a real one shows how sole and seam go together.
+Begin with the camera. A game that follows a hero from above shows the top of the head all day, so that side needs a real picture first.
+
+One picture of a whole character shows the front of its boots and nothing else about them. Cutting the boots out and enlarging them adds no new side. So each part gets pictures of a similar real thing: a boot from behind, a boot from below, the palm of a hand. A cartoon boot needs them too, since a real one shows how sole and seam go together. A mouth that speaks up close needs its teeth.
+
+The real thing has to be the same kind. Long straight hair says nothing about short curls, and a photo that turns to blocks when you enlarge it says nothing at all.
 
 The notes list every part in a small table with its pictures and what is still a guess. Go down the table and look for empty places. A small plain button is fine without a photo. A hand seen close with no palm anywhere is not.
 
