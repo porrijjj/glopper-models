@@ -18,7 +18,7 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 5. **Choose one sharpness for everything and give more only to what is seen close.** Some studios pick one number for a whole game, such as 512 texture pixels per meter, and go above it for faces and hero parts. Avoid sudden jumps between neighbors.
 6. **Look at a checkerboard before you bake or paint.** A layout changed later means doing both again. Then bake part by part with matching names, so a strap does not land on the body behind it. Look at the bare bumps on gray beside the clay copy, in light from the left and from the right:
    - **Missed spots:** whole straps and rivets can vanish with no error. Go through the bake list by name.
-   - **Bumps turned over:** they can look right in one light and pushed in in the other.
+   - **Bumps pushed in:** they can look right in one light and wrong in the other.
 
 `glopper tool textured-views MODEL.glb --show layout` draws the checkerboard with stretch and sharpness as colors; `--show bumps --earlier CLAY.glb` draws bare bumps beside the clay copy. Neither needs any paint.
 

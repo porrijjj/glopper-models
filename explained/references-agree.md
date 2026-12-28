@@ -10,9 +10,9 @@ Any source works: photos, drawings, existing models or generated images, plus we
 
 ## What to look for in generated or edited pictures
 
-- **The user comes first:** read what they asked for, then compare every crop, generated view or edited view with any picture they supplied. Their words and pictures always win, also over a beautiful picture from a famous game.
+- **The user comes first:** read what they asked for, then compare every crop, generated view or edited view with any picture they supplied. Their words and pictures always win, even over a great picture from a famous game.
 - **Trace one-sided features across views:** follow an off-center scarf tail, raised flipper or patch from front to side to back to confirm it never swaps sides.
-- **Confirm sources and labels:** every picture should list where it came from, say whether it was generated, and separate mood-only inspiration and real things to learn from (**Study**) from working views.
+- **Confirm sources and labels:** every picture should list where it came from, say whether it was generated, and mark its role: working views, real-world **Study** pictures, or mood-only inspiration.
 
 ## Every part, from every side you will see
 
@@ -20,7 +20,7 @@ Begin with the camera. A game that follows a hero from above shows the top of th
 
 One picture of a whole character shows the front of its boots and nothing else about them. Cutting the boots out and enlarging them adds no new side. So each part gets pictures of a similar real thing: a boot from behind, a boot from below, the palm of a hand. A cartoon boot needs them too, since a real one shows how sole and seam go together. A mouth that speaks up close needs its teeth.
 
-The real thing has to be the same kind. Long straight hair says nothing about short curls, and a photo that turns to blocks when you enlarge it says nothing at all.
+The real thing has to match. Long straight hair says nothing about short curls, and a photo that turns into blurry squares when you enlarge it says nothing at all.
 
 The notes list every part in a small table with its pictures and what is still a guess. Go down the table and look for empty places. A small plain button is fine without a photo. A hand seen close with no palm anywhere is not.
 
