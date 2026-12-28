@@ -406,11 +406,25 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/build_clay.py"]
     },
     {
+      "id": "fit-to-marks",
+      "name": "Fit to marks",
+      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small corrections that keep the detail; it cannot add new parts, and a single picture leaves depth unchanged.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "args": "MODEL.glb --marks marks.json --out NEW.glb --show fit.png",
+      "files": [
+        { "path": "explained/fit-to-marks.md", "name": "How it works" },
+        { "path": "explained/fit-penguin.png", "name": "Round penguin made slim" },
+        { "path": "explained/fit-with-and-without-outline.png", "name": "With and without an outline" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/fit_to_marks.py"]
+    },
+    {
       "id": "clay-brush",
       "name": "Clay brush",
       "use": "Pushes, pulls, swells, sinks or smooths local spots with a soft edge, or presses sharp creases and pinches sharp ridges along a path, on a plain clay model while leaving the rest untouched. Use it to fix small local faults (like a dent or flat cheek) or to sculpt folds, wrinkles, seams and crisp plane edges without reshaping the whole model; for wrong overall proportions or straight seams on hard surfaces, reshape or cut in Clay from shapes.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb STROKES.json --out NEW.glb --show strokes.png",
       "files": [
         { "path": "explained/clay-brush.md", "name": "How it works" },
@@ -426,7 +440,7 @@
       "name": "Turnaround sheet",
       "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. With --no-hollows, only the mesh's own shading shows. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine", "mesh"],
+      "stages": ["blockout", "refine", "mesh", "surface", "rig"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
       "files": [
         { "path": "explained/turnaround-sheet.md", "name": "How it works" },
@@ -445,7 +459,7 @@
       "name": "Textured views",
       "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard with stretch and sharpness as colors, bare bumps on gray clay, and cut-out edges on light and dark. It also puts other versions beside it, large or at their true size in pixels, and lists the maps and how sharp they are. Use it to inspect a layout before baking, look at finished maps, find bumps the wrong way round or light painted into the color, and compare a lighter level with the one before; it only shows, leaving the verdict to the reviewer.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["surface", "lod"],
+      "stages": ["surface", "rig", "lod"],
       "args": "MODEL.glb --out views.png",
       "files": [
         { "path": "explained/textured-views.md", "name": "How it works" },
@@ -476,13 +490,14 @@
     {
       "id": "reference-overlay",
       "name": "Reference overlay",
-      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. Use it to find a picture's camera for any tool, to compare outlines and inner lines on one exact design, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
+      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. For one exact design, it also tells you in millimeters how far and which way to move each missed point, which distances between points are off, and which readings are less sure; marks follow automatically as you reshape a mesh. Use it to find a picture's camera for any tool, to compare points, outlines and inner lines on one exact design after every edit, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out match.png",
       "files": [
         { "path": "explained/reference-overlay.md", "name": "How it works" },
         { "path": "explained/overlay-real-catch.png", "name": "Model over reference" },
+        { "path": "explained/overlay-moves.png", "name": "Moves in millimeters" },
         { "path": "explained/overlay-two-spots.png", "name": "Whole fit vs two spots" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/reference_overlay.py"]
@@ -504,7 +519,7 @@
     {
       "id": "shape-comparison",
       "name": "Shape comparison",
-      "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; to find a picture's camera first, use Reference overlay.",
+      "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; use Reference overlay to find a picture's camera first, or to see what to move in millimeters on one exact design.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --yaw 90 --out shape.png",

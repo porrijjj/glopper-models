@@ -61,7 +61,7 @@ from PIL import Image
 
 from cross_sections import COLORS, SIZE, cut_picture
 from file_summary import CROSSING, placed
-from model import Unreadable, bounds, facing, file_names, joined, listed, read, unit
+from model import Unreadable, bounds, facing, file_names, joined, listed, on_face, read, unit
 from picture import PAPER, TROUBLE, Camera, closeness, command, draw, in_rows, length, mark, on_paper, page, run, step
 from surface import EXACT, surface
 
@@ -114,16 +114,6 @@ def nearest_face(points, corners):
             best = order[np.unique(row[order], return_index=True)[1]]
             found[rows[few]], faces[rows[few]] = places[best], close[face[best]]
     return found, faces
-
-
-def on_face(points, a, b, c):
-    """The place on each face that is nearest to its point: straight below it, or on one of the three sides."""
-    across, sides = np.cross(b - a, c - a), ((a, b), (b, c), (c, a))
-    flat = points - across * (((points - a) * across).sum(1) / np.maximum((across ** 2).sum(1), 1e-300))[:, None]
-    inside = np.all([(np.cross(q - p, flat - p) * across).sum(1) > 0 for p, q in sides], 0)
-    places = [p + (q - p) * np.clip(((points - p) * (q - p)).sum(1) / np.maximum(((q - p) ** 2).sum(1), 1e-300), 0, 1)[:, None] for p, q in sides]
-    places = np.where(inside[:, None], flat, places)
-    return places[np.linalg.norm(places - points, axis=2).argmin(0), np.arange(len(points))]
 
 
 def skin(solid):
@@ -669,8 +659,10 @@ def across_poses(args, parts):
             for n in some:
                 lost_track.setdefault((what, n), []).append(name)
         both = [n for n in rest.solids if n in pose.solids]
+        if len(pose.parts) < 2:
+            raise Unreadable(f"{name} shares fewer than two parts with the rest model, so nothing can be compared. Give every part the same name in both files.")
         moving = [pair for pair in combinations(both, 2) if not pose.still(pair, rest, least / 100)]
-        if not moving:
+        if not moving and len(both) > 1:
             about.append((f"Nothing in {name} moved against anything else. A model with a skeleton is read as it stands, so save its poses with glopper tool poses --stills.", TROUBLE))
 
         def note(kind, pair, size, *more):

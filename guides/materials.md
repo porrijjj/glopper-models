@@ -9,8 +9,8 @@ Any program and any way of working is fine, and so is painting with a script.
 Keep a `material-notes.md` beside the model for what these steps decide and for the engine note at the end.
 
 1. **List every surface in the reference.** Write down what it is, its color without the picture's own light, how rough it is, whether it is metal, and what is worn or dirty and where. Add how close the camera comes and any size limit for the maps. If the project says nothing else, plan for a camera behind the hero and a close dialogue shot now and then.
-2. **Choose the look:** realistic, painted, or flat with lines (this decides which maps exist). First look at how a shipped game with that look and camera handled similar surfaces ("See how real games build it" in `references.md`). A plain color on every part is a finished material when the look asks for no more; note that and skip to step 7.
-3. **Say whether anything is baked.** If the bake list names anything, tag the asset `baked` (`glopper set NAME --tags TAG`, repeating every tag it already has) so the step requires that result; if the list is empty, leave the tag off.
+2. **Choose the look:** realistic, painted, or flat with lines (this decides which maps exist). First look at how a shipped game with that look and camera handled similar surfaces ("See how real games build it" in `references.md`). A plain color on every part is a finished material when the look asks for no more; note that.
+3. **Say whether anything is baked.** If the bake list names anything, tag the asset `baked` (`glopper set NAME --tags TAG`, repeating every tag it already has) so the step requires that result. If the list is empty, leave the tag off; a plain-color model with nothing to bake can skip to step 7.
 
 ## Lay out and bake
 

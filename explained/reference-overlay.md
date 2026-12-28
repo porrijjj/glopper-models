@@ -12,13 +12,32 @@ The tool works out the camera angle on its own, and the same marks file works di
 
 When no single camera can explain the marks, or when the spots and direction lines disagree, the sheet prints a clear red warning naming the marks that stand out most (and follows the lines when both are given). That tells you to inspect the marks first. If the marks are right, either a part is posed, the clay differs from the picture (as it always does with another animal or design), or the picture was not drawn from one true camera.
 
-## Three frames across one sheet
+## How far, and which way
+
+An outline that is slightly off tells you something is wrong, not how far to fix it. For a picture of your exact design, the tool also measures each marked spot and says how many millimeters to move the clay—first as you see it in the picture (up, down, left, right), then along the model's x, y and z. The largest miss comes first, and spots that already fit are left out.
+
+![Arrows on a green lizard with a lantern. The hand and lantern hang about 50 mm too low, so two filled arrows point up; a smaller hollow arrow at the snout is less sure.](overlay-moves.png)
+
+Above, the clay's left hand and lantern were pushed down 55 mm on purpose. Each arrow starts where the clay sits and ends where it belongs, at true length, reading 51 mm and 50 mm—a few millimeters shy because the fit comes from the spots themselves.
+
+Next come distances between pairs of spots, such as lip height. They stay true even if the whole model sits slightly too high or too far left, and you can choose which pairs to check.
+
+**How sure is it?** Because the tool places and scales the model from your spots alone, far-off spots get less say so one bad mark cannot drag the rest along. The tool then re-checks with each spot dropped in turn and with slightly turned cameras that fit almost as well. Any gap that shrinks by half or more is marked **less sure** with a hollow arrow, though still listed at full size. When the whole camera is in doubt, every gap is less sure.
+
+**What it cannot know:** if every spot is off the same way—like a head that is too big all over—the tool thinks it fits. And a flat picture shows no depth.
+
+## Marks that stay put while you work
+
+When you reshape a model by only moving its surface points, each marked spot stays on the same triangle. Name the original file in your marks file and the marks move with the clay—you mark once and re-run the same command after every edit. If the triangles change, or the original file was edited after you marked its sheet, the tool warns you and stops instead of measuring from a shifted mark.
+
+## The frames on the sheet
 
 - **Reference:** the target picture you are matching.
 - **Model:** the plain clay seen from the matching camera angle.
 - **Model over reference:** both stacked together, with red and blue differences on cut-out references, or a bright colored outline when the reference has a full background.
+- **Moves in millimeters:** a close-up of the marked spots with an arrow for each gap (shown only when something misses).
 
-Outlines alone say nothing about the forms inside them. When you trace inner lines such as brow, lids, lips or jaw on the reference, the sheet draws those same lines on the clay from the matching camera, so once that part is lined up properly, shifted inner forms stand out right away. With photos of another animal or design, the marks only give place, size and angle: the photo always differs from the clay, so misses and red or blue edges are no faults there. Look at those photos beside the clay in Turnaround sheet (or in the matched side-by-side frame here) and look for what all the photos share.
+Outlines alone say nothing about the forms inside them. When you trace inner lines such as brow, lids, lips or jaw on the reference and put them in the marks file, with the outline if you like, the sheet draws those same lines on the clay from the matching camera, so once that part is lined up properly, shifted inner forms stand out right away. With photos of another animal or design, the marks only give place, size and angle: the photo always differs from the clay, so misses and red or blue edges are no faults there. Look at those photos beside the clay in Turnaround sheet (or in the matched side-by-side frame here) and look for what all the photos share.
 
 ## Locking two spots when one part is off
 

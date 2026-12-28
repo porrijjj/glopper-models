@@ -1,0 +1,39 @@
+Imagine a clay figure of a round penguin and a picture of a slim one. Put a pin into the clay at the beak, each toe and each wing tip, and a dot at the same spots on the picture. This tool pulls every pin to its dot, and the clay between them follows smoothly.
+
+![The target picture, the round penguin we had, and the same penguin after one step, from front and side.](fit-penguin.png)
+
+## Why not start from nothing?
+
+A good hand, head or animal takes many careful rounds to shape. If you already have a sound one, most of that work is done—only the proportions are wrong. This tool reshapes the proportions and keeps the rest: toes stay toes, and fingers stay fingers.
+
+It still needs the same kind of model. It can turn one hand into another hand, not grow a sixth finger or turn a low shoe into a high boot with a heel.
+
+## What you mark
+
+- **Points:** recognizable spots on both model and picture, such as the tip of the beak (15 to 20 work well).
+- **The outline:** the figure's edge in the picture. It sets the width between points, so trace it wherever it is clear.
+- **Lines:** curves running across the surface, such as a seam or the edge of a face.
+
+![Left, points only: the green dots fit, yet the pink clay edge sticks out past the belly and back of the head. Right, with a traced outline, the clay follows the edge.](fit-with-and-without-outline.png)
+
+Here the round penguin started 13 millimeters off the slim penguin's true shape on average. Points alone left 3.5 millimeters, and adding the outline left 2.4.
+
+## You do not need the exact camera
+
+Give roughly which side each picture shows, and the tool finds the exact camera angle on its own. If the camera lands far from your guess, the tool warns you—a mark is often wrong.
+
+## One picture has no depth
+
+A front picture cannot show how long a beak is, so depth stays as it was on the starting model. Add a side picture to fit depth too. If that side picture is only a guess, mark it as less trusted.
+
+## When marks are wrong
+
+If two dots are swapped, the clay between them would fold over itself; the tool saves nothing and names the marks to check. If one dot is far off, the tool usually sees that the other marks put it elsewhere and asks you to check it—in 56 tests with a single moved dot, it flagged the right one 52 times.
+
+## Hard things inside soft ones
+
+A ball in a socket should stay round while the clay around it bends. Name that part and it moves in one piece, with the surrounding clay fitted back onto it.
+
+## What is left for you
+
+Inspect the result from every side. Between your marks it is a smart guess, not a copy, and small forms still need shaping by hand.

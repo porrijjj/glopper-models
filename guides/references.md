@@ -43,7 +43,7 @@ Set one **Reference set** tag with `glopper set NAME --reference-set TAG` (requi
 | **Turnaround views** (`turnaround-views`) | Direct overlay (`glopper tool reference-overlay`) | 2+ straight views; planes between by eye | Exact pixel fit on generated sheets | Reference `notes.md` per size |
 | **Angled views** (`angled-views`) | Match camera on firm landmarks | Outlines, once the camera fits | Depth from two nearly equal angles; pose read as shape | Clearest firm-landmark views |
 | **Unrelated views** (`unrelated-views`) | Group by individual (similar age, frame) | Relative spans and curves (`glopper tool shape-comparison`) | Never aim for an average, a majority vote or one individual's outline; watch camera limits | Reference `notes.md` leads |
-| **Single view** (`single-view`) | Overlay (match camera first if angled) | Visible outline, landmarks, inner lines and curves | Unseen sides and guessed depth | That picture; chosen guesses |
+| **Single view** (`single-view`) | Overlay on that picture and every front or side view made for it | Visible outline, landmarks, inner lines and curves; depth from the side view | Fitting only the main picture; unseen sides | That picture; then the side view for depth; chosen guesses |
 
 - **Turnaround views:** two or more straight views (front and side, front and back, or side and top) set matching sizes. On a generated sheet, trust a fault only when nearby angles agree.
 - **Unrelated views:** keep only traits holding when any one individual is left out; this catches shared traits and gross faults, never exact likeness. `glopper tool turnaround-sheet --marks` (or `glopper tool reference-overlay`, ignoring outline fit) gives side-by-side renders from matched cameras.
@@ -96,14 +96,14 @@ A generated picture can look convincing and still be unbuildable. Do this for ev
    - The far eyebrow or eye must not show in the side view, or it is not a true side view.
    - Match all three to the same eye-to-chin height.
    - Measure eyes, nose tip, lips and chin from the midpoint between the ears: sideways in the front view (toward the side the face turns in the user's picture), and forward in the side view.
-   - At head turn *angle* (estimated by eye to start), each point lands at *sideways × cos(angle) + forward × sin(angle)*. Where the user's picture differs, it wins: correct width or depth in `notes.md`.
+   - At head turn *angle* (a guess by eye, only to start), each point lands at *sideways × cos(angle) + forward × sin(angle)*. Where the user's picture differs, it wins: correct width or depth in `notes.md`.
 4. **Fix, replace or narrow what fails.** A picture with such a fault, or looking worse or harder to build than real ones, is no **Construction** view for that part: fix it, replace it, or use it for mass only and write the rest as chosen guesses. A user-given picture stays regardless of faults.
 
 ## 5. Write `notes.md` and hand in
 
 Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
 
-- First, every picture's role and the camera angle of every view reviewers compare against (estimated by eye is enough); reviewers read these alone first.
+- First, list each picture's role and camera angle for every view reviewers compare against (reviewers read these alone first). A guess by eye is fine if labeled as one; marks find the true angle later.
 - The pose each design picture shows. Every skeletal mesh is built in the "Neutral pose" of `making.md`: match a picture directly when it already shows that pose, and match only shape for any other pose.
 - A short part table so gaps show at a glance:
 
@@ -138,7 +138,7 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 ## Landmarks and matching
 
 1. **Trace landmarks and inner lines.** Name firm points (nose tip, eye corners, paw tip, handle corner) and inner lines (jaw, brow, eye socket and slant, cheek, nose bridge, lips, nostril wings, ear, hairline, rib cage, casing seam). Landmarks can all fit while the forms between them fail.
-2. **Match the camera.** For any angled picture (or side-by-side renders under **Unrelated views**), match the camera with `glopper tool reference-overlay` (`--help` shows marks format and steps) or another camera match.
+2. **Match the camera.** Match any angled picture (or side-by-side renders under **Unrelated views**) with `glopper tool reference-overlay` (`--help` shows marks format and steps) or another camera match. Mark 15 to 20 points across a face—with only 6, the camera hides misses. With that many, omit a guessed `"angle"` since the tool holds it fixed; only `glopper tool fit-to-marks` uses it as a start.
    - **Add `"directions"` whenever the picture has straight edges:** box, building, furniture or machine edges along two or three directions find the camera angle before clay exists. Left-to-right pairs on a face or animal (such as both eyes) run along one direction only and add little to points.
    - **Turned parts:** when one part turns alone (such as a head), mark only points on that part and omit doubtful features.
    - **Traced inner lines:** lay them over matched clay to inspect interior forms. If every line shifts together, the camera, fit or pose is wrong, not the clay. Under **Unrelated views**, use another individual's lines for curves, never placement, and compare widths at the same span between two firm points (such as the eyes) with `glopper tool shape-comparison`.

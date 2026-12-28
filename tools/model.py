@@ -4,6 +4,7 @@ Everything here follows glTF: meters, Y up, and the front of the model facing +Z
 """
 import json
 import struct
+import zlib
 from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from functools import cached_property
@@ -16,6 +17,7 @@ KINDS = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 FEW = 12    # names in one message
 ALIKE = 0.7  # of 1, for two names to be near each other
+UNNAMED = "Unnamed"  # the same in every file, so a model and its poses still match
 CAN_IGNORE = {"KHR_materials_unlit", "KHR_mesh_quantization", "KHR_texture_transform"}
 
 
@@ -45,6 +47,11 @@ class Part:
 
     def __post_init__(self):
         self.path, self.title = self.path or ("", self.name), self.title or self.name
+
+    @cached_property
+    def stamp(self):
+        """A number that changes with the place of any point."""
+        return zlib.crc32(self.points.astype("<f4").tobytes())
 
     @cached_property
     def places(self):
@@ -247,7 +254,7 @@ class File:
         nodes = self.json.get("nodes", [])
         scenes = self.json.get("scenes")
         below = {c for n in nodes for c in n.get("children", [])}
-        roots = scenes[self.json.get("scene", 0)].get("nodes", []) if scenes else [n for n in range(len(nodes)) if n not in below]
+        roots = self.roots = scenes[self.json.get("scene", 0)].get("nodes", []) if scenes else [n for n in range(len(nodes)) if n not in below]
         waiting, seen = [(n, []) for n in roots], set()
         while waiting:
             number, above = waiting.pop(0)
@@ -255,7 +262,7 @@ class File:
                 raise Unreadable(f"{self.path.name} lists node {number} twice.")
             seen.add(number)
             node = nodes[number]
-            name = node.get("name") or "mesh" in node and self.json["meshes"][node["mesh"]].get("name") or self.path.stem
+            name = node.get("name") or "mesh" in node and self.json["meshes"][node["mesh"]].get("name") or UNNAMED
             above = [*above, (number, " ".join(name.encode("utf-8", "replace").decode().split()))]
             waiting += [(c, above) for c in node.get("children", [])]
             if "mesh" in node:
@@ -305,6 +312,16 @@ def facing(points, faces):
     """The direction each face points. Its length is twice the area."""
     a, b, c = points[faces].transpose(1, 0, 2)
     return np.cross(b - a, c - a)
+
+
+def on_face(points, a, b, c):
+    """The place on each face that is nearest to its point: straight below it, or on one of the three sides."""
+    across, sides = np.cross(b - a, c - a), ((a, b), (b, c), (c, a))
+    flat = points - across * (((points - a) * across).sum(1) / np.maximum((across ** 2).sum(1), 1e-300))[:, None]
+    inside = np.all([(np.cross(q - p, flat - p) * across).sum(1) > 0 for p, q in sides], 0)
+    places = [p + (q - p) * np.clip(((points - p) * (q - p)).sum(1) / np.maximum(((q - p) ** 2).sum(1), 1e-300), 0, 1)[:, None] for p, q in sides]
+    places = np.where(inside[:, None], flat, places)
+    return places[np.linalg.norm(places - points, axis=2).argmin(0), np.arange(len(points))]
 
 
 def unit(v):

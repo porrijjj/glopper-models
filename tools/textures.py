@@ -91,10 +91,16 @@ class Map:
     shift: np.ndarray = field(default_factory=lambda: np.zeros(2))
     wrap: tuple = (10497, 10497)
     blocky: bool = False                                    # asks for hard pixels up close
+    far: int = 9987                                         # what it asks for from afar, in glTF's numbers
     amount: float = 1                                       # how strong bumps or shade are
 
     def lies_as(self, other):
-        return (self.coordinates, self.wrap, self.blocky) == (other.coordinates, other.wrap, other.blocky) and np.array_equal(np.c_[self.turn, self.shift], np.c_[other.turn, other.shift])
+        return (self.coordinates, self.wrap, self.blocky, self.far) == (other.coordinates, other.wrap, other.blocky, other.far) and np.array_equal(np.c_[self.turn, self.shift], np.c_[other.turn, other.shift])
+
+    @property
+    def smaller(self):
+        """Whether it may be looked up in its smaller versions, which engines call mipmaps."""
+        return self.far not in (9728, 9729)
 
     def __call__(self, uv, steps, face=slice(None)):
         """The color at each place. `steps` has how far one pixel to the right, and one down, goes in the model's coordinates on every face, (n, 2, 2),
@@ -109,7 +115,12 @@ class Map:
         way = unit(way) * long[:, None] / self.texture.size
         level = np.clip(np.log2(np.maximum(np.maximum(short, long / SIDEWAYS), 1e-9)), 0, len(self.texture.sizes) - 1)
         looks = np.where(long > 1, 2 ** np.ceil(np.log2(np.clip(long / np.maximum(short, 1e-9), 1, SIDEWAYS)) - 0.1).astype(int), 1)
-        way, level, looks = way[face], level[face], looks[face]
+        hard = np.where(level > 0, self.far in (9728, 9984, 9986), self.blocky)
+        if not self.smaller:
+            level, looks = 0 * level, np.ones_like(looks)
+        elif self.far in (9984, 9985):  # only the nearest one
+            level = np.round(level)
+        way, level, looks, hard = way[face], level[face], looks[face], hard[face] if hard.any() else None
         found = np.zeros((len(uv), 4), "f4")
         for count in np.unique(looks):
             some = np.flatnonzero(looks == count)
@@ -117,9 +128,9 @@ class Map:
                 place = uv[some] + way[some] * ((look + 0.5) / count - 0.5)
                 low = level[some].astype(int)
                 share = (level[some] - low).astype("f4")[:, None]
-                near = self.texture.at(place, low, self.wrap, level[some] == 0 if self.blocky else None)
+                near = self.texture.at(place, low, self.wrap, hard if hard is None else hard[some])
                 between = np.flatnonzero(share)
-                near[between] += (self.texture.at(place[between], low[between] + 1, self.wrap, None) - near[between]) * share[between]
+                near[between] += (self.texture.at(place[between], low[between] + 1, self.wrap, hard if hard is None else hard[some][between]) - near[between]) * share[between]
                 found[some] += near / count
         return found
 
@@ -176,7 +187,7 @@ def read_map(file, use, what):
     moved = use.get("extensions", {}).get("KHR_texture_transform", {})
     turn = moved.get("rotation", 0)
     return Map(picture, moved.get("texCoord", use.get("texCoord", 0)), np.array([[np.cos(turn), np.sin(turn)], [-np.sin(turn), np.cos(turn)]]) * moved.get("scale", (1, 1)),
-               np.array(moved.get("offset", (0, 0)), float), (how.get("wrapS", 10497), how.get("wrapT", 10497)), how.get("magFilter") == 9728, use.get("scale", use.get("strength", 1)))
+               np.array(moved.get("offset", (0, 0)), float), (how.get("wrapS", 10497), how.get("wrapT", 10497)), how.get("magFilter") == 9728, how.get("minFilter", 9987), use.get("scale", use.get("strength", 1)))
 
 
 class Surface:

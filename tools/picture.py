@@ -309,8 +309,8 @@ def shown(size, crop, camera=None, whole=None):
 
 
 def seen_in(size, crop, camera, whole, parts):
-    """The same for a picture of the model, with the parts in it."""
-    return [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts)) for view in shown(size, crop, astuple(camera), whole)]
+    """The same for a picture of the model, with the parts in it and their stamps, which tell a file that was saved over."""
+    return [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts), [p.stamp for p in parts]) for view in shown(size, crop, astuple(camera), whole)]
 
 
 def pixels_deep(camera, size, zoom):
