@@ -1,19 +1,31 @@
-"""List what is in a model file, whether its surface is closed and whether its clay is plain.
+"""List what is in a model file, whether its surface is sound, and whether its clay is plain or its textures are all there.
 
 glopper tool file-summary MODEL.glb --out summary.png
-glopper tool file-summary MODEL.glb --game-mesh --out summary.png
+glopper tool file-summary MODEL.glb --stage mesh --out summary.png
 
-Clay has to be closed, so every open edge is a fault. A game mesh can be open on purpose, as cloth, cards and hidden ends are.
-The file cannot say which of the two it is, so add --game-mesh for a game mesh: its openings are then listed and ringed in
-blue as places to look at. Everything else stays a fault.
+The file cannot say which stage it is at, so add --stage from the Game mesh on. Without it, the model is checked as clay.
+
+  blockout, refine  clay: closed, and of one plain color
+  mesh              Game mesh: openings are no fault, as cloth, cards and hidden ends are open on purpose. They are listed
+                    and ringed in blue as places to look at
+  surface, rig, lod Materials, Rigging and LODs: the same, and every material is listed with its maps and what is missing
+
+Each part comes with its middle and its size in meters. To see one up close, give the middle and a height a little larger
+than its size to --around in glopper tool turnaround-sheet. Parts that repeat share a line if nothing is wrong with them.
+Every shape is checked alone. Where parts go into each other, glopper tool part-contacts shows it.
 
 Ends with exit code 1 if anything is wrong.
 """
+import re
+from collections import Counter
+
 import numpy as np
 
 from model import bounds, facing, joined, listed, unit
-from picture import TROUBLE, closeness, command, draw, frame, length, mark, on_paper, page, run
+from picture import INK, QUIET, TROUBLE, closeness, columns, command, draw, frame, length, mark, on_paper, page, run
 from surface import overlapping, surface
+from textured_views import material_said
+from textures import MAPS, surfaces
 
 VIEWS = [(30, 20), (210, 20), (120, -20), (300, 60)]
 NEUTRAL = 0.1    # how far apart red, green and blue can look, from 0 to 1
@@ -22,6 +34,7 @@ LOOKS_PLAIN = {"KHR_materials_unlit"}
 CROSSING, MISFIT, OPEN = "pair of crossing faces", "face with wrong normals", "open edge"
 LOOK = "#2b63b8"  # places to look at that are no fault
 RINGED = 20      # openings in the pictures
+CLAY, TEXTURED = ("blockout", "refine"), ("surface", "rig", "lod")  # stages, and between them is the Game mesh
 LEAN = 25        # degrees. Every way to smooth or crease that we tried stays under 15
 
 
@@ -109,51 +122,123 @@ def openings(edges):
     return sorted(((some, 2 * np.linalg.norm(some - some.mean((0, 1)), axis=2).max()) for some in found), key=lambda one: -one[1])
 
 
+def made_of(parts):
+    """Every material with its maps, what is missing, and a sentence if nothing is."""
+    lost, bare, users, left = [], {}, {}, {}
+    for s in surfaces(parts, lost):
+        users.setdefault(s.material, []).append(s.part.title)
+        if s.missing:
+            bare.setdefault((s.material.name, *s.missing), []).append(s.part.title)
+    wrong = [f"{listed(dict.fromkeys(where))} {'has' if len(set(where)) == 1 else 'have'} no texture coordinates for these maps of {name}: {', '.join(MAPS[what] for what in maps)}." for (name, *maps), where in bare.items()]
+    said = [f"{material_said(m)} On {listed(dict.fromkeys(where), 4)}." for m, where in users.items()]
+    for m in users:
+        for what in m.left_out:
+            left.setdefault(what, []).append(m.name)
+    said += [f"{listed(dict.fromkeys(where))} also asks for {what}, which no tool here checks." for what, where in left.items()]
+    said += [f"Painted color on the points: {listed(painted)}."] if (painted := [p.title for p in parts if p.painted]) else []
+    missing = list(dict.fromkeys(lost)) + wrong
+    return said, missing, ["Every map is in the file and has texture coordinates to lie on."] * (not missing and any(m.maps for m in users))
+
+
+def placed(parts, fine=3):
+    """A function that writes a place as finely as suits the size of the model."""
+    digits = max(0, fine - int(np.floor(np.log10(max(np.ptp(bounds(parts), 0).max(), 1e-9)))))
+    return lambda spot: " ".join(f"{round(x, digits) + 0.0:.{digits}f}" for x in spot)
+
+
+def amount(counts, what):
+    """How many there are, as one number, or from the least to the most."""
+    return f"{min(counts):,}" + f" to {max(counts):,}" * (min(counts) < max(counts)) + f" {what}" + "s" * (max(counts) != 1)
+
+
+def widest(holes, place):
+    """What to say about openings."""
+    (edges, wide), more = max(holes, key=lambda one: one[1]), len(holes) > 1
+    return f"{f'{len(holes):,} openings, the widest' if more else '1 opening,'} {length(wide)} across near {place(edges.reshape(-1, 3).mean(0))}."
+
+
+def by_group(parts, checked):
+    """A line for every part and every group, those with a fault first. Parts whose names differ only in their numbers share one if nothing is wrong
+    with them. `checked` has for every part how many shapes it has, its openings, and its faults in words."""
+    place, size, blocks = placed(parts, 2), Counter(p.group for p in parts), {}
+    for p, (shapes, holes, wrong) in zip(parts, checked):
+        group = p.group if size[p.group] > 1 else None
+        same = (group, p.path if wrong else " ".join(re.findall(r"[^\W\d_]+", p.name)), len(holes))
+        blocks.setdefault(group or same, {}).setdefault(same, []).append((p, shapes, holes, wrong))
+
+    def line(name, parts, what, said):
+        low, high = bounds(parts)
+        return f"{name}: {what}. {said}Middle {place((low + high) / 2)}, size {place(high - low)}."
+
+    def told(some):
+        own, shapes, holes, wrong = zip(*some)
+        name = own[0].title if len(own) == 1 else " and ".join(p.title for p in own) if len(own) == 2 else f"{own[0].title} to {own[-1].title}, {len(own)} parts"
+        holes = sum(holes, [])
+        said = " ".join(filter(None, [holes and widest(holes, placed(own)), wrong[0]])) or "Closed."
+        what = amount([len(p.faces) for p in own], "triangle") + f", {amount(shapes, 'shape')}" * (max(shapes) > 1) + " each" * (len(own) > 1)
+        return line(name, own, what, f"{said} "), TROUBLE if wrong[0] else LOOK if holes else QUIET
+
+    def urgent(lines):
+        return min([TROUBLE, LOOK, QUIET, INK].index(color) for _, color in lines)
+    found = []
+    for group, folds in blocks.items():
+        lines = sorted(map(told, folds.values()), key=lambda one: urgent([one]))
+        if size.get(group, 0) > 1:
+            some = [p for p in parts if p.group == group]
+            lines = [(line(group[1], some, f"{len(some)} parts, {sum(len(p.faces) for p in some):,} triangles", ""), INK), *((f"  {text}", color) for text, color in lines)]
+        found.append(lines)
+    return sum(sorted(found, key=urgent), [])
+
+
 def file_summary(args, parts):
-    game_mesh = bool(args and args.game_mesh)
+    stage = args and args.stage or CLAY[-1]
     cameras, size = frame(parts, VIEWS, 420)
     low, high = bounds(parts)
     wide, tall, deep = map(length, high - low)
-    about, spots, faulty, crossed, odd, is_open, holes = [], [], [], [], [], [], []
-    groups = list(dict.fromkeys(p.group for p in parts))
-    for p in sorted(parts, key=lambda p: groups.index(p.group)):
+    checked, spots, faulty, crossed, odd, is_open, holes = [], [], [], [], [], [], []
+    for p in parts:
         found, shape = surface(p)
-        around = openings(found.pop(OPEN)) if game_mesh and len(found[OPEN]) else []
-        holes += around
-        is_open += [p.title] if around else []
+        around = [] if stage in CLAY or not len(found[OPEN]) else openings(found.pop(OPEN))
         found = {k: v for k, v in {**found, MISFIT: misfits(p)}.items() if len(v)}
         spots += faults(found, np.ptp([low, high], 0).max() / 50) if found else []
-        text = f"{p.title}: {len(p.faces):,} triangles, {many(len(np.unique(shape)), 'shape')}. "
-        digits = max(0, 3 - int(np.floor(np.log10(max(np.ptp(bounds([p]), 0).max(), 1e-9)))))  # to a thousandth of its size or finer
-        wrong = [f"{many(len(v), k)} near {' '.join(f'{x:.{digits}f}' for x in v[0].reshape(-1, 3).mean(0))}" for k, v in found.items()]
-        if around:
-            (widest, far), *more = around
-            place = " ".join(f"{x:.{digits}f}" for x in widest.reshape(-1, 3).mean(0))
-            text += f"{len(around):,} openings, the widest" * bool(more) + "1 opening," * (not more) + f" {length(far)} across near {place}. "
-        about.append((text + ", ".join(wrong) + ".", TROUBLE) if wrong else (text.strip(), LOOK) if around else text + "Closed.")
+        place = placed([p])
+        wrong = ", ".join(f"{many(len(v), k)} near {place(v[0].reshape(-1, 3).mean(0))}" for k, v in found.items())
+        checked.append((len(np.unique(shape)), around, wrong and f"{wrong}."))
+        holes += around
+        is_open += [p.title] if around else []
         crossed += [p.title] if CROSSING in found else []
         odd += [p.title] if MISFIT in found else []
         faulty += [p.title] if found.keys() - {CROSSING, MISFIT} else []
-    plain, colors = looks(parts)
-    if len(colors) > 1:
-        plain.append(f"{len(colors)} different colors")
+    about, missing, whole, plain = [], [], [], []
+    if stage in TEXTURED:
+        about, missing, whole = made_of(parts)
+    else:
+        plain, colors = looks(parts)
+        plain += [f"{len(colors)} different colors"] * (len(colors) > 1)
 
-    facts = [f"{wide} wide, {tall} tall, {deep} deep. {sum(len(p.faces) for p in parts):,} triangles."]
+    facts = [f"{wide} wide, {tall} tall, {deep} deep. {sum(len(p.faces) for p in parts):,} triangles{f' in {len(parts)} parts' * (len(parts) > 1)}."]
     if faulty:
-        facts.append((f"Surface has faults: {', '.join(faulty)}.", TROUBLE))
+        facts.append((f"Surface has faults: {listed(faulty)}.", TROUBLE))
     if crossed:
-        facts.append((f"Surface passes through itself: {', '.join(crossed)}.", TROUBLE))
+        facts.append((f"Surface passes through itself: {listed(crossed)}.", TROUBLE))
     if not (faulty or crossed):
-        facts.append("No flipped, folded or crossing faces." if is_open else "Every surface is closed, with no flipped, folded or crossing faces.")
+        facts.append(("No flipped, folded or crossing faces." if is_open else "Every surface is closed, with no flipped, folded or crossing faces.")
+                     + " Each shape is checked alone, as shapes may go into each other on purpose." * (sum(shapes for shapes, *_ in checked) > 1))
     if is_open:
         facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it there on purpose, and can a camera see into it?", LOOK))
     if odd:
-        facts.append((f"Stored normals do not fit the shape: {', '.join(odd)}.", TROUBLE))
+        facts.append((f"Stored normals do not fit the shape: {listed(odd)}.", TROUBLE))
     if bare := [p.title for p in parts if p.normals is None or np.isnan(p.normals).any()]:
-        facts.append(f"No stored normals, shaded flat: {', '.join(bare)}.")
+        facts.append(f"No stored normals, shaded flat: {listed(bare)}.")
     if joints := sum({p.path[0]: p.joints for p in parts}.values()):
-        facts.append(f"The file has a skeleton with {joints} {'joint' if joints == 1 else 'joints'}. Leave it out if it was only for trying poses, because Rigging makes the real one.")
-    facts += [(f"Clay is not plain: {', '.join(plain)}.", TROUBLE) if plain else "Clay is plain.", *about]
+        facts.append(f"The file has a skeleton with {joints} {'joint' if joints == 1 else 'joints'}." + " Leave it out if it was only for trying poses, because Rigging makes the real one." * (stage not in ("rig", "lod")))
+    if stage in TEXTURED:
+        facts += [(text, TROUBLE) for text in missing] + whole
+    else:
+        facts.append((f"Clay is not plain: {', '.join(plain)}.", TROUBLE) if plain else "Clay is plain.")
+    if not (args and args.stage) and (plain or any(OPEN in wrong for *_, wrong in checked)):
+        facts.append("Checked as clay. If this is a later stage, name it with --stage.")
+    lines = by_group(parts, checked)
 
     rings = [(*spot, TROUBLE) for spot in spots]
     for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
@@ -168,14 +253,18 @@ def file_summary(args, parts):
             seen = close > near[down.astype(int), across.astype(int)] - 1
             mark(tile, spot, color, dashed=seen.mean() < least)
         tiles.append((tile, camera.label))
-    words = "\n".join(f if isinstance(f, str) else f[0] for f in facts)
+    more = "Middle and size (wide, tall, deep) are in meters."
+    words = "\n".join(f if isinstance(f, str) else f[0] for f in [*facts, *about, more, *lines])
     if rings:
         what = ["Red rings mark each fault."] * bool(spots) + [f"Blue rings mark {f'the {RINGED} widest openings' if len(holes) > RINGED else 'each opening'}."] * bool(holes)
         facts.append(f"{' '.join(what)} A dashed ring means it is partly or fully hidden.")
-    return page("File summary", facts, [tiles]), words, not (spots or plain)
+    across = sum(tile.width + 14 for tile, _ in tiles) - 14
+    lists = [(about, "Materials")] * bool(about) + [(lines, f"Parts. {more}")]
+    rows = [tiles, *([(columns(some, across), title)] for some, title in lists)]
+    return page("File summary", facts, rows), words, not (spots or plain or missing)
 
 
 if __name__ == "__main__":
     ap = command(__doc__)
-    ap.add_argument("--game-mesh", action="store_true", help="treat the model as a game mesh, listing open edges in blue as places to look at while other faults stay red")
+    ap.add_argument("--stage", choices=[*CLAY, "mesh", *TEXTURED], help="what to check the model as: blockout or refine for closed, plain clay, mesh for a Game mesh, which may be open, and surface, rig or lod for Materials, Rigging and LODs, which also have textures. Without it, the model is checked as clay")
     run(file_summary, ap)

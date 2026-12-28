@@ -151,7 +151,7 @@ def turnaround_sheet(args, parts):
     of = f" of {len(names)} versions" if args.earlier else ""
     of += f" beside {len(pictures)} {'picture' if len(pictures) == 1 else 'pictures'}" if pictures else ""
     said = [note if isinstance(note, str) else note[0] for note in about]
-    return sheet, "\n".join([f"{args.out}: {len(shots)} {'view' if len(shots) == 1 else 'views'}{of}, each {length(tall)} tall", *said]), True
+    return sheet, "\n".join([f"{args.out}: {len(shots)} {'view' if len(shots) == 1 else 'views'}{of}{', lit from the left and from the right' * (len(looks) > 1)}, each {length(tall)} tall", *said]), True
 
 
 if __name__ == "__main__":

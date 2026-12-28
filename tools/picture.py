@@ -5,6 +5,7 @@ Elevation is how far the camera is raised: 90 looks straight down.
 """
 import argparse
 import json
+import math
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -25,6 +26,7 @@ CLAY = np.array([186, 180, 172.0])
 LIGHT, OTHER_LIGHT = np.array([(-0.45, 0.6, 0.66), (0.45, 0.6, 0.66)])  # over the viewer's left shoulder, and over the right one
 INKED = np.array(ImageColor.getrgb(INK))  # the sides of the triangles
 LINE, CROWDED = 0.8, 16  # how far a line reaches from a side, and the size of triangle below which lines get fainter, in pixels before shrinking
+COLUMN = 800        # pixels, for a line of notes beside others
 SMOOTH = 2          # drawn this many times larger, then shrunk
 AT_ONCE = 250_000  # pixels worked on together, to limit memory
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
@@ -505,6 +507,20 @@ def page(title, notes, rows):
             views += [(x + left, y + line + top, *shows) for left, top, *shows in picture.info.get("views", ())]
             x += width + gap
         y += max(p.height for p, *_ in row) + line + gap
+    return sheet
+
+
+def columns(notes, wide):
+    """Lines of notes, to read down, side by side if they are many. A line that starts with spaces stays that far in where it is wrapped."""
+    lines = [note if isinstance(note, tuple) else (note, QUIET) for note in notes]
+    kind, side = font(15, "".join(text for text, _ in lines)), max(1, wide // COLUMN) if len(lines) > 8 else 1
+    each = wide // side
+    lines = [(16 * text.startswith(" "), piece, color) for text, color in lines for piece in wrapped(text.strip(), kind, each - 46)]
+    tall = math.ceil(len(lines) / side)
+    sheet = Image.new("RGB", (wide, 22 * tall), PAPER)
+    pen = ImageDraw.Draw(sheet)
+    for n, (inward, text, color) in enumerate(lines):
+        pen.text((n // tall * each + inward, 22 * (n % tall) + 16), text, color, kind, "ls")
     return sheet
 
 
