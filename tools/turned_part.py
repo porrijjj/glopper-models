@@ -19,6 +19,9 @@ with its arm; unnamed parts stay still.
 Positive angles tip the top forward around x, turn the front to the model's left around y, and tip the top to the
 model's right around z. Between two points, positive angles turn clockwise looking from the first point to the second.
 
+A pin far beside what turns gets a red warning, but a wrong axis does not, as a joint can turn any way. Look at the first row
+before you read the numbers: the line drawn there has to run along the bar or shaft that the joint turns on.
+
 --by takes one or more angles (degrees). Each is drawn beside rest. Cuts are found at every angle between them and rest,
 not only at the ones drawn.
 
@@ -66,6 +69,7 @@ TURN = 2 * np.pi
 FINE = 1000      # circles across what turns
 CLOSELY = 0.01   # degrees between the last angle seen free and the first that cuts
 BESIDE = 3       # circles that a cut beside clay that overlaps at rest can be wide and still be missed
+AWAY = 1 / 4     # of the size of what turns, from which on a pin beside it is likely in the wrong place
 DRAWN = 4        # places on the page
 SPOTS = 1024     # looked at on every buried end
 CLOSE = 458      # pixels across a picture of one place
@@ -333,7 +337,11 @@ class Move:
         self.colors = [STILL if not way or not np.max(self.share.get(n, 1)) else COLORS[0] if way > 0 else COLORS[1] for n, way in enumerate(self.way)]
         turns = {n: np.broadcast_to(self.share.get(n, 1), len(parts[n].points)) > 0 for n in np.flatnonzero(self.way)}
         self.moving = [(n, np.unique(parts[n].faces[some[parts[n].faces].any(1)])) for n, some in turns.items()]
-        self.size = np.ptp(np.concatenate([parts[n].points[rows] for n, rows in self.moving]), 0).max()
+        points = np.concatenate([parts[n].points[rows] for n, rows in self.moving])
+        self.size = np.ptp(points, 0).max()
+        # Seen along the pin, how far it is outside of a line drawn around everything that turns.
+        around, across = np.linspace(0, TURN, 360, endpoint=False), (points - self.pin.place) @ np.linalg.svd(self.pin.way[None])[2][1:].T
+        self.off = (across @ [np.cos(around), np.sin(around)]).min(0).max()
 
     def at(self, degrees, some=None):
         """Every part, or some of them, turned this far."""
@@ -569,6 +577,8 @@ def turned_part(args, parts):
     facts = [f"Turned around the line through {place(move.pin.place)} along {along}, drawn as a line or a cross. "
              f"Seen from {Camera(*end_on(move.pin.way)).label}, positive angles turn blue counterclockwise. "
              f"Blue turns{', orange turns the opposite way by the same angle,' if args.against else ''} and gray stays still."]
+    if move.off > AWAY * move.size:
+        facts.append((f"The pin passes {length(move.off, 2)} beside everything that turns, which is only {length(move.size, 2)} large. Check its place, unless it should swing that far out.", TROUBLE))
     if args.end:
         facts.append(("Rough bend, only to look at. Nothing was measured, and a real skeleton and skin bend differently.", TROUBLE))
     else:
