@@ -28,7 +28,6 @@ Keep a `mesh-notes.md` beside the mesh for what steps 1 to 5 decide.
    | Rings along a limb, neck, tail or sleeve, pulled onto the clay | Anything like a tube, with loops right at the bends | Where tubes meet, and deep folds |
    | A finished mesh with good loops, pulled onto the clay (its license must allow changing and shipping it) | Faces, hands, bodies | Its own look staying behind |
    | Automatic thinning | Things that stay still or far away; bodies too, from a clean mesh with good flow and finished by hand | Pinched bends, slits, small gaps closing |
-   | Automatic four-sided faces | A start for soft shapes | Loops around eyes and mouth, thin parts |
    | By hand in a 3D program | Everything | Time |
 
    No automatic way makes a good face or joint on its own. Do not promise a talking face without trying it posed.
@@ -39,19 +38,19 @@ Keep a `mesh-notes.md` beside the mesh for what steps 1 to 5 decide.
 11. **Try every joint to its limits on the bare mesh,** in each direction it has, then several joints at once as they really move together. Go through the list from step 2 until the poses cover it; a walk or a wave looks fine and proves little. Use a throwaway skeleton, a script or the rough bend in `glopper tool turned-part`. Twist as well as bend, and save each pose as a plain still model of its own with the same points in the same order, so tools and reviewers can compare it and Rigging can turn a correction into a shape. Look at each from below and behind too, where ends that belong inside another part come out first. Where a hand reaches into something tight, save a step on the way as well. Turned part and `glopper tool part-contacts` skip open parts, so turn those yourself.
 
     A pose at its limit may need more than a plain bend, such as a softer inner elbow, a lifted hem or a bag moved aside. That is fine when `mesh-notes.md` names it as something Rigging has to provide; never hide it. Rigging makes the real skeleton later.
-12. **Set smooth and sharp edges.** Round forms are smooth and real edges sharp. Rounded edges often look best when the large faces decide the shading. Shading set by hand for a look, such as broad planes on a stylized face, is fine when `mesh-notes.md` names it. `glopper tools` lists the tool that sets edges by angle or by name.
+12. **Set smooth and sharp edges.** Round forms are smooth and real edges sharp. Shading set by hand for a look, such as broad planes on a stylized face, is fine when `mesh-notes.md` names it. `glopper tools` lists the tool that sets edges by angle or by name.
 13. **Look at the exported file, never only at the working file.** Exporters change shading. An engine can too: in Unity, keep Normals on `Import`, not `Calculate`. A mesh that already has texture coordinates keeps them for Materials.
 
 ## Techniques
 
 - **Organic:** follow the anatomy with the loops, and give joints, face and hands more than the rest. Loops go around the eyes and the mouth when they move. Short fur is a smooth body whose fur comes in Materials; only manes, tail tips and long tufts need cards or solid clumps.
-- **Hard surface:** choose for each edge: narrow and rounded where light catches it, or clean and sharp. How round depends on its size on screen. Rigid parts need no loops, only round outlines, clean shading and their gaps.
-- **Cloth:** lay the faces along the cloth and its folds, and keep folds that change the outline. One layer is enough where no camera sees the back; turn visible rims inward so they look thick. Do not thin the coat for the simulation, which can use a simpler mesh of its own. Remove the body underneath only where no pose uncovers it.
+- **Hard surface:** choose for each edge: narrow and rounded where light catches it, or clean and sharp. Rigid parts need no loops, only round outlines, clean shading and their gaps.
+- **Cloth:** keep folds that change the outline. Do not thin the coat for the simulation, which can use a simpler mesh of its own. Remove the body underneath only where no pose uncovers it.
 - **Cards:** write the hair type (straight, wavy, curly, coiled) in `mesh-notes.md` first, since it sets card shape. Hair may take a large share of triangles. Weigh cover, flow and outline here.
   - **Rough strands first:** before you place many cards, make a simple throwaway picture of the strands or leaves with its texture coordinates, and try it in a few places (for hair: one curl, one temple and a piece of the nape). Bare strips do not show which roots survive the cut-out, which clumps merge or where tips end in the air. Materials draws the final picture.
   - **Shape:** draw each path from root to tip once and use it for clay and cards. A straight strip with a curly picture stays straight; big curls need cards rolled or wound along the curl, with short ones between and flat ones at the outline.
   - **Layers:** cover the bare form in layers: full skin cover, flow, shape, then hairline and a few loose hairs. Thin strands vanish first when small, so the overall form must hold without them. Look at it with the loose hairs hidden, or they cover a bald place.
-  - **Placement:** every card starts in the skin or under another card, follows the flow and ends in a tip. Give it edges only where it bends or twists, and leave the picture's air between clumps. Vary the width, spacing and ends of clumps and break up the hairline; even bundles and a clean edge give hair away up close.
+  - **Placement:** every card starts in the skin or under another card, follows the flow and ends in a tip. Leave the picture's air between clumps. Vary the width, spacing and ends of clumps and break up the hairline; even bundles and a clean edge give hair away up close.
 - **Solid hair or fur:** keep hollow clumps, sunk into the scalp, with their outer curve and tip round. Open their hidden ends.
 - **Multi-part:** build and hand in each part on its own (`glopper set-part NAME PART --stages STAGE` gives a part this stage; repeat `--stages` for every stage it already has). Where two parts share one skin, such as at a neck, give both the same points and the same shading along the join. Join and turn them together before the whole goes in.
 - **Static mesh:** no bend poses unless something turns. Outline and shading decide.

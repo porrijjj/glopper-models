@@ -14,8 +14,8 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 
 ## Lay out and bake
 
-4. **Cut where nobody looks:** inner arms, under hair, behind straps, along sharp edges. Every cut costs points, so make few. Keep wood grain and weave running straight along each island, and leave a gap around every island that still holds when the map is drawn at an eighth of its size.
-5. **Choose one sharpness for everything and give more only to what is seen close.** Some studios pick one number for a whole game, such as 512 texture pixels per meter, and go above it for faces and hero parts. A sudden jump between neighbors looks worse than a low number. Halves may share one mirrored island where nothing on them has a direction, such as letters or scars.
+4. **Cut where nobody looks:** inner arms, under hair, behind straps, along sharp edges. Every cut costs points, so make few. Leave a gap around every island that still holds when the map is drawn at an eighth of its size.
+5. **Choose one sharpness for everything and give more only to what is seen close.** Some studios pick one number for a whole game, such as 512 texture pixels per meter, and go above it for faces and hero parts. Avoid sudden jumps between neighbors.
 6. **Look at a checkerboard before you bake or paint.** A layout changed later means doing both again. Then bake part by part with matching names, so a strap does not land on the body behind it. Look at the bare bumps on gray beside the clay copy, in light from the left and from the right:
    - **Missed spots:** whole straps and rivets can vanish with no error. Go through the bake list by name.
    - **Bumps turned over:** they can look right in one light and pushed in in the other.
@@ -27,27 +27,27 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 7. **The material first.** Give every surface what it is made of, all over, before any detail. Use the same recipe wherever the same material returns.
 8. **Then wear.** Rub edges and corners, and put dirt and dust in hollows and toward the ground, where use and weather would leave them. Wear that covers everything evenly looks fake.
 9. **Then the marks only this asset has:** scars, letters, patches, spots. Place patterns by where they are on the body, not by where they lie in the map, so they run on across seams.
-10. **Let roughness do the work.** It tells leather from skin and dry from wet more than color does. Vary it within each surface for a reason, such as touch, wear or damp. The same roughness everywhere looks like plastic.
-11. **Keep the light out of the color.** No cast shadows, no highlights, and no side that is brighter because a lamp stood there. Soft shade in hollows is fine, and some games add it on purpose. Photos, scans and generated pictures bring their own light: take it out, and look for letters that say nothing and sides that do not match.
-12. **Look at each map alone, then at the whole in moving light,** close and small (`glopper tool textured-views` with `--show maps` and `--show lights`; `--pixels` draws the model as small as in the game). A nearly empty map hides behind a good picture. At the usual distance the surfaces should still be easy to tell apart; fine detail that turns to noise goes.
+10. **Let roughness do its part.** Vary it within each surface for a reason, such as touch, wear or damp. The same roughness everywhere looks like plastic.
+11. **Keep the light out of the color.** No cast shadows, no highlights, and no side that is brighter because a lamp stood there. Soft shade in hollows is fine, and some games add it on purpose. Photos, scans and generated pictures bring their own light: take it out, and look for sides that do not match.
+12. **Look at each map alone, then at the whole in moving light,** close and small (`glopper tool textured-views` with `--show maps` and `--show lights`; `--pixels` draws the model as small as in the game). A nearly empty map hides behind a good picture. At the usual distance the parts should still be easy to tell apart.
 
 ## Techniques
 
-- **Skin:** redder on lips, nose, ears, around the eyes and on knuckles, a little yellow where bone lies close, a little blue where it is thin. Shinier on nose, forehead and lips, drier on cheeks. Keep pores fine. Add a map for where light shines through when the engine can use one.
-- **Eyes:** the iris lies deep behind a clear, very smooth outer layer. The lids need soft shade on the eyeball and a thin wet line along their edge, or the eyes seem to float. The highlight does half the work. Separate layers have to come from Game mesh. A cast can share one set of eye maps.
-- **Cloth:** a small weave repeated evenly, separate from the folds, and never sculpted in the clay. Cloth is rough; velvet and silk need help from the engine.
+- **Skin:** redder on lips, nose, ears, and around the eyes, a little yellow where bone lies close, a little blue where it is thin. Shinier on the tip of the nose and the lips. Add a map for where light shines through when the engine can use one.
+- **Eyes:** the iris lies deep behind a clear, very smooth outer layer. The lids need soft shade on the eyeball and a thin wet line along their edge, or the eyes seem to float. Separate layers have to come from Game mesh. A cast can share one set of eye maps.
+- **Cloth:** a small weave repeated evenly, separate from the folds. Velvet and silk need help from the engine.
 - **Metal:** a surface is metal or it is not. Values between belong only where rust, dust or paint meet it. Its look comes from roughness and what it mirrors, so look at it with something to mirror.
-- **Wood and stone:** grain follows how the wood was cut and shows differently on its ends. Stone breaks along edges and gathers dirt from above. Hide where a pattern repeats.
-- **Hard surface:** cut along sharp edges and keep islands straight. Parts of a set can share strips of trims and edges. Many copies in one scene share one material.
+- **Wood:** the grain follows how it was cut and shows as rings on its ends.
+- **Hard surface:** cut along sharp edges. Parts of a set can share strips of trims and edges. Many copies in one scene share one material.
 - **Hair cards:** draw the final strand picture first, in place of the rough one the cards were fitted with in Game mesh: strands of several widths with gaps between them, darker at the root. Keep the clumps where the rough one had them. Then lay it on the cards. Cut-out edges are cheap and sort well; keep see-through ones for loose hairs, lashes and brows. Draw strands thicker than looks right up close, since thin ones vanish when small, and look at them on light and on dark (`--show edges`).
-- **Coats:** paint short fur on the smooth body, with its direction in color, bumps and roughness. Stripes and spots follow the body and change size over it as in the reference. Cards and clumps take the color of the skin they grow from.
-- **Painted:** broad changes of color, few small details. Shade painted from above is wanted; light from one side is not, since the asset turns.
+- **Coats:** paint short fur on the smooth body. Stripes and spots follow the body, not the map.
+- **Painted:** give each part its own brightness, lighter toward the face than toward the feet. Painted shade is wanted; light from one side is not, since the asset turns.
 - **Flat with lines:** usually no bumps. Lines stay sharp when they run straight along the map; stretching an island for that is on purpose. Say in `material-notes.md` how the engine should shade it.
 - **Multi-part:** use one recipe, one sharpness and consistent wear across all parts, and inspect every join. Hand each part in on its own (`glopper set-part NAME PART --stages STAGE`, repeating every stage it already has), then the whole.
 
 ## Where agents are weak today
 
-Wood, stone, worn metal and clean hard surfaces come out well. Cloth, coats and painted characters need more rounds. **Realistic faces and eyes are not reliable yet, and curly hair holds up from the game camera but not yet in a close dialogue shot.** Say so before you promise one, plan more rounds beside close references, and tell the user what still falls short. A scan, a finished material or a person's help is often the better way.
+So far a small tool of wood, iron and leather came out well from scripts alone. **Realistic faces and eyes have not been shown to work yet, and curly hair holds up from the game camera but not yet in a close dialogue shot.** Say so before you promise one, plan more rounds beside close references, and tell the user what still falls short. A scan, a finished material or a person's help is often the better way.
 
 ## Write the engine note
 
@@ -74,7 +74,7 @@ Keep the order and the way to write findings from `reviewing.md`. `glopper tool 
 6. **The seams and joins** up close, then from far away, where colors can bleed across.
 7. **Hair and other cut-out edges:** from the front and behind, on light and on dark, and small.
 8. **The shape beside the approved Game mesh.** Any moved point sends the asset back.
-9. **What a generated picture got wrong,** if one was used: light, letters, sides that do not match.
+9. **What a generated picture got wrong,** if one was used: light painted in, sides that do not match.
 10. **The engine note and every passed-on note by name:** settled, half settled or still there.
 
 Fail when a fault shows in play or a close shot. Never fail a model for its map sizes alone, or for stretch or mirroring that is there on purpose and does not show. When the shape is wrong and not its surface, say so and name the stage it goes back to.

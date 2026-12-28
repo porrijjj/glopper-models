@@ -2,7 +2,7 @@
 
 LODs are lighter copies of the finished model that a game swaps in as it gets smaller on screen. Level 0 is the approved model. The stage is optional: `glopper plan NAME lod` adds it to an asset. It comes last, after Rigging, or after Materials for a static mesh.
 
-**Leave it out** when the game's engine makes good levels by itself, when the model is always seen close, or when it is light already. Unreal, Godot and newer versions of Unity can make levels on import, but do it badly at times for skeletons, face shapes, thin cards and see-through surfaces. Then make only the levels the engine does badly.
+**Leave it out** when the game's engine makes good levels by itself, when the model is always seen close, or when it is light already. Unreal, Godot and newer versions of Unity can make levels on import, but do it badly at times for skeletons, face shapes and see-through surfaces. Then make only the levels the engine does badly.
 
 ## Make the levels
 
@@ -12,7 +12,7 @@ Any program and any way of working is fine. Keep a `lod-notes.md` for what these
 2. **Make every level from the full model,** never from the level before, since errors add up.
 3. **Take away in this order:** what is hidden (teeth, tongue, inner cloth), what is tiny (lashes, loose hairs, fingertips), what moves finely (face, fingers), and the outline last. Leave out whole rows of points where you can; automatic thinning needs a look at every bend.
 4. **Keep the texture layout, the materials and the bones' names,** so all levels share their maps and poses. A level that loses a rounded edge may need new shading or a small bake of its own.
-5. **Thin hair on its own:** fewer and wider cards that cover as much as before, then a solid shape.
+5. **Thin hair on its own:** fewer cards first, then a solid shape.
 6. **Look at each level beside the one before, at the size where they swap** and not enlarged (`glopper tool textured-views LEVEL1.glb --earlier LEVEL0.glb --pixels HEIGHT`). Then put both in the same extreme poses from Rigging, if the model moves.
 
 ## Before handoff
@@ -23,7 +23,7 @@ Hand in one GLB per level with `glopper hand-in --stage lod`, level 0 first, nam
 
 Keep the order and the way to write findings from `reviewing.md`. Then add:
 
-1. **Each pair at its swap size,** side by side, then one after the other in the same place. Does anything jump? The eye catches the outline first, then the dark spots of a face and the brightest parts.
+1. **Each pair at its swap size,** side by side, then one after the other in the same place. Does anything jump? Look at the outline, and at dark and bright spots.
 2. **Hair and other cut-out edges** on a light background: does the hair get thinner or its outline smaller?
 3. **One extreme pose of each level** beside the level before.
 4. **What it saves:** is each level clearly lighter, and does the full model look the same as approved?

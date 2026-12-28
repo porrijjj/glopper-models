@@ -9,27 +9,27 @@ Rig the whole asset at once; its parts need no step of their own here. Any progr
 Keep a `rig-notes.md` beside the model for what these steps decide.
 
 1. **Take over the joints and their ranges** from `mesh-notes.md`: what bends or turns, in which directions and how far, and every shape noted there that a plain bend could not give. They come from what the user wants the character or machine to do and from how its body is built. Refine them where a real bone shows more; a range the mesh was never made for goes back to Game mesh. Name what never moves.
-2. **Choose the skeleton.** A project with a skeleton of its own uses that one, with its names, order and directions. Otherwise people get Unreal's names and order (`root`, `pelvis`, `spine_01`, `thigh_l`, `upperarm_r`), which other programs know too. Animals and machines get bones and names of their own, just as plain. There is always one root bone, on the ground between the feet or under the middle.
+2. **Choose the skeleton.** A project with a skeleton of its own uses that one, with its names, order and directions. Otherwise people get Unreal's names and order (`root`, `pelvis`, `spine_01`, `thigh_l`, `upperarm_r`), which other programs know too. Animals and machines get bones and names of their own, just as plain. There is always one root bone that carries all others.
 3. **Use as many bones as move something you can see.** There is no right number: small creatures in shipped games have around 50, and heroes seen close have more, mostly in the face. Something small on screen needs few.
 
 ## Build
 
-4. **Put every pivot where the real joint turns,** from the front and from the side. A knee sits inside the leg toward its front, a shoulder deep under the skin, a hinge exactly on its pin. A wrong pivot looks like bad weights and no weights can hide it.
+4. **Put every pivot where the real joint turns,** from the front and from the side, and a hinge exactly on its pin. A wrong pivot looks like bad weights and no weights can hide it.
 5. **Give every point its bones.** Four bones for one point is the safe limit; use up to eight only for a close face in an engine that takes them.
    - Hard things such as armor, teeth and buckles follow exactly one bone.
    - Cloth that lies on skin copies the weights of the skin right beneath it, from that body part only, never from the other arm or leg.
    - Things that rest on each other move together. Hair cards follow the skin at their root.
    - Count the points no bone holds; there should be none, and the weights of each point add up to one.
-6. **Add helper bones where one bone is not enough.** A forearm turned by a single bone wrings like a wet towel. One or two twist bones along it spread the turn. Shoulders, hips and upper legs often need the same.
-7. **Give loose things a chain:** a scarf, tail, long lock or skirt gets rows of about 3 to 6 bones for the game to swing. Real cloth simulation is the game's own.
+6. **Add helper bones where one bone is not enough.** A forearm turned by a single bone wrings like a wet towel. One or two twist bones along it spread the turn. Upper arms and legs can need the same.
+7. **Give loose things a chain:** a scarf, tail, long lock or skirt gets a short row of bones for the game to swing. Real cloth simulation is the game's own.
 8. **Give the face what the user asked for:** bones for jaw, eyes and lids, and shapes stored in the file for the rest. Do not promise a talking face.
-9. **Add attachment points:** a bone without weights wherever something is held, worn or ridden, such as a hand, back, saddle or hook, turned the way the thing should sit.
+9. **Add attachment points:** a bone without weights wherever something is held, worn or ridden, such as a hand, back, saddle or hook, with a plain name.
 
 ## Pose it to its limits
 
 10. **Cover the whole range,** not a walk or a standing pose, which hide most faults. Pose each joint to the end of every direction it has, then several joints at once in the ways they really move together, such as an arm that reaches up while the back turns. Start with the hardest. The movement pictures from Reference help you think of poses and see whether one reads like real movement; they are no list to copy.
 11. **Look at the way there too.** A joint can be fine at both ends and jump or collapse halfway.
-12. **Repair in this order:** the pivot, then the weights, then a helper bone. A shape that corrects one pose comes last, since the game has to switch it on. Then pose again; a repair in one direction often spoils another.
+12. **Repair in this order:** the pivot, then the weights, then a helper bone. A shape that corrects one pose comes last, since the game has to switch it on. Then pose again.
 13. **Find what no pose has shown yet.** Go through the ranges joint by joint and add poses for the gaps. Covering everything is no pass mark: every pose still has to look right. What never moves needs no pose.
 
 Save every pose as a plain still model of its own, named for what it shows, so every tool and reviewer can look at it.
@@ -37,7 +37,7 @@ Save every pose as a plain still model of its own, named for what it shows, so e
 ## Techniques
 
 - **Organic:** shoulders and hips are the hardest and take several rounds. An animal needs a shoulder blade that slides, a back that bends in several places, and more than one bone in neck and tail.
-- **Hard surface:** one bone for each rigid part, no soft weights. Turn it as far as the measured limits and watch the gaps. Cables and belts bend like a chain.
+- **Hard surface:** one bone for each rigid part, no soft weights. Turn it as far as the measured limits and watch the gaps.
 - **Cloth:** look for skin coming through at elbows, knees, seat and shoulders. A long coat or skirt has to clear the legs at their widest step.
 - **Cards:** short hair follows the head and nothing else. Give chains only to long locks.
 
