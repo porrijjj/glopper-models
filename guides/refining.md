@@ -1,6 +1,6 @@
 # Make a Refinement
 
-Refinement comes after whole-asset Blockout approval; Glopper opens a part's Refinement as soon as that part's Blockout is approved, so confirm the whole asset's Blockout is approved too. Over the approved big masses, sculpt medium and small forms in the same plain, closed clay with more triangles. Next come Game mesh and Materials.
+Refinement comes after whole-asset Blockout approval; Glopper opens a part's Refinement as soon as that part's Blockout is approved, so confirm the whole asset's Blockout is approved too. Over the approved big masses, sculpt medium and small forms in the same plain, closed clay with more triangles. Next come Game mesh (`game-mesh.md`) and Materials.
 
 Read `references.md` for **Reference set** rules and `making.md` for shared shaping, technique and file rules.
 

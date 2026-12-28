@@ -2,7 +2,7 @@
 
 3D game assets go through stages with independent reviews and visual evidence.
 
-**Current coverage:** Only **Reference**, **Blockout** and **Refinement** are covered so far. Later stages (Game mesh through LODs) have no guides or tools yet; tell the user and stop if asked to run them.
+**Current coverage:** **Reference**, **Blockout**, **Refinement** and **Game mesh** are covered so far. Later stages (Materials through LODs) have no guides or tools yet; tell the user and stop if asked to run them.
 
 ## Pick your guide
 
@@ -11,6 +11,7 @@ Read only the guide for your current task:
 - **Gathering, matching or reviewing references:** [references.md](references.md)
 - **Making a Blockout or changing an existing model:** [making.md](making.md)
 - **Making a Refinement after Blockout approval:** [refining.md](refining.md)
+- **Making or reviewing a Game mesh after Refinement approval:** [game-mesh.md](game-mesh.md)
 - **Reviewing a Blockout or Refinement handoff:** [reviewing.md](reviewing.md)
 
 ## Work on a stage

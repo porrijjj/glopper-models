@@ -3,7 +3,7 @@
   "id": "models",
   "name": "Models",
   "version": "0.1.0",
-  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, or reviewing a 3D model handoff.",
+  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
   "asset_types": [
@@ -51,15 +51,15 @@
     {
       "id": "mesh",
       "name": "Game mesh",
-      "goal": "Build the playable geometry.",
-      "done": "Bare LOD0 preserves the approved form and fits its geometry budget through required poses. Test deformation before unwrapping. Check required UV islands for distortion, overlap and padding.",
+      "goal": "Build the light mesh a game draws and moves over the approved clay.",
+      "done": "The bare mesh keeps the approved form, contacts and gaps, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up in test poses, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
       "holds": "one"
     },
     {
       "id": "surface",
       "name": "Materials",
       "goal": "Match surface detail and light response.",
-      "done": "UVs, maps and shading hold up under moving light and at target distance.",
+      "done": "Check required UV islands for distortion, overlap and padding. UVs, maps and shading hold up under moving light and at target distance.",
       "holds": "one"
     },
     {
@@ -170,9 +170,9 @@
     {
       "id": "looks-like-reference",
       "name": "Looks like the reference",
-      "proves": "The model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view.",
+      "proves": "The model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view. In a Game mesh, only relief on its bake list may be missing.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -187,7 +187,7 @@
       "name": "Holds volume through turn",
       "proves": "The volume and sculpted forms read right all around and from a raised angle.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -215,9 +215,9 @@
     {
       "id": "plain-clay",
       "name": "Plain clay",
-      "proves": "The entire model uses one neutral, opaque clay material with no textures or painted color.",
+      "proves": "The entire model uses one neutral, opaque clay material with no textures or painted color. A two-sided setting is fine.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -231,7 +231,7 @@
       "name": "Fits neighboring parts",
       "proves": "Contacts and gaps where parts meet match the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "tags": ["multi-part"],
       "on": ["whole"],
       "required": true,
@@ -240,6 +240,50 @@
         { "path": "explained/fits-neighbors.md", "name": "How it works" },
         { "path": "explained/neighbors-good-and-bad.png", "name": "Clean vs poor fit" },
         { "path": "explained/neighbors-slice.png", "name": "Gap and buried overlap" }
+      ]
+    },
+    {
+      "id": "clean-mesh",
+      "name": "Clean mesh",
+      "proves": "In the exported file, no flipped, doubled or crossing faces show, nothing is left over, and every open edge is meant: the rim of a card or a single layer of cloth, or an opening no camera or pose looks into. Its stored shading is smooth on round forms and sharp on real edges in light from both sides, unless the mesh notes name another look on purpose.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/clean-mesh.md", "name": "How it works" },
+        { "path": "explained/clean-good-and-bad.png", "name": "Clean vs faulty mesh" },
+        { "path": "explained/clean-hidden-opening.png", "name": "Opening under the scarf" }
+      ]
+    },
+    {
+      "id": "triangles-where-they-count",
+      "name": "Triangles where they count",
+      "proves": "Outlines and curves stay round at the closest camera distance, flat and hidden areas carry few triangles, and the total fits the project's budget, or the number the maker chose and explained.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/triangles-where-they-count.md", "name": "How it works" },
+        { "path": "explained/triangles-good-and-even.png", "name": "On curves vs spread evenly" }
+      ]
+    },
+    {
+      "id": "bends-and-moves",
+      "name": "Bends and moves",
+      "proves": "In the test poses and one more the reviewer picks, whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns reaches its full range without jamming or uncovering a hole. If nothing bends or turns, the result says so.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/bends-and-moves.md", "name": "How it works" },
+        { "path": "explained/bends-good-and-pinched.png", "name": "Loops vs no loops" },
+        { "path": "explained/bends-opening-shows.png", "name": "A pose uncovers a hole" }
       ]
     }
   ],

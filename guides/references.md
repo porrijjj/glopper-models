@@ -39,6 +39,19 @@ Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (re
 
    To add or change a picture or `notes.md` later, hand in all Reference files again. Re-approving Reference marks every approved Blockout (and then Refinement) "Changed" for re-approval (`start.md`), so gather close pictures before Blockout where you can.
 
+## See how real games build it
+
+For hair, fur, cloth, faces and how much detail a style carries, look at how a shipped game of the same style and camera distance made it, before you choose or generate a picture of that part. Good sources are talks and breakdowns by its studio or artists, pictures of its bare models, and the game itself. Link them as **Vibe** or further looking and never copy the design. See how large the clumps or folds are, where each one starts and ends, how they overlap, how much air lies between them, and what is form and what is only painted.
+
+Then hold any generated picture of that part against it. A picture can look rich and still show something nobody can build:
+
+- **Painted strands:** fine lines everywhere, with no clumps a surface could follow.
+- **Loose locks:** they begin or end nowhere, merge into each other, or change sides on the way.
+- **A repeating pattern:** the same curl, fold or tuft again and again.
+- **Views that disagree:** another number, size or flow of clumps from each side.
+
+Such a picture is no **Construction** view of that part. Make or find another, or use it for the mass only and write the flow and the clumps down as chosen guesses.
+
 ## Generating images
 
 Use your own image tools if your current plan includes them; otherwise gather photos, drawings or models, or draw views in code, unless the user picks another generator.
@@ -56,6 +69,7 @@ Start with `--fresh` (`start.md`) and open all handed-in pictures before reading
 - Inspect joins, openings and fittings up close: can a maker tell what connects to what, and how?
 - Compare every crop, generated or edited view against user originals (crops match, user wins), trace one-sided features by the subject's own left and right, and compare generated real subjects with real photos.
 - When front and side views were made from a user's angled picture (such as for a close-up face), confirm them together against that picture: take widths from the front view and depths from the side view, turn them to the angle of the user's picture, and compare. If the far eyebrow or eye shows in the side view, it is not a true side view. Front and side outlines also do not settle the shape between them, so hair and neck still need a look at the user's picture.
+- Look at hair, fur, cloth and faces up close in every view, and hold them against a shipped game of the same style ("See how real games build it"). Follow a few locks or folds from start to end, then find the same ones in the next view. Painted strands, loose locks, a repeating pattern or views that disagree need changes, however good the whole looks.
 - Do the tools and sources of each file (`glopper file PATH`) and reference `notes.md` (roles, camera angles, conflicts, leads, guesses) match the pictures? A wrong role or description, or a camera angle that is clearly off, is a fault, never a guess; setting a picture aside on purpose is fine unless too little remains.
 
 Require changes when a fault would make a maker model the wrong shape or invent one; put minor slips in review text. For each fault, record picture, place, error, clay impact, whether reference `notes.md` covers it, and smallest fix. After a revision, inspect new pictures first, then read earlier reviews and confirm every named fault is gone.
