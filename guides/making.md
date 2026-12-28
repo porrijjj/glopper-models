@@ -12,7 +12,7 @@ Read `references.md` for **Reference set** rules. Any 3D tool works if exports m
 | **Clothes** | Main volume, shape-making seams (such as a sleeve-shoulder ridge), only the biggest folds visible small | Smaller folds, wrinkles, hems, piping, buttons | Weave, stitching, flat seams, patterns |
 | **Hair, fur** | Outer mass, only the large clumps shaping its outline | Single locks, smaller clumps, loose tips | Individual strands |
 | **Belts, bags** | Strap or body, plain buckle or clasp, load-bearing loops and tabs | Belt holes, rivets, edge thickness | Stitching, scratches |
-| **Close face** | Eyeball lids, lips, nostril wings, ears, brow ridge | Lid folds, lip edges, nostril rims, ear folds, frown lines, teeth, tongue | Pores, fine lines, lip color |
+| **Close face** | Lids around the eyeballs, lips, nostril wings, ears, brow ridge | Lid folds, lip edges, nostril rims, ear folds, frown lines, teeth, tongue | Pores, fine lines, lip color |
 | **Hands, paws** | Palm or paw, fingers or toes, pads | Knuckles, nails, claws, tendons | Fine skin lines |
 | **Machines, props** | Body, moving parts, mounts and pivots | Rounded edges, surface seams, screws, grooves | Wood grain, scratches |
 
