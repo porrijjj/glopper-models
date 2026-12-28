@@ -203,7 +203,7 @@ class Rig:
             if what == "weights":
                 shapes[node] = values
             elif "matrix" in self.nodes[node]:
-                raise Unreadable(f"{self.file.path.name} is damaged: {name} moves a joint that is stored as a matrix.")
+                raise Unreadable(f"{self.file.path.name} cannot be animated: clip {name} moves a joint stored as a single matrix. Export it with separate position, rotation and scale.")
             else:
                 ways.setdefault(node, {})[what] = values
         return {node: placed(*(some.get(what, np.array([self.nodes[node].get(what, STILL[what])], float)) for what in STILL), len(times)) for node, some in ways.items()}, shapes

@@ -18,13 +18,13 @@ The poses file says how far each joint can turn, and holds the poses:
        "smile": {"shapes": {"mouth wide": 1}, "moves": {"hips": [0, -0.1, 0]}}}}
 
 A turn says where the far end of a joint goes, in degrees from rest: up, down, front, back, left or right, all as the model
-itself sees them. Name two to go in between. "twist" turns a joint around its own line, clockwise for who looks from the
-joint to its far end. Every turn rides along with what the joint hangs on. --list prints all joints with the words that fit.
+itself sees them. Name two to go in between. "twist" turns a joint around its own line, clockwise looking from the joint
+toward its far end. Every turn rides along with what the joint hangs on. --list prints all joints with the words that fit.
 
-joints  How far each one can go, as its maker decides from the anatomy or the build. What you leave out is 0. "cannot" names
-        a direction inside that range that the body blocks. "along" is the line a joint turns around or points along, for
-        one where the file alone gives a poor answer, such as a wheel or a hinge.
-poses   Joint turns, a clip and a second in it, or both, where a named joint leaves the clip. "moves" slides a joint, in
+joints  How far each one can go, as its maker decides from the anatomy or design. What you leave out is 0. "cannot" names
+        a direction inside that range where the body is in the way. "along" is the line a joint turns around or points
+        along, for one where the file alone gives a poor answer, such as a wheel or a hinge.
+poses   Joint turns, a clip and time in seconds, or both (named joints override the clip). "moves" slides a joint, in
         meters. "picture" puts a picture beside the pose, to see whether it reads like the real movement, and "angle" is
         the yaw and elevation to see the pose from. A pose needs neither.
 
@@ -107,7 +107,7 @@ class Range:
 
 def pairs(where, given, *known):
     if not isinstance(given, dict):
-        raise Unreadable(f"{where} must be a list of names in {{ }}.")
+        raise Unreadable(f"{where} must be named values in {{ }}.")
     if known and (odd := [k for k in given if k not in known]):
         raise Unreadable(f"{where} has {listed(odd)}, which means nothing here. Known: {listed(known)}.")
     return given
@@ -145,7 +145,7 @@ def open_poses(path, model):
     limits = {name: pairs(name, some, *WAYS, "twist", "along", "cannot") for name, some in pairs("joints", given.get("joints", {})).items()}
     lines = {name: number(f"along in {name}", some["along"], 3) for name, some in limits.items() if "along" in some}
     if odd := [name for name, way in lines.items() if not way.any()]:
-        raise Unreadable(f"along in {odd[0]} must be a direction, such as [1, 0, 0].")
+        raise Unreadable(f"along in {odd[0]} must be a non-zero direction, such as [1, 0, 0].")
     rig, ranges, poses = Rig(model, lines), {}, []
     for name, some in limits.items():
         joint, out = rig.joint(name), np.zeros(4)
@@ -731,10 +731,10 @@ if __name__ == "__main__":
     ap = command(__doc__)
     ap.add_argument("--list", action=List, type=Path, metavar="MODEL.glb", help="print the joints, clips and shapes that can be named, and stop")
     ap.add_argument("--poses", type=Path, metavar="POSES.json", help="the file with the ranges and the poses. Without it, only the rest pose is drawn")
-    ap.add_argument("--show", nargs="+", choices=("poses", "limits", "coverage"), default=["poses"], metavar="WHAT", help="poses (what you get without this), limits or coverage. Several each get a picture of their own")
+    ap.add_argument("--show", nargs="+", choices=("poses", "limits", "coverage"), default=["poses"], metavar="WHAT", help="poses (default), limits or coverage. Naming several writes one picture each")
     ap.add_argument("--joints", nargs="+", default=[], metavar="JOINT", help="only these joints, for limits and coverage")
     ap.add_argument("--pose", nargs="+", default=[], metavar="NAME", help="only these poses from the file")
-    ap.add_argument("--suggest", type=int, default=4, metavar="COUNT", help="how many poses to suggest at most, 4 if you don't say. 0 for none")
+    ap.add_argument("--suggest", type=int, default=4, metavar="COUNT", help="at most this many suggested poses (default 4; 0 for none)")
     ap.add_argument("--stills", type=Path, metavar="FOLDER", help="also save every pose, the rest pose and the suggestions as plain models in this folder")
 
     run(poses, ap, moves=True)

@@ -310,7 +310,7 @@
     {
       "id": "poses",
       "name": "Poses",
-      "use": "Bends a rigged model into poses that you describe in a small file, and draws them all in one picture with close-ups where the surface stretches, gets thin or passes through itself. It also turns single joints all the way to their limits over the rest pose, maps which directions no pose or clip has shown yet, suggests poses for the gaps, and saves every pose as a plain model that the other tools can open. Use it while binding a model to its skeleton, to hand in a rig, or with a throwaway skeleton to see whether a game mesh bends well; it only shows, leaving the verdict to the reviewer.",
+      "use": "Bends a rigged model into poses you describe in a small file and draws them at one scale, with close-ups where the surface stretches, gets thin or passes through itself. It also turns single joints all the way to their limits over the rest pose, maps which directions no pose or clip has shown yet, suggests poses for the gaps, and saves every pose as a plain model other tools can open. Use it while binding a model to its skeleton, to hand in a rig, or with a throwaway skeleton to see whether a game mesh bends well; it only shows, leaving the verdict to the reviewer.",
       "types": ["skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "args": "MODEL.glb --poses poses.json --out poses.png",

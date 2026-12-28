@@ -1,6 +1,6 @@
 A rigged model is a puppet. Hanging still, every puppet looks fine. This tool pulls the strings: it bends the model into poses, shows where the skin suffers, and keeps a map of what has been pulled so far.
 
-It needs a small file next to the model. In it, the maker writes how far each joint can go and which poses to make. A pose is said in plain words, such as "upper arm 90 degrees up, forearm 15 to the front".
+It needs a small file next to the model. In it, the maker writes how far each joint can go and which poses to make. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front".
 
 ## The poses
 
@@ -16,7 +16,7 @@ A ring only means "look here". An armpit always stretches, and the inside of an 
 
 Some mistakes can't be seen at all until something moves. Here a patch of skin on the hip hangs on the wrong arm. At rest nobody would notice. Raise the arm, and the patch goes with it.
 
-![The same lizard raises one arm, and a piece of its hip is pulled out along with it.](poses-wrong-joint.png)
+![The same lizard raises one arm, and a patch of its hip is pulled out along with it.](poses-wrong-joint.png)
 
 A photo or drawing can stand beside a pose, to see whether it reads like the real movement. It is an extra. A pose without one is just as good.
 
@@ -24,7 +24,7 @@ A photo or drawing can stand beside a pose, to see whether it reads like the rea
 
 One joint alone, bent step by step as far as it goes, then twisted both ways. The pale shape is the model at rest. Where it lies on top of the bent one, the surface sank in or moved away. That shows an elbow losing its point, or a wrist getting thin like a candy wrapper.
 
-![A forearm bent to the front in four steps and twisted both ways, with the rest pose in pale.](poses-limits.png)
+![A forearm bent to the front in four steps and twisted both ways, with the pale rest pose.](poses-limits.png)
 
 ## The map
 
@@ -40,7 +40,7 @@ Think of a joystick. Let go, and it stands in the middle: that is the rest pose.
 
 ![Maps for the waist, an upper arm, a forearm and a thigh, and four suggested poses below.](poses-coverage.png)
 
-The tool also suggests poses that go where nothing has been. They bend many joints at once, because trouble often hides where two bends meet. On the map they are letters, and what they would add is green. They look odd, like a puppet that fell down the stairs, and that is fine: they are there to test the skin.
+The tool also suggests poses that go where nothing has been. They bend many joints at once, because trouble often hides where two bends meet. On the map they are letters, and what they would add is green. They look odd, like a puppet that fell down the stairs, and that is fine: they are there to put the skin through its paces.
 
 The map says what was looked at. It doesn't say that it looks good, and a map without any orange is no prize.
 
@@ -50,7 +50,7 @@ Every pose can be saved as a plain model that stands still, with its textures. A
 
 ## What it misses
 
-- It moves the skin exactly as the file says. Extra helpers that a game adds while it runs, such as muscles, cloth or a foot that finds the ground, are not there.
+- It moves the skin exactly as the file says. Extra features a game adds while it runs, such as muscles, cloth or a foot that finds the ground, are not there.
 - A fold that belongs there gets a ring like one that doesn't.
 - The map shows each joint by itself, with its twist apart. Two joints together only come up in the suggestions.
 - A suggested pose can push a hand through the head. Name the places a body can't reach, or leave that pose out.
