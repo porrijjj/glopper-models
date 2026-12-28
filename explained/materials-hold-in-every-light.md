@@ -10,17 +10,17 @@ Both penguins have the same colors. On the right only the shine is wrong, and th
 - **Shine changes within a surface:** rubbed places are smoother and dusty ones duller.
 - **Shadows move with the light:** one that stays was painted into the color.
 
-![In the lower row the light comes from the right, but the shadow from the left stays on the body.](light-painted-in.png)
+![In the lower row, the dark shadow stays on the right side of the body even when the light moves to the right.](light-painted-in.png)
 
 A photo or a generated picture often brings such a shadow along. Soft shade deep in folds and hollows is fine, because hardly any light gets there from any side.
 
 ## Hair, leaves and other cut-out edges
 
-They have to cover the same on a light and on a dark background, and still when the model is small. Thin strands are the first to vanish.
+They have to cover the same on a light and on a dark background, and keep that cover even when the model is small. Thin strands are the first to vanish.
 
 ## A painted look plays by its own rules
 
-A painted or flat style may have shade in its color and no bumps at all. The material notes name the look, and the model is weighed as that look. Light from one side is still wrong, because the model will turn.
+A painted or flat style may have shade in its color and no bumps at all. The material notes name the look, and the model is weighed against it. Light from one side is still wrong, because the model will turn.
 
 ## What can fool you
 

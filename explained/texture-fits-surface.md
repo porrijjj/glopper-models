@@ -7,7 +7,7 @@ Think of wrapping a present in striped paper. Lay it well and the stripes stay e
 - **Stretch:** a pattern gets longer on one side of the model than on another.
 - **Sharpness:** one part is crisp and its neighbor is blurry. The sudden change catches the eye more than the blur itself.
 - **Mirrored places:** letters read backward, or the same scar sits on both cheeks.
-- **Seams:** a line shows where two pieces of the texture meet.
+- **Seams:** a visible line shows where two edges of the texture meet.
 
 ## The checkerboard tells it all
 
@@ -19,10 +19,10 @@ Every square holds the same number of texture pixels, so large squares mean a bl
 
 ## On purpose is fine
 
-A face gets smaller squares because the camera comes close. Two sides may share one mirrored piece when nothing on them has a direction. Drawn lines may be stretched so they stay sharp. The material notes say so, and it must not look wrong on the model.
+A face gets smaller squares because the camera comes close. Two sides may share one mirrored patch when nothing on them has a direction. Drawn lines may be stretched so they stay sharp. The material notes say when this is on purpose, and it still must look right on the model.
 
 ## What can fool you
 
 - **The front:** stretch hides at the sides, under arms and on top, so turn the model.
-- **A seam up close and from far away:** colors can bleed over it only when the model is small.
+- **A seam up close and from far away:** colors can stay clean up close and bleed across the seam once the model is small.
 - **No texture at all:** when every part has one plain color, nothing can stretch, and the result just says so.
