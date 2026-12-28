@@ -36,7 +36,7 @@ Save **Construction** and **Study** pictures as files, since web links can chang
 
 ### Choose the Reference set
 
-Choose one **Reference set** with `glopper set NAME --models/reference-set CHOICE` (required before Blockout approval) for the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the choice if the whole set changes (such as loose photos turned into a turnaround).
+Pick one **Reference set** with `glopper set NAME --models/reference-set CHOICE` (required before Blockout approval) to match the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the choice if the whole set changes (such as loose photos turned into a turnaround).
 
 | Reference set | Line up | Measure | Watch out for | Conflict winner |
 | --- | --- | --- | --- | --- |
@@ -47,7 +47,7 @@ Choose one **Reference set** with `glopper set NAME --models/reference-set CHOIC
 
 - **Turnaround views:** two or more straight views (front and side, front and back, or side and top) set matching sizes. On a generated sheet, trust a fault only when nearby angles agree.
 - **Unrelated views:** keep only traits holding when any one individual is left out; this catches shared traits and gross faults, never exact likeness. `glopper tool turnaround-sheet --marks` (or `glopper tool reference-overlay`, ignoring outline fit) gives side-by-side renders from matched cameras. Skip `glopper tool fit-to-marks` (it copies one individual's outline); shape to the leads in `notes.md`.
-- **Single view:** most parts show one side only, so this set needs the most **Study** pictures. Where likeness depends on an unseen side (such as a close face), settle front and side views of the design before Blockout, plus a back view for hair or fur with flow notes. They stay chosen guesses and the choice stays `single-view` unless the whole asset's Construction set becomes a turnaround. If a clay review finds such views missing, return to Reference and add them.
+- **Single view:** most parts show one side only, so this set needs the most **Study** pictures. Where likeness depends on an unseen side (such as a close face), settle front and side views of the design before Blockout, plus a back view for hair or fur with flow notes. They stay chosen guesses and the Reference set stays `single-view` unless the whole asset's Construction set becomes a turnaround. If a clay review finds such views missing, return to Reference and add them.
 - **Camera perspective:** nearer parts look larger; a slight turn adds body length to the outline, while a flat width turned away looks narrower. Note this beside each lead and allow for it when sizing.
 
 ### Gather Construction views
