@@ -5,6 +5,9 @@ glopper tool poses MODEL.glb --poses poses.json --out poses.png [--stills FOLDER
 glopper tool poses MODEL.glb --poses poses.json --show limits --joints forearm_l --out limits.png
 glopper tool poses MODEL.glb --poses poses.json --show coverage --suggest 4 --out coverage.png [--stills FOLDER]
 
+To see where a part comes out through another in a pose, go on with what --stills saved:
+glopper tool part-contacts MODEL.glb --posed FOLDER/reach.glb FOLDER/sprint.glb --out contacts.png
+
 The poses file says how far each joint can turn, and holds the poses:
 
     {"joints": {

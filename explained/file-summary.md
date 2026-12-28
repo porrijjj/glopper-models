@@ -1,15 +1,53 @@
-This tool gives the clay file a quick health summary before handoff. Whenever something is wrong, the trouble lines turn red and a red ring marks each surface fault on the clay: solid when you can see it clearly, and dashed when it is partly or fully hidden.
+This tool gives the clay file a quick health summary before handoff. It opens with the totals, any faults and four pictures, and lists the parts below. Whenever something is wrong, the trouble lines turn red and a red ring marks each surface fault on the clay: solid when you can see it clearly, and dashed when it is partly or fully hidden.
 
 ![A clean summary confirms closed surfaces and plain clay across four angled views.](summary-clean.png)
 
 ## Everything the summary inspects
 
-- **Size and complexity:** overall width, height and depth, plus triangle and shape counts for each part.
+- **Size and complexity:** overall width, height and depth, plus the triangles of each part and of each group of parts, and how many separate shapes a part has if it is more than one.
 - **Closed surfaces:** catches holes, flipped faces, faces folded flat onto themselves, inside-out shapes and surfaces passing through themselves.
 - **Shading normals:** flags stored normals (directions saved in the file that tell a game how light falls on the surface) in red when they do not fit the shape, and lists parts with no saved normals in neutral gray so you know they are shaded flat.
 - **Plain clay:** flags painted color, photo textures, metallic finish, glow, transparency or multiple shades of gray.
 
 ![A faulty summary lists surface leaks and the painted beak in red words, and rings each broken surface spot on the gray clay.](summary-faulty.png)
+
+## A list that stays short
+
+Parts are listed under the group they belong to in the file. Parts that repeat, like the nails of a chest, share one line as long as nothing is wrong with them. A part with a fault always keeps its own line, and its group comes first.
+
+Every line says where the part is, by its middle and its size in meters. To look at a part up close, give those numbers to the turnaround sheet's close-up instead of guessing.
+
+## Say which stage the model is at
+
+The file cannot say what it is meant to be, so whoever runs the tool names the stage:
+
+- **Blockout and Refinement:** closed, plain clay. A model without a named stage is checked this way too.
+- **Game mesh:** still plain clay, but it can be open on purpose.
+- **Materials, Rigging and LODs:** it can be open and have textures, and its materials are listed.
+
+## A game mesh can be open on purpose
+
+Clay has to be closed, so every open edge is a fault. A game mesh may be open where cloth has one layer or an end is hidden. For a game mesh, openings are counted, measured and ringed in blue as places to look at: is each one there on purpose, and can a camera see into it? Every other fault stays red.
+
+![A game mesh of a chest with a blue ring around the cloth over its lid and one around its open bottom. Its sixteen rivets share one line.](summary-game-mesh.png)
+
+## What moves the model
+
+Wherever the file has a skeleton, the summary says how many joints it has and how many of them hold one point at most. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, it says so if there is none.
+
+Red lines name what is broken in a way no picture at rest shows:
+
+- **Points without a joint:** they stay behind when the model moves.
+- **Weights that do not add up:** each joint pulls a point by its share. If the shares are not a whole together, every program may move that point differently.
+- **Saved bent:** the model stands in another pose than the one its skeleton was fitted in, so every turn starts from the wrong place.
+
+How the model bends is for the Poses tool to show.
+
+## Materials and their maps
+
+From Materials on, the summary lists every material with its maps and their sizes, and says if it is cut out, see-through or two-sided. Red lines name what is missing: a map that the file asks for but does not hold, or a part without the texture coordinates that its map needs to lie on. How the maps look is for the Textured views tool to show.
+
+![A chest whose cloth lacks its bump map and whose lid has no texture coordinates, both named in red, with its three materials listed below the pictures.](summary-materials.png)
 
 ## Catches invisible technical faults in seconds
 
@@ -17,4 +55,6 @@ Many file problems are nearly impossible to spot on a normal render, such as a s
 
 ## What a clean summary cannot promise
 
-A clean summary only confirms that the surface is closed, any saved shading normals fit the shape, and the clay uses one neutral, opaque, non-metallic color with no paint, texture, glow or mixed shades. It cannot tell you whether the clay is glossy, looks like the reference, holds volume through the turn, keeps walls thick enough to read well, or fits neighboring parts cleanly.
+Each shape is checked alone, because parts often go into each other on purpose. Part contacts shows where they do.
+
+A clean summary of clay only confirms that the surface is closed, any saved shading normals fit the shape, and the clay uses one neutral, opaque, non-metallic color with no paint, texture, glow or mixed shades. It cannot tell you whether the clay is glossy, looks like the reference, holds volume through the turn, keeps walls thick enough to read well, or fits neighboring parts cleanly. It also cannot tell a hard box shaded as if it were round from a soft post with four sides, because both are saved the same way. Look at the shading yourself.

@@ -2,6 +2,7 @@
 
 glopper tool part-contacts BODY.glb COAT.glb STRAP.glb --out contacts.png [--near 0.02] [--page 2]
 glopper tool part-contacts MODEL.glb --out contacts.png [--only Coat Strap]
+glopper tool part-contacts MODEL.glb --posed CROUCH.glb RUN.glb --out poses.png
 
 With several files, each file counts as one part; with one file, each named part counts as one part. Only different parts
 are compared. Pass one part alone, or name it with --only, to compare the separate shapes inside it, even if they have no
@@ -31,21 +32,36 @@ No open ends on page 1 does not mean all contacts are right: rounded tips that s
 thin slit, cloth standing off all around, and clay that bulges through cloth without a separate patch showing do not
 appear first. Overlap depth is the farthest point of one part's surface inside the other. Compare every contact against the
 reference; the tool only measures.
+
+With --posed POSE.glb ..., the model is compared with poses of it instead, each saved as a still model whose parts have the
+same names, as glopper tool poses --stills does. Only what changes between two parts is listed, each once, with the pose
+where it is largest:
+  1. Hidden ends that show: a flat or open end that other parts cover at rest and that can be seen in a pose, as the top of a
+     leg that comes out from under a coat.
+  2. Parts that come out through others: what lies under a part at rest is in front of the same place in a pose, as a shin
+     that comes out through the front of a boot. The overlap can be as deep as before.
+  3. Lost contacts: parts that touch or overlap at rest and stand apart in a pose, as a button that floats off.
+  4. Parts that go wholly inside another, as a button that sinks in.
+  5. Overlaps that are new or deeper. Bends and loose cloth do this on purpose.
+A rounded end is not found. The first two are only looked for where a pose keeps the same triangles. The points may be stored
+in another order. For measuring, small openings get a flat lid. Sheets that are open all around cannot be measured.
 """
 import re
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from functools import lru_cache
 from itertools import combinations, pairwise
+from pathlib import Path
 
 import numpy as np
 from manifold3d import Error, Manifold, Mesh64
 from PIL import Image
 
 from cross_sections import COLORS, SIZE, cut_picture
-from file_summary import CROSSING
-from model import Unreadable, bounds, facing, joined, listed, unit
+from file_summary import CROSSING, placed
+from model import Unreadable, bounds, facing, file_names, joined, listed, read, unit
 from picture import PAPER, TROUBLE, Camera, closeness, command, draw, in_rows, length, mark, on_paper, page, run, step
 from surface import EXACT, surface
 
@@ -62,6 +78,11 @@ SHARP = 40       # degrees a surface turns by at the rim of an end
 SPOTS = 64       # looked at on every end
 ROUNDS = 4       # of a closer look around the deepest or narrowest spot
 KEPT = 64        # faces in each
+CHANGE = 1 / 1000  # of the model's longest side: poses are not compared any finer, and parts closer than this touch
+SHOWS = 0.1      # of an end, from which on it counts as showing
+SPREAD = 200     # spots along the model's longest side, on all skin that can lie over another part
+LOOSE = 1 / 20   # of the model's longest side: what lies farther under a part's skin, or comes farther out of it, is not looked for
+WORST = 4        # changes on one page
 VIEWS = [(yaw, elevation) for elevation in (15, -30, 50) for yaw in range(0, 360, 45)]
 
 
@@ -187,7 +208,8 @@ def separate(part):
             del volume[hollow]
     rows = [shape == n for n in sorted(volume, key=lambda n: -volume[n])]
     names = [f"{part.title} {n}" for n in range(1, len(rows) + 1)]
-    return [replace(part, name=name, title=name, faces=part.faces[some], normals=None if part.normals is None else part.normals[some], group=(name, name)) for name, some in zip(names, rows)]
+    return [replace(part, name=name, title=name, faces=part.faces[some], normals=None if part.normals is None else part.normals[some],
+                    two_sided=None if part.two_sided is None else part.two_sided[some], group=(name, name)) for name, some in zip(names, rows)]
 
 
 def ends(solid, least=None, spots=SPOTS):
@@ -224,19 +246,25 @@ def inside(spots, clay):
     return found
 
 
-def open_ends(number, solids, parts, near):
-    """The ends of a solid that stop short of another part and show: which part, the gap, both ends of it, no overlaps, and the spots that show."""
+def sight(solids):
+    """The box around every solid, and a function that finds the first surface of every solid on the way out from a place: how far off it is, and which
+    one it is."""
     names, boxes = list(solids), np.array([np.reshape(s.bounding_box(), (2, 3)) for s in solids.values()])
-    exact, far = 4 * EXACT * np.abs(boxes).max(), 2 * np.ptp(boxes, (0, 1)).max()
-    others = boxes[[parts[n].group != parts[number].group for n in solids]]
-    looks = [Camera(*view).axes()[:, 2] for view in VIEWS]
 
     def met(start, way, far):
-        """The first surface of every solid on the way out: how far off it is, and which one it is."""
         sides = np.sort((boxes - start) / np.where(way, way, 1e-300), 1)  # where the way goes into each box and out again
         for n in np.flatnonzero(np.maximum(sides[:, 0].max(1), 0) <= np.minimum(sides[:, 1].min(1), far)):
             if hits := solids[names[n]].ray_cast(tuple(start), tuple(start + far * way)):
                 yield hits[0].distance * far, names[n]
+    return boxes, met
+
+
+def open_ends(number, solids, parts, near):
+    """The ends of a solid that stop short of another part and show: which part, the gap, both ends of it, no overlaps, and the spots that show."""
+    names, boxes, met = list(solids), *sight(solids)
+    exact, far = 4 * EXACT * np.abs(boxes).max(), 2 * np.ptp(boxes, (0, 1)).max()
+    others = boxes[[parts[n].group != parts[number].group for n in solids]]
+    looks = [Camera(*view).axes()[:, 2] for view in VIEWS]
     for spots, ways, wide in ends(solids[number]):
         reach = min(near, wide)  # farther off than it is wide, an end is just free
         if wide < near / 4 or not (np.maximum(others[:, 0] - spots.max(0), spots.min(0) - others[:, 1]).max(1) < reach).any():
@@ -365,16 +393,17 @@ def fact(amount, places, inside):
     return f"overlap in {places} places, up to {size} deep" if places > 1 else f"overlap {size} deep"
 
 
-def close_ups(pair, found, whole, paint=COLORS, size=SIZE):
+def close_ups(pair, found, whole, paint=COLORS, size=SIZE, like=None, wide=None):
     """The two parts around their contact in clay, from the side that shows it best, and cut straight down through it. Also the camera,
-    and what to say below the cut."""
+    and what to say below the cut. `like` has the camera and the height of the cut of another picture to be set beside, and `wide` how much to show."""
     amount, here, there, _, rim = found
     middle, way = (here + there) / 2, unit(there - here)
     tall = np.clip(10 * abs(amount), whole / 40, max(whole / 8, 3 * abs(amount)))
     # The cut is as close as the gap or overlap needs. The clay also has room for all of the smaller part, up to a third of the model.
     # Where one part hides the other, it steps back until both show, or until all of both fits.
     small, large = sorted(2.2 * np.linalg.norm(p.points[p.faces].reshape(-1, 3) - middle, axis=1).max() for p in pair)
-    wide = max(3 * tall, min(small, whole / 3))
+    close, wide = wide, wide or max(3 * tall, min(small, whole / 3))
+    tall = min(tall, wide)
 
     def both_shown(view):
         """How much of the part that shows least is in sight, where 1 is enough."""
@@ -385,17 +414,20 @@ def close_ups(pair, found, whole, paint=COLORS, size=SIZE):
 
     def spot_shown(view):
         """How much of the spot is in sight, best seen from the side."""
-        camera, size = Camera(*view, tuple(middle), 3 * tall), (96, 96)
+        camera, size = Camera(*view, tuple(middle), close or 3 * tall), (96, 96)
         spots = camera.project(rim, size)
         spots = spots[((spots[:, :2] >= 0) & (spots[:, :2] < 96)).all(1)]
         near = closeness(pair, camera, size, (0, 0, *size), size)
         seen = spots[:, 2] * 96 / camera.height > near[spots[:, 1].astype(int), spots[:, 0].astype(int)] - 1.5
         return seen.sum() / len(rim) - 0.3 * abs(way @ camera.axes()[:, 2])
 
-    while max(both := [both_shown(view) for view in VIEWS]) < 0.5 and wide < large:
+    if like:
+        (yaw, elevation, wide), tall = like
+    while not like and max(both := [both_shown(view) for view in VIEWS]) < 0.5 and not close and wide < large:
         wide = min(1.5 * wide, large)
-    best = max(range(len(VIEWS)), key=lambda n: spot_shown(VIEWS[n]) + 0.3 * both[n])
-    camera = Camera(*VIEWS[best], tuple(middle), wide)
+    if not like:
+        yaw, elevation = VIEWS[max(range(len(VIEWS)), key=lambda n: spot_shown(VIEWS[n]) + 0.3 * both[n])]
+    camera = Camera(yaw, elevation, tuple(middle), wide)
     across = np.cross(way, (0, 1, 0)) if np.hypot(way[0], way[2]) > 0.1 else np.array([0, 0, 1])
     across = across * (1 if across @ camera.axes()[:, 2] >= 0 else -1)  # from the same side as the clay
     side = Camera(np.degrees(np.arctan2(across[0], across[2])), 0, tuple(middle), tall)
@@ -419,20 +451,314 @@ def close_ups(pair, found, whole, paint=COLORS, size=SIZE):
             break
     clay, cut = max(cuts, key=lambda c: c[0])
     mark(cut, side.project(ends, cut.size))
+    cut.info["tall"] = tall
     return tile, cut, camera, f"Squares are {length(step(tall))}" + ". Too thin to show here" * bool(clay < near ** 2 / 10)
-
-
-def placed(parts):
-    """A function that writes a place as finely as suits the size of the model."""
-    digits = max(0, 3 - int(np.floor(np.log10(np.ptp(bounds(parts), 0).max()))))
-    return lambda spot: " ".join(f"{round(x, digits) + 0.0:.{digits}f}" for x in spot)
 
 
 def not_measured(names):
     return f"Not measured (open or broken surface): {', '.join(names)}. See glopper tool file-summary.", TROUBLE
 
 
+def closed_up(part):
+    """The part with a flat lid on every opening, as where a hidden end was left open, so it can be measured. None if they are too large for that, as
+    around a sheet of cloth."""
+    points, faces = part.places
+    ends = np.stack([faces[part.whole], np.roll(faces[part.whole], -1, 1)], 2).reshape(-1, 2)
+    edge, count = np.unique(np.sort(ends, 1) @ [len(points), 1], return_inverse=True, return_counts=True)[1:]
+    rim = ends[count[edge] == 1]
+    if not len(rim):
+        return part
+    hole = np.unique(joined(len(points), rim)[rim[:, 0]], return_inverse=True)[1]
+    middles = np.stack([np.bincount(hole, along) for along in points[rim[:, 0]].T], 1) / np.bincount(hole)[:, None]
+    points, lids = np.concatenate([points, middles]), np.c_[rim[:, ::-1], len(points) + hole]
+    skin, lid = (np.linalg.norm(facing(points, some), axis=1).sum() for some in (faces, lids))
+    return replace(part, points=points, faces=np.concatenate([faces, lids]), normals=None, two_sided=None) if lid < skin / 2 else None
+
+
+def follow(rest, posed):
+    """The part at rest with every point where the pose has it, or None if the faces are not the same ones. The points can be stored in another order, or be
+    split in other places: what counts is that the corners which share a place at rest still do."""
+    if len(rest.faces) != len(posed.faces):
+        return None
+    (points, faces), corners = rest.places, posed.points[posed.faces].reshape(-1, 3)
+    moved = np.empty_like(points)
+    moved[faces.ravel()] = corners
+    size = np.ptp(corners, 0).max()
+    return replace(posed, points=moved, faces=faces) if np.abs(moved[faces.ravel()] - corners).max() < 1e-5 * size else None
+
+
+def turned(rest, posed, exact):
+    """How a part moved, if it kept its shape: a turn and a shift."""
+    if posed is None:
+        return None
+    (a, b), used = (rest.places[0], posed.points), np.unique(rest.places[1])
+    a, b = a[used], b[used]
+    u, _, v = np.linalg.svd((a - a.mean(0)).T @ (b - b.mean(0)))
+    turn = (u @ np.diag([1, 1, np.sign(np.linalg.det(u @ v))]) @ v).T
+    shift = b.mean(0) - turn @ a.mean(0)
+    return (turn, shift) if np.abs(a @ turn.T + shift - b).max() < exact else None
+
+
+class Pose:
+    """The parts of a model in one pose, as solids where they can be measured, by the number each has in the rest model."""
+
+    def __init__(self, name, parts, rest=None, exact=0):
+        self.name, self.parts, self.solids, self.followed, self.moved = name, dict(parts), {}, {}, {}
+        for n, part in self.parts.items():
+            own = self.followed[n] = follow(rest.parts[n], part) if rest else part
+            self.moved[n] = turned(rest.parts[n], own, exact) if rest else None
+            if self.moved[n]:
+                if n in rest.solids:
+                    self.solids[n] = rest.solids[n].transform(np.c_[self.moved[n]])
+                continue
+            whole = closed_up(own or part)
+            solid = whole and measurable(whole)[0]
+            if solid:
+                self.solids[n] = solid
+        self.boxes, self.met = sight(self.solids)
+        self.box = dict(zip(self.solids, self.boxes))
+
+    @lru_cache(None)
+    def closed(self, n):
+        """The part with lids, and with its points and faces as at rest."""
+        return closed_up(self.followed[n])
+
+    def at(self, n, face, share):
+        """Where spots of a part are, by the face each is on and where on it, and the way its skin faces there."""
+        part = self.closed(n)
+        faces = part.faces[face]
+        return np.einsum("ij,ijk->ik", share, part.points[faces]), unit(facing(part.points, faces))
+
+    def still(self, pair, rest, exact):
+        """Whether two parts moved as one, so nothing between them changed."""
+        one, two = (self.moved[n] for n in pair)
+        if not (one and two):
+            return False
+        low, high = rest.box[pair[0]]
+        spots = low + np.vstack([np.zeros(3), np.diag(high - low)])
+        return np.abs(spots @ (one[0] - two[0]).T + one[1] - two[1]).max() < exact
+
+    @lru_cache(None)
+    def between(self, pair, least):
+        """How two parts meet, as in `contact`, and how much of the smaller one is inside the other. None where they are farther apart than `least`."""
+        one, two = (self.solids[n] for n in pair)
+        (low, high), (start, end) = (self.box[n] for n in pair)
+        if np.maximum(low - end, start - high).max() >= least or not (found := contact(one, two, least)):
+            return None
+        return found, (one ^ two).volume() / min(one.volume(), two.volume())
+
+
+def hidden_ends(rest, exact, least):
+    """Every flat side at rest that is inside other parts: its part, the part most of it is in, and on which faces its spots are and where on them."""
+    for n, solid in rest.solids.items():
+        for spots, ways, _ in ends(solid, least):
+            out, within = spots + ways * exact, {}
+            for m in np.flatnonzero((np.maximum(rest.boxes[:, 0] - out.max(0), out.min(0) - rest.boxes[:, 1]) < 0).all(1)):
+                m = list(rest.solids)[m]
+                within[m] = inside(out, rest.solids[m])
+            if within and np.any(list(within.values()), 0).mean() > 1 - SHOWS:
+                part = rest.closed(n)
+                faces = part.points[part.faces]
+                flat = np.linalg.norm(facing(part.points, part.faces), axis=1) > 0
+                places, face = nearest_face(spots, faces[flat])
+                face = np.flatnonzero(flat)[face]
+                a, b, c = faces[face].transpose(1, 0, 2)
+                across = np.cross(b - a, c - a)
+                share = np.stack([(np.cross(p - places, q - places) * across).sum(1) for p, q in ((b, c), (c, a), (a, b))], 1) / (across ** 2).sum(1)[:, None]
+                yield n, max(within, key=lambda m: within[m].sum()), spots, face, share
+
+
+def in_sight(pose, spots, ways, exact):
+    """Which of these spots on the skin can be seen from around the model."""
+    out = spots + ways * exact
+    far, looks = 2 * np.ptp(pose.boxes, (0, 1)).max(), [Camera(*view).axes()[:, 2] for view in VIEWS]
+    free = np.full(len(out), True)
+    for solid in pose.solids.values():  # these are not seen from anywhere, which is quicker to find this way
+        free[free] = ~inside(out[free], solid)
+    for n in np.flatnonzero(free):
+        free[n] = any(ways[n] @ look > 0.1 and not any(pose.met(out[n], look, far)) for look in looks)
+    return free
+
+
+class Over:
+    """Where parts lie over others at rest, to see in a pose where what was under a part comes out through it."""
+
+    def __init__(self, rest, whole, exact):
+        self.rest, self.whole, self.exact, self.near = rest, whole, exact, LOOSE * whole
+
+    @lru_cache(None)
+    def spots(self, n):
+        """Spots spread evenly over a part: the face each is on and where on it."""
+        part = self.rest.closed(n)
+        area = np.linalg.norm(facing(part.points, part.faces), axis=1) / 2
+        count = np.where(area > 0, np.ceil(area * (SPREAD / self.whole) ** 2), 0).astype(int)
+        face = np.repeat(np.arange(len(count)), count)
+        step = np.arange(len(face)) - np.repeat(np.cumsum(count) - count, count) + 0.5
+        u, v = np.sqrt(step * 0.7548776662 % 1), step * 0.5698402910 % 1
+        return face, np.stack([1 - u, u * (1 - v), u * v], 1)
+
+    def skin(self, solid, spots, ways, outward):
+        """Which spots have skin of a solid right in front of them, or right behind them, that faces the same way, and where it is."""
+        way = ways if outward else -ways
+        box = np.reshape(solid.bounding_box(), (2, 3))
+        sides = np.sort((box[:, None] - spots) / np.where(way, way, 1e-300), 0)  # where each way goes into the box and out again
+        found = []
+        for k in np.flatnonzero((np.maximum(sides[0].max(1), 0) <= sides[1].min(1)) & (sides[0].max(1) < self.near)):
+            hit = solid.ray_cast(tuple(spots[k] + self.exact * way[k]), tuple(spots[k] + self.near * way[k]))
+            if hit and np.dot(hit[0].normal, ways[k]) > 0.5:
+                found.append((k, hit[0].position))
+        return [np.array(some) for some in zip(*found)] if found else None
+
+    @lru_cache(None)
+    def under(self, n, by):
+        """The spots of a part that have another right under them at rest: the face each is on, where on it, and where the other is."""
+        face, share = self.spots(n)
+        found = self.skin(self.rest.solids[by], *self.rest.at(n, face, share), False)
+        return found and (face[found[0]], share[found[0]], found[1])
+
+    def comes_out(self, pose, n, by, least):
+        """Where a part that lies under another at rest is in front of it in a pose, and in sight: how far, both ends of that, and all such spots."""
+        if any(np.maximum(some.box[n][0] - some.box[by][1], some.box[by][0] - some.box[n][1]).max() > self.near for some in (self.rest, pose)):
+            return None
+        if not (known := self.under(n, by)):
+            return None
+        there, ways = pose.at(n, *known[:2])
+        if not (found := self.skin(pose.solids[by], there, ways, True)):
+            return None
+        some, there = found[0], there[found[0]]
+        places = nearest(there, corners(pose.solids[by]))
+        gap = np.linalg.norm(places - there, axis=1)
+        seen = gap > least
+        seen[seen] = in_sight(pose, places[seen], unit(places - there)[seen], self.exact)
+        if not seen.any():
+            return None
+        some, places, there, gap = some[seen], places[seen], there[seen], gap[seen]
+        most, face, share, old = gap.argmax(), *(what[some] for what in known)
+        spots = self.rest.at(n, face, share)[0]
+        return (gap[most], places[most], there[most], 0, places), (-np.linalg.norm(old[most] - spots[most]), old[most], spots[most], 1, spots)
+
+
+def across_poses(args, parts):
+    """What changes between the parts from the rest model to each pose."""
+    if args.near is not None:
+        raise Unreadable("--near does not work with --posed. All changes are listed, however far apart the parts are.")
+
+    def numbered(parts):
+        count = Counter()
+        for p in parts:
+            count[p.path[1:]] += 1
+            yield (p.path[1:], count[p.path[1:]]), p
+    if len(parts) < 2:
+        raise Unreadable("--posed compares parts with each other, and this model has only one.")
+    known, whole = {key: n for n, (key, _) in enumerate(numbered(parts))}, np.ptp(bounds(parts), 0).max()
+    least, exact, names, place = CHANGE * whole, 4 * EXACT * np.abs(bounds(parts)).max(), [p.title for p in parts], placed(parts)
+    rest, poses, about, changes = Pose("at rest", enumerate(parts)), [], [], {}
+    lost_track = {}
+    if len(rest.solids) < 2:
+        raise Unreadable(f"The surfaces of {listed(names)} are open or broken, so there is nothing to measure. See glopper tool file-summary.")
+    over = Over(rest, whole, exact)
+    hidden = list(hidden_ends(rest, exact, NEAR / 4 * whole))
+    for file, name in zip(args.posed, file_names(args.posed)):
+        found = dict(numbered(read([file], args.only)))
+        pose = Pose(name, ((known[key], p) for key, p in found.items() if key in known), rest, least / 100)
+        if missing := [names[n] for key, n in known.items() if key not in found]:
+            about.append(f"Not in {name}: {listed(missing)}.")
+        if len(found) + len(missing) > len(known):
+            about.append(f"Only in {name}: {listed(p.title for key, p in found.items() if key not in known)}.")
+        for what, some in (("Not measured", [n for n in pose.parts if n not in pose.solids or n not in rest.solids]), ("Only gaps and overlaps compared", [n for n in pose.parts if not pose.followed[n]])):
+            for n in some:
+                lost_track.setdefault((what, n), []).append(name)
+        both = [n for n in rest.solids if n in pose.solids]
+        moving = [pair for pair in combinations(both, 2) if not pose.still(pair, rest, least / 100)]
+        if not moving:
+            about.append((f"Nothing in {name} moved against anything else. A model with a skeleton is read as it stands, so save its poses with glopper tool poses --stills.", TROUBLE))
+
+        def note(kind, pair, size, *more):
+            changes.setdefault((kind, pair), []).append((size, name, *more))
+        for n, by, spots, face, share in hidden:
+            if n not in both or by not in both or not pose.followed[n]:
+                continue
+            there, ways = pose.at(n, face, share)
+            seen = in_sight(pose, there, ways, exact)
+            if seen.mean() > SHOWS:
+                near = nearest(there[seen], corners(pose.solids[by]))
+                gap = np.linalg.norm(near - there[seen], axis=1)
+                far, held = gap.argmax(), nearest(spots[:1], corners(rest.solids[by]))[0]
+                note(0, (n, by), seen.mean(), (gap[far], there[seen][far], near[far], 0, there[seen]), (-np.linalg.norm(held - spots[0]), spots[0], held, 1, spots),
+                     f"{seen.mean():.0%} of an end that is hidden at rest shows", f"{seen.mean():.0%}")
+        for pair in moving:
+            before, now = rest.between(pair, least), pose.between(pair, least)
+            sunk = now and now[1] > 1 - 1e-6 > (before[1] if before else 0)
+            out = [(found, by) for n, by in (pair, pair[::-1]) if not sunk and pose.followed[n] and (found := over.comes_out(pose, n, by, least))]
+            if out:
+                (found, old), n = max(out, key=lambda one: one[0][0][0])
+                which = ["first", "second"][::1 if n == pair[0] else -1]
+                note(1, pair, found[0], found, old, f"{which[0]} comes out through {which[1]}, up to {length(found[0], 2)}", length(found[0], 2))
+            elif before and not now:
+                one, two = (pose.solids[n] for n in pair)
+                gap = one.min_gap(two, 4 * whole)
+                note(2, pair, gap, contact(one, two, 1.01 * gap), before[0], f"{fact(gap, 0, '')} (at rest: {fact(*before[0][0:4:3], '')})", length(gap, 2))
+            elif now and now[0][0] < min(before[0][0] if before else 0, 0) - least:
+                (found, share), had = now, before[1] if before else 0
+                small = "first" if pose.solids[pair[0]].volume() < pose.solids[pair[1]].volume() else "second"
+                note(3 if sunk else 4, pair, share - had, found, before and before[0], f"{fact(*found[0:4:3], sunk and small)} (at rest: {fact(*before[0][0:4:3], '') if before else 'apart'})", length(-found[0], 2))
+        poses.append(pose)
+    shown = [(key, sorted(some, key=lambda one: -one[0])) for key, some in changes.items()]
+    shown = list(enumerate(sorted(shown, key=lambda one: (one[0][0], -one[1][0][0])), 1))
+    pages = in_rows(shown, WORST) or [[]]
+    start, stop = asked_pages(args.page, len(pages))
+
+    count = Counter(kind for _, ((kind, _), _) in shown)
+    says = [(0, "hidden end shows", "hidden ends show"), (1, "part comes out through another", "parts come out through others"), (2, "contact is lost", "contacts are lost"),
+            (3, "part goes wholly inside another", "parts go wholly inside another"), (4, "overlap is new or deeper", "overlaps are new or deeper")]
+    facts = [f"{listed(pose.name for pose in poses)} compared with the model at rest.",
+             (", ".join(f"{count[kind]} {one if count[kind] == 1 else more}" for kind, one, more in says if count[kind]) or "No contact is lost, new or deeper, and no hidden end shows") + ".",
+             f"Changes under {length(least, 2)} are left out. Joints and loose parts change on purpose, so judge each one by how it should move.", *about]
+    for what in ("Not measured", "Only gaps and overlaps compared"):
+        some = {}
+        for (which, n), where in lost_track.items():
+            if which == what:
+                some.setdefault(", ".join(where) if len(where) < len(poses) else "any pose", []).append(names[n])
+        why = "open or broken surface" if what == "Not measured" else "its triangles are not those of the model at rest"
+        facts += [f"{what} in {where} ({why}): {listed(which)}." for where, which in some.items()]
+    if len(pages) > 1:
+        facts.append(f"Page {start} of {len(pages)}." if start == stop else f"Pages {start} to {stop} of {len(pages)}.")
+    words = [f if isinstance(f, str) else f[0] for f in facts]
+    for number, ((_, (i, j)), ((_, name, found, _, said, _), *more)) in shown:
+        also = f" Also in {listed([f'{name} ({short})' for _, name, *_, short in more], 6)}." if more else ""
+        words.append(f"{number}. {names[i]} + {names[j]} in {name}: {said}, near {place((found[1] + found[2]) / 2)}.{also}")
+
+    def drawn(number):
+        rows, by_name = [], {pose.name: pose for pose in poses}
+
+        def row(one):
+            number, ((kind, pair), ((_, name, found, before, said, _), *_)) = one
+            pose = by_name[name]
+            tile, cut, camera, squares = close_ups([pose.parts[n] for n in pair], found, whole, wide=max(3 * np.ptp(found[4], 0).max(), 8 * found[0], whole / 10) if kind == 1 else None)
+            before = before or contact(*(rest.solids[n] for n in pair), 4 * whole)
+            old, old_cut, *_ = close_ups([rest.parts[n] for n in pair], before, whole, like=((camera.yaw, camera.elevation, camera.height), cut.info["tall"]))
+            return [(old, f"{number}. {names[pair[0]]} + {names[pair[1]]} at rest"), (old_cut, "Cut at rest"), (tile, f"In {name}"), (cut, f"{said[0].upper()}{said[1:]}. {squares}")]
+        with ThreadPoolExecutor(4) as pool:
+            rows = list(pool.map(row, pages[number - 1]))
+        notes = [*facts, "Each change is drawn at rest and then in the pose where it is largest, from the same side. The first part named is blue, the second is orange, and dark shading marks overlap."] if rows else facts
+        return page("Part contacts across poses", notes, rows)
+    return drawn(start) if start == stop else ((f"-{n}", drawn(n)) for n in range(start, stop + 1)), "\n".join(words), True
+
+
+def asked_pages(text, last):
+    """The first and the last page that somebody asks for."""
+    asked = re.fullmatch(r"(\d+)(?:-(\d+))?", str(text))
+    start, stop = (int(asked[1]), int(asked[2] or asked[1])) if asked else (0, 0)
+    if not asked or stop < start:
+        raise Unreadable("Write one page after --page, such as 6, or several, such as 6-12.")
+    if not (start and stop <= last):
+        raise Unreadable(f"There is no page {stop if start else start}. The last one is {last}.")
+    return start, stop
+
+
 def part_contacts(args, parts):
+    if args.posed:
+        return across_poses(args, parts)
     if len(parts) == 1:
         parts = separate(parts[0])
     if len(parts) < 2:
@@ -502,12 +828,7 @@ def part_contacts(args, parts):
     large = len(shown) - len(same) if len(same) > PAIRS else len(shown)
     numbered = list(enumerate(shown, 1))
     pages = [*in_rows(numbered[:large], PAIRS), *in_rows(numbered[large:], SMALL)] or [[]]
-    asked = re.fullmatch(r"(\d+)(?:-(\d+))?", str(args.page))
-    start, stop = (int(asked[1]), int(asked[2] or asked[1])) if asked else (0, 0)
-    if not asked or stop < start:
-        raise Unreadable("Write one page after --page, such as 6, or several, such as 6-12.")
-    if not (start and stop <= len(pages)):
-        raise Unreadable(f"There is no page {stop if start else start}. The last one is {len(pages)}.")
+    start, stop = asked_pages(args.page, len(pages))
 
     def called(some):
         """The names of a piece: a part whose shapes are all in it once, and otherwise each shape."""
@@ -580,5 +901,6 @@ def part_contacts(args, parts):
 if __name__ == "__main__":
     ap = command(__doc__)
     ap.add_argument("--near", type=float, metavar="METERS", help="skip pairs farther apart than this (default: one hundredth of the model's longest side)")
+    ap.add_argument("--posed", type=Path, nargs="+", default=[], metavar="POSE.glb", help="compare the model with these poses of it, each saved as a still model with the same part names, and list what changed between its parts")
     ap.add_argument("--page", default="1", metavar="PAGE", help="which page of contacts to list and draw, or several at once, such as 6-12. Several are saved as contacts-6.png, contacts-7.png and so on")
     run(part_contacts, ap)

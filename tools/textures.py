@@ -127,7 +127,8 @@ class Map:
 class Material:
     """What a surface is made of, with everything glTF says when the file does not."""
 
-    def __init__(self, file, about):
+    def __init__(self, file, about, lost=None):
+        """`lost` takes a sentence for every map that cannot be read. Without it, the first one is refused."""
         about, base = about or {}, (about or {}).get("pbrMetallicRoughness", {})
         extra = about.get("extensions", {})
         self.name = about.get("name") or ("Unnamed material" if about else "No material")
@@ -137,8 +138,16 @@ class Material:
         self.unlit = "KHR_materials_unlit" in extra
         uses = {"color": base.get("baseColorTexture"), "bumps": about.get("normalTexture"), "rough": base.get("metallicRoughnessTexture"),
                 "shade": about.get("occlusionTexture"), "glow": about.get("emissiveTexture")}
-        self.maps = {what: read_map(file, use, what) for what, use in uses.items() if use}
-        self.pictures = {what: file.json["textures"][use["index"]].get("source") for what, use in uses.items() if use}
+        self.maps = {}
+        for what, use in uses.items():
+            try:
+                if use:
+                    self.maps[what] = read_map(file, use, what)
+            except Unreadable as e:
+                if lost is None:
+                    raise
+                lost.append(f"{self.name}: {e}")
+        self.pictures = {what: file.json["textures"][uses[what]["index"]]["source"] for what in self.maps}
         self.left_out = sorted(e.removeprefix("KHR_materials_") for e in extra.keys() - DRAWN)
 
     @property
@@ -259,8 +268,8 @@ def laid(corners, uv):
     return Laid(np.where(whole, np.sqrt(np.abs(turned)), 0), np.where(whole, np.minimum(most ** 2 / np.maximum(np.abs(turned), 1e-300), 1e3), 1), whole & (turned > 0), double / 2)
 
 
-def surfaces(parts):
-    """Every surface of these parts, with one Material for all that share it."""
+def surfaces(parts, lost=None):
+    """Every surface of these parts, with one Material for all that share it. For `lost` see there."""
     found, known = [], {}
     for part in parts:
         first = 0
@@ -268,7 +277,7 @@ def surfaces(parts):
             key = id(part.file), stored.get("material")
             if key not in known:
                 try:
-                    known[key] = Material(part.file, part.materials[number])
+                    known[key] = Material(part.file, part.materials[number], lost)
                 except (KeyError, IndexError, TypeError) as e:
                     raise Unreadable(f"{part.file.path.name} is damaged: {e!r}.") from None
             if len(faces):

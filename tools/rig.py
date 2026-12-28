@@ -98,9 +98,9 @@ class Pose:
 
 
 class Rig:
-    def __init__(self, path, lines=None):
-        """`lines` says for some joints which way they point, where the file alone gives a poor answer."""
-        self.file = File(path)
+    def __init__(self, file, lines=None):
+        """`file` is a path, or a File that was read. `lines` says for some joints which way they point, where the file alone gives a poor answer."""
+        self.file = file if isinstance(file, File) else File(file)
         self.doc, self.nodes = self.file.json, self.file.json.get("nodes", [])
         self.clips = {}
         for number, clip in enumerate(self.doc.get("animations", ()), 1):
@@ -304,6 +304,17 @@ def doubts(file):
             said.append(f"{part.title}: the weights of {many(int(uneven), 'point')} do not add up to 1. They are evened out here, but other programs may move these points differently.")
         if bent > 1e-3 * size and not part.file.shapes_on(part.node):
             said.append(f"{part.title}: saved in another pose than its skeleton was fitted in. Points are up to {length(bent)} away from there. Turns count from the saved pose.")
+    return said
+
+
+def rigged(file):
+    """What a file holds to move its model with, a sentence for each. One about a skeleton comes first."""
+    rig, joints = Rig(file), len({joint for skin in file.json.get("skins", ()) for joint in skin["joints"]})
+    held = [file.held(part.node, surface) for part in file.parts for surface, _ in part.surfaces]
+    most = max((int((some[2] > 0).sum(1).max(initial=0)) for some in held if some), default=0)
+    said = [f"The file has a skeleton with {many(joints, 'joint')}{f', at most {most} on one point' if most else ''}."] if joints else []
+    said += [f"{'Clips' if len(rig.clips) > 1 else 'Clip'}: {listed(f'{name} ({rig.lasts(name):.2f} s)' for name in rig.clips)}."] if rig.clips else []
+    said += [f"Face or body {'shapes' if len(rig.shapes) > 1 else 'shape'}: {listed(rig.shapes)}."] if rig.shapes else []
     return said
 
 

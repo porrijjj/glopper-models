@@ -9,13 +9,28 @@ Reading a turnaround sheet is like walking in a full circle around a statue with
 - **Added custom angles:** any extra angle chosen for a closer look appears right at the top.
 - **Black silhouettes:** flat shadow outlines along the bottom that make lopsided edges or awkward gaps jump out.
 - **Red warning patches:** any surface pointing the wrong way lights up in bright red.
+- **Triangles:** an optional view draws the sides of every triangle over a paler surface, to see where a game mesh spends them.
 - **Per-part colors:** an optional color view gives each part its own color with a key at the top so spots where one part pokes through another stand out.
 
 ![A close-up turnaround view highlights a flipped cheek patch and the inside of an open belly hole in bright red.](turnaround-flipped-closeup.png)
 
+## Triangles and two-sided sheets
+
+On a game mesh you can draw the triangles over the surface, on the full sheet and on close-ups. The lines grow fainter where triangles are tiny, so the form still shows; zoom in there to tell them apart.
+
+![Triangle lines over a chest: long ones on its flat sides and many small ones on the cloth over the lid.](turnaround-triangles.png)
+
+Cloth, hair cards and other open sheets are often marked two-sided, so a game draws them from behind too. Their back is then plain gray, lit like a front. A face in the sheet that is turned against the others is still red from the side where it is wrong. Without the mark the whole back is red, because a game would not draw it.
+
+![A sheet of cloth three times: one-sided with a red back, two-sided with a plain back, and two-sided with one flipped face in red.](turnaround-two-sided.png)
+
 ## Shaded hollows and two lights on close-ups
 
 Every clay render automatically darkens places where nearby clay closes a surface in. Hollows like a nostril read as deep openings, and a part standing just off the body reads as separate, while flat and bulging clay keeps its normal tone. Very wide hollows stay light in the middle, and sheets made before this shading was added will not match new ones tone for tone.
+
+On the large triangles of a game mesh, this darkening can change from one triangle to the next. Streaks near a cuff or a line down a button can then look like bad shading, though the mesh is fine. To judge the shading itself, leave the darkening out with `--no-hollows`: all light and dark then comes from the mesh, so a streak that stays is a real one.
+
+![A boot below its cuff, twice. With darkened hollows there are streaks under the cuff, and without them the same mesh is smooth.](turnaround-no-hollows.png)
 
 When you zoom in on a close-up region at chosen angles, each angle is drawn twice: once lit from the left and once lit from the right. A single light can hide a bump or make a shallow dip look the wrong way round. Seeing both lights shows the true shape, and a form that appears under only one light is still really there.
 

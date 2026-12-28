@@ -48,6 +48,8 @@ The map says what was looked at. It doesn't say that it looks good, and a map wi
 
 Every pose can be saved as a plain model that stands still, with its textures. All the other tools can open it, so a bent knee can be sliced, measured or drawn with its textures like any other model.
 
+To find a knee that comes out through its trousers, give the model and its saved poses to Part contacts with `--posed`.
+
 ## What it misses
 
 - It moves the skin exactly as the file says. Extra features a game adds while it runs, such as muscles, cloth or a foot that finds the ground, are not there.

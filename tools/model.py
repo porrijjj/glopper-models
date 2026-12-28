@@ -39,6 +39,7 @@ class Part:
     path: tuple = ()                               # their names in the file
     title: str = ""                                # what every tool calls it, which names it again
     among: int = 0                                 # how many parts the model has
+    two_sided: np.ndarray = None                   # (m,), which faces have a material marked two-sided
     file: "File" = None                            # where it was read from
     surfaces: list = field(default_factory=list)   # for each material, what the file says about its faces, and the rows of the stored points at their corners
 
@@ -65,6 +66,26 @@ class Part:
     def welded(self):
         """The same as `places`, with only whole faces."""
         return self.places[0], self.places[1][self.whole]
+
+    @cached_property
+    def fine_behind(self):
+        """Which faces are fine to see from behind: marked two-sided, on a surface that is open, and turned the way most of that surface is."""
+        fine, (points, faces) = np.zeros(len(self.faces), bool), self.welded
+        if self.two_sided is None or not self.two_sided.any():
+            return fine
+        ends = np.stack([faces, np.roll(faces, -1, 1)], 2).reshape(-1, 2)
+        edge, count = np.unique(ends.min(1) * len(points) + ends.max(1), return_inverse=True, return_counts=True)[1:]
+        order = np.argsort(edge, kind="stable")
+        pairs = order[(count == 2)[edge[order]]].reshape(-1, 2)
+        sheet = joined(len(faces), pairs // 3)
+        alike = joined(len(faces), pairs[ends[pairs[:, 0], 0] != ends[pairs[:, 1], 0]] // 3)
+        area = np.bincount(alike, np.linalg.norm(facing(points, faces), axis=1), len(faces))
+        groups, most = np.unique(alike), np.zeros(len(faces), int)
+        groups = groups[np.argsort(area[groups], kind="stable")]
+        most[sheet[groups]] = groups  # the largest is last, so it stays
+        is_open = np.bincount(np.repeat(sheet, 3), count[edge] != 2, len(faces)) > 0
+        fine[self.whole] = is_open[sheet] & (alike == most[sheet])
+        return fine & self.two_sided
 
     @cached_property
     def shading(self):
@@ -177,6 +198,19 @@ class File:
             return now
         return now @ self._values(skin["inverseBindMatrices"])[:len(now)].reshape(-1, 4, 4).transpose(0, 2, 1)
 
+    def carried(self, number, surface):
+        """How the joints together move each point of a surface, as the first three rows of its matrix. None where no skeleton holds it."""
+        held = self.held(number, surface)
+        if held is None:
+            return None
+        _, joints, much = held
+        moves = self.moves(number)
+        total, blend = much.sum(1), np.zeros((len(much), 3, 4))
+        for joint, share in zip(joints.T, (much / np.where(total > 0, total, 1)[:, None]).T):
+            blend += share[:, None, None] * moves[joint, :3]
+        blend[total <= 0] = np.eye(3, 4)  # no joint holds it, so it stays
+        return blend
+
     def shapes_on(self, number):
         """How far each face or body shape of a node is on, or nothing where none is."""
         node = self.json["nodes"][number]
@@ -194,19 +228,13 @@ class File:
                     values[:, :3] += much * self._values(shape[what])
         if n is not None:
             n[~np.isfinite(n).all(1)] = 0
-        held = self.held(number, surface)
-        if held is None:
+        blend = self.carried(number, surface)
+        if blend is None:
             place = self.world(number)
             turn, flip = place[:3, :3], np.sign(np.linalg.det(place[:3, :3]))
             p = p @ turn.T + place[:3, 3]
             n = None if n is None else unit(n @ np.linalg.inv(turn))  # so they still stand off the surface, however the part is scaled
             return p, n, None if t is None else np.c_[unit(t[:, :3] @ turn.T), t[:, 3] * flip]
-        _, joints, much = held
-        moves = self.moves(number)
-        total, blend = much.sum(1), np.zeros((len(p), 3, 4))
-        for joint, share in zip(joints.T, (much / np.where(total > 0, total, 1)[:, None]).T):
-            blend += share[:, None, None] * moves[joint, :3]
-        blend[total <= 0] = np.eye(3, 4)  # no joint holds it, so it stays
         turn = blend[..., :3]
         p = np.einsum("nij,nj->ni", turn, p) + blend[..., 3]
         if n is not None:
@@ -236,7 +264,7 @@ class File:
     def _part(self, above, mesh):
         number, name = above[-1]
         place = np.eye(4) if any(self.held(number, surface) for surface in mesh["primitives"]) else self.world(number)
-        part, points, faces, normals = Part(name, None, None, node=number, matrix=place, above=above, file=self), [], [], []
+        part, points, faces, normals, both = Part(name, None, None, node=number, matrix=place, above=above, file=self), [], [], [], []
         if not np.linalg.det(place[:3, :3]):
             raise Unreadable(f"{name} is scaled to zero and has no volume.")
         for surface in mesh["primitives"]:
@@ -253,10 +281,11 @@ class File:
             faces.append(f + sum(map(len, points)))
             points.append(p)
             part.materials.append(self.json["materials"][surface["material"]] if "material" in surface else None)
+            both.append(np.full(len(f), bool((part.materials[-1] or {}).get("doubleSided"))))
             part.surfaces.append((surface, f))
             part.painted |= any(a.startswith("COLOR_") for a in has)
         part.points, part.faces, normals = map(np.concatenate, (points, faces, normals))
-        part.normals = None if np.isnan(normals).all() else normals
+        part.normals, part.two_sided = None if np.isnan(normals).all() else normals, np.concatenate(both)
         return part
 
 

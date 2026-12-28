@@ -277,14 +277,17 @@
     {
       "id": "turnaround-sheet",
       "name": "Turnaround sheet",
-      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red and optional per-part colors. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
+      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. With --no-hollows, only the mesh's own shading shows. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
       "files": [
         { "path": "explained/turnaround-sheet.md", "name": "How it works" },
         { "path": "explained/turnaround-penguin.png", "name": "Full turnaround sheet" },
         { "path": "explained/turnaround-flipped-closeup.png", "name": "Flipped faces in red" },
+        { "path": "explained/turnaround-triangles.png", "name": "Triangles over the surface" },
+        { "path": "explained/turnaround-two-sided.png", "name": "One-sided, two-sided and flipped" },
+        { "path": "explained/turnaround-no-hollows.png", "name": "Shading with and without darkened hollows" },
         { "path": "explained/turnaround-two-lights.png", "name": "Close-up lit from left and right" },
         { "path": "explained/turnaround-reference.png", "name": "Reference beside earlier and newest rounds" }
       ],
@@ -328,7 +331,7 @@
       "name": "Reference overlay",
       "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. Use it to find a picture's camera for any tool, to compare outlines and inner lines on one exact design, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out match.png",
       "files": [
         { "path": "explained/reference-overlay.md", "name": "How it works" },
@@ -342,7 +345,7 @@
       "name": "Picture on clay",
       "use": "Lays one or more reference pictures onto the clay from their own cameras (using the same marks file or manual camera as Reference overlay) and turns the clay, showing bare clay beside the colored clay at every angle; only clay the picture can see gets color. Use it only after inspecting bare clay, to separate missing color from wrong shape when gray clay makes a face or form feel off; it never confirms a shape, because a picture's shadows and lines can hide wrong clay. Choose Reference overlay to compare outlines and inner lines, or Depth map to look for interior volume faults.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out picture-on-clay.png",
       "files": [
         { "path": "explained/picture-on-clay.md", "name": "How it works" },
@@ -356,7 +359,7 @@
       "name": "Shape comparison",
       "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; to find a picture's camera first, use Reference overlay.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --yaw 90 --out shape.png",
       "files": [
         { "path": "explained/shape-comparison.md", "name": "How it works" },
@@ -371,7 +374,7 @@
       "name": "Depth map",
       "use": "Compares depth guessed from one reference picture with the model's depth from the same camera (accepting the same --marks camera match or manual angles as Reference overlay), coloring where large and small forms stick out or sink in too far relative to nearby clay. Use it as a hint to spot interior volume faults an outline misses, then inspect them by eye from another angle.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "tags": ["turnaround-views", "angled-views", "single-view"],
       "args": "MODEL.glb --reference PICTURE --yaw 0 --depth DEPTH_PICTURE --out depth-front.png",
       "files": [
@@ -387,7 +390,7 @@
       "name": "Cross sections",
       "use": "Slices through the model at chosen planes and draws each cut at one scale with one color per part. Use it to inspect wall thickness, hidden overlaps and gaps between neighboring parts.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --out sections.png",
       "files": [
         { "path": "explained/cross-sections.md", "name": "How it works" },
@@ -401,7 +404,7 @@
       "name": "Join parts",
       "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "tags": ["multi-part"],
       "args": "PART.glb OTHER.glb --out WHOLE.glb",
       "files": [
@@ -413,14 +416,15 @@
     {
       "id": "part-contacts",
       "name": "Part contacts",
-      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
+      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. With --posed, it compares the model with poses of it and shows what changed: hidden ends that show, parts that come out through others, contacts that are lost and overlaps that are new or deeper. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh", "rig", "lod"],
       "args": "MODEL.glb --out contacts.png",
       "files": [
         { "path": "explained/part-contacts.md", "name": "How it works" },
         { "path": "explained/contacts-penguin.png", "name": "Contacts up close and cut open" },
-        { "path": "explained/contacts-colors.png", "name": "One color per part" }
+        { "path": "explained/contacts-colors.png", "name": "One color per part" },
+        { "path": "explained/contacts-poses.png", "name": "Changes from rest to a pose" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/part_contacts.py"]
     },
@@ -429,7 +433,7 @@
       "name": "Turned part",
       "use": "Turns named parts around a pin and shows them at rest and turned, with close-ups and slices where free clay cuts a neighbor or a buried flat end pulls out, giving the first angle (exact when parts are apart at rest), how deep and where. Use it before rigging to find how far a joint can go and whether a part jams, cuts a neighbor or opens a gap; it can also draw a rough bend on one continuous surface (such as an arm or neck) only to look at, measuring nothing. It never changes the model and leaves the verdict to the reviewer; for contacts at rest, use Part contacts.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --turn PART --pin PIN --by DEGREES --out turned.png",
       "files": [
         { "path": "explained/turned-part.md", "name": "How it works" },
@@ -440,16 +444,31 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/turned_part.py"]
     },
     {
+      "id": "sharp-edges",
+      "name": "Smooth and sharp edges",
+      "use": "Sets which edges of a model look smooth and which look sharp, by angle and by lines or boxes you name, and saves the result in a new file without moving a point. Edges already set in the file stay as they are unless you ask to replace them, and the tool reports what changed. Use it on a game mesh once its shape is right, then inspect the new file in light from both sides.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "args": "MODEL.glb --angle DEGREES --out NEW.glb",
+      "files": [
+        { "path": "explained/sharp-edges.md", "name": "How it works" },
+        { "path": "explained/edges-chest.png", "name": "Smooth all over, by angle and by hand" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/sharp_edges.py"]
+    },
+    {
       "id": "file-summary",
       "name": "File summary",
-      "use": "Reads the model file to report dimensions, triangle count, parts, surface closure, crossing faces, shading normals and clay material, marking problem spots in red on a render. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count.",
+      "use": "Reads the model file to report dimensions, triangle count, surface closure, crossing faces, shading normals and materials, marking problem spots in red on a render, and lists every part with its middle and size, ready to aim a close-up. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. From the Game mesh on, name the stage with --stage: openings are then places to look at and no faults, and from Materials on it lists every material with its maps and what is missing. It also names a skeleton, clips and shapes wherever the file has them, and what is broken about them.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh", "surface", "rig", "lod"],
       "args": "MODEL.glb --out summary.png",
       "files": [
         { "path": "explained/file-summary.md", "name": "How it works" },
         { "path": "explained/summary-clean.png", "name": "Clean summary" },
-        { "path": "explained/summary-faulty.png", "name": "Faulty summary" }
+        { "path": "explained/summary-faulty.png", "name": "Faulty summary" },
+        { "path": "explained/summary-game-mesh.png", "name": "Openings of a game mesh" },
+        { "path": "explained/summary-materials.png", "name": "Materials and missing maps" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/file_summary.py"]
     }

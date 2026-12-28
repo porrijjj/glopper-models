@@ -23,8 +23,10 @@ When an arm joins a body or a head sits on a neck as one surface, the tool can b
 
 ## What turned part cannot decide or catch
 
+- **Open meshes do not bend:** the rough bend needs a closed surface and says which part is open. A bent pose saved as a model of its own can still be viewed in any other tool.
 - **Preview only:** it never changes the model or decides whether a contact is right; the reviewer weighs every cut against the reference and how the asset moves.
 - **Thin cuts, small ends and coarse round parts:** cuts thinner than the two sizes named at the top can be missed (1/1000 of the turning part's size between drawn angles, and three times that beside clay that overlaps or touches at rest). A buried end thinner than that larger size, rounded, or open for less than a degree can be missed too, and where only a narrow strip of an end comes out, a strip narrower than about a thirtieth of the end can still be missed or reported a degree or two late. Very coarse round parts can also show small cuts at their flat faces, which really stick out.
+- **A wrong axis:** a pin far beside what turns gets a red warning, but the tool cannot know which way a joint should turn. With a wrong axis every number on the page is about a turn that never happens. Look at the top row first: the drawn line has to run along the bar or shaft that the joint turns on.
 - **Pin shapes:** a part named as the pin must be round and straight (pin, disc, shaft or ring) and reach at least about halfway around its line (170°): half rings and hooks work, while balls and curved plates that reach less are refused.
 - **Extra cut spots:** if the same two parts cut in more than two spots on one turn, a third spot that is neither first nor deepest is not listed.
 - **Broken parts stay unmeasured:** parts with an open, broken or inside-out surface are named in red first and skipped, never called clean. "No cut found" covers only measured parts.
