@@ -6,7 +6,7 @@ Read `references.md` for **Reference set** rules and `making.md` for shared shap
 
 ## What belongs
 
-Sculpt forms that catch light or change an edge at the closest camera distance in the description (play or cutscenes): lid folds, lip edges and corners, nostril rims, ear folds, knuckles, finger joints, nails and visible tendons; cloth folds, hems and collars; hair and fur shaped into locks and clumps; rounded edges, surface seams, steps and visible screws; bark ridges and leaf clumps.
+The table "What belongs in a Blockout" in `making.md` shows which forms wait for this stage. Sculpt forms that catch light or change an edge at the closest camera distance in the description (play or cutscenes): lid folds, lip edges and corners, nostril rims, ear folds, knuckles, finger joints, nails and visible tendons; cloth folds, wrinkles, hems, piping and collars; treads and belt holes; hair and fur shaped into locks and clumps; rounded edges, surface seams, steps and visible screws; bark ridges and leaf clumps.
 
 Keep a detail only if it changes the outline, fit, bend or light at that distance; fine detail waits for Materials: skin pores, fine skin lines, fabric weave, stitching, scratches, wood grain and anything painted.
 

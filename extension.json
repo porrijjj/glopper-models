@@ -37,7 +37,7 @@
       "id": "blockout",
       "name": "Blockout",
       "goal": "Match the silhouette and distribution of volume through the turn.",
-      "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures, decoration or fine surface detail; forms that carry likeness at the closest camera distance belong in Blockout.",
+      "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures or decoration. Only the big shapes that set outline and volume, what something fits against and the features of a close face are there; treads, wrinkles, single locks and other smaller forms wait for Refinement.",
       "holds": "one",
       "requires": ["reference-set"]
     },
@@ -183,7 +183,7 @@
     {
       "id": "neutral-pose",
       "name": "Neutral pose",
-      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
+      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it, or the design's own picture shows it clean and made for modeling. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
       "types": ["skeletal-mesh"],
       "stages": ["blockout", "mesh"],
       "on": ["whole", "part"],
@@ -197,7 +197,7 @@
     {
       "id": "looks-like-reference",
       "name": "Looks like the reference",
-      "proves": "The model shows what the user asked for and matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view. In a Game mesh, only relief on its bake list may be missing. In Materials, color, pattern and surface match too, once the light in the pictures is left out.",
+      "proves": "The model shows what the user asked for and matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view. In a Blockout, only its big shapes count, and smaller forms that belong in Refinement are a fault. In a Game mesh, only relief on its bake list may be missing. In Materials, color, pattern and surface match too, once the light in the pictures is left out.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh", "surface"],
       "on": ["whole", "part"],

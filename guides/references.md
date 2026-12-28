@@ -104,7 +104,7 @@ A generated picture can look convincing and still be unbuildable. Do this for ev
 Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
 
 - First, every picture's role and the camera angle of every view reviewers compare against (estimated by eye is enough); reviewers read these alone first.
-- The pose each design picture shows, so nobody copies it: every skeletal mesh is built in the "Neutral pose" of `making.md`.
+- The pose each design picture shows. Every skeletal mesh is built in the "Neutral pose" of `making.md`: a picture that already shows it can be matched directly, any other only in shape.
 - A short part table so gaps show at a glance:
 
   | Part | Construction pictures | Study pictures | Still a guess |
