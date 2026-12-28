@@ -183,7 +183,7 @@
     {
       "id": "neutral-pose",
       "name": "Neutral pose",
-      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out from the body in an A, elbows and knees very slightly bent, hands open with the fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
+      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
       "types": ["skeletal-mesh"],
       "stages": ["blockout", "mesh"],
       "on": ["whole", "part"],
@@ -191,7 +191,7 @@
       "evidence": true,
       "files": [
         { "path": "explained/neutral-pose.md", "name": "How it works" },
-        { "path": "explained/pose-neutral-and-copied.png", "name": "Neutral and copied from a picture" }
+        { "path": "explained/pose-neutral-and-copied.png", "name": "Neutral vs posed like the picture" }
       ]
     },
     {

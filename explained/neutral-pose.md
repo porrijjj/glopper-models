@@ -1,4 +1,4 @@
-A paper doll has its arms and legs spread so that any clothes fit. A game character waits in a pose like that too. Every wave, jump and grip starts from there.
+A paper doll has its arms and legs spread so any clothes fit. A game character waits in a pose like that too. Every wave, jump and grip starts from there.
 
 ![On the left the figure stands straight with its arms out, open hands and the staff beside it. On the right it has a turned head, arms at the body, one foot turned out and a fist around the staff.](pose-neutral-and-copied.png)
 

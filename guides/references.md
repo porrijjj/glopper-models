@@ -104,7 +104,7 @@ A generated picture can look convincing and still be unbuildable. Do this for ev
 Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
 
 - First, every picture's role and the camera angle of every view reviewers compare against (estimated by eye is enough); reviewers read these alone first.
-- The pose each picture of the design shows, so nobody copies it: a skeletal mesh is built in the "Neutral pose" of `making.md`.
+- The pose each design picture shows, so nobody copies it: every skeletal mesh is built in the "Neutral pose" of `making.md`.
 - A short part table so gaps show at a glance:
 
   | Part | Construction pictures | Study pictures | Still a guess |
@@ -131,7 +131,7 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 - Does a moving model have extreme-movement pictures? Never fail a set because one joint or pose is unshown.
 - Do each file's tools and sources (`glopper file PATH`) and `notes.md` match the pictures, roles and camera angles included? Setting a picture aside on purpose is fine unless too little remains.
 
-**Require changes** when a fault, a wrong role or camera angle included, would cause a maker to model the wrong shape or invent one. For each, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
+**Require changes** when any fault (including a wrong role or camera angle) would cause a maker to model the wrong shape or invent one. For each, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
 
 **Approve with notes** when a slip would not. Write its correction in the review: the next maker reads it under "Previous approved steps" and follows it. `notes.md` is corrected whenever Reference is next handed in, with no new round for the slip alone.
 
