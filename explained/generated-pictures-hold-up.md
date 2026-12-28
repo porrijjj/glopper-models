@@ -13,6 +13,7 @@ They show how such a thing really looks and works: where a strap ends, how a sol
 - **Same side, same size:** put each generated picture beside real ones that show the same side, one part at a time: hair, hands, boots, face.
 - **Follow things from start to end:** a strap, a lock of hair, a fold. Does it begin and end somewhere, as in the real one?
 - **Say it in plain words:** "The hair is painted as fine lines, with no locks", and what was done about it. The picture was fixed, replaced, or used only for the big shape.
+- **Say what each picture is good for:** the same picture can be right for the width of a face and wrong for its curls.
 
 ## No generated pictures?
 

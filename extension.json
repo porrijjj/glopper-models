@@ -169,7 +169,7 @@
     {
       "id": "generated-pictures-hold-up",
       "name": "Generated pictures hold up against real ones",
-      "proves": "Every generated or AI-edited picture the model is shaped from stands beside real pictures of the same thing, from the same side and at the same size, part by part. What looks off is said in plain words, with what was done about it: fixed, replaced or used for the mass only. What is left looks no less real or buildable than the real ones, while the design stays what the user asked for. If no picture is generated or edited, the result says so in one line.",
+      "proves": "Every generated or AI-edited picture the model is shaped from stands beside real pictures of the same thing, from the same side and at the same size, part by part. What looks off is said in plain words, with what was done about it (fixed, replaced or used for the mass only) and what each picture may be used for. What is left looks no less real or buildable than the real ones, while the design stays what the user asked for. If no picture is generated or edited, the result says so in one line.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],

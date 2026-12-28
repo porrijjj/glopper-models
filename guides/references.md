@@ -62,7 +62,7 @@ Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (re
     | --- | --- | --- | --- |
     | Boots | `front.png`: front, outside | `boot-back.jpg`, `boot-sole.jpg` | Heel as high as the toe cap |
 
-    Run `glopper hand-in --stage reference`, passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info`. Pictures of one part go here too; never give a part its own Reference stage, or its later steps would list only those pictures without the whole asset's proportion views.
+    Run `glopper hand-in --stage reference`, passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info` ("unknown" is fine when nobody knows what made a picture the user gave). Pictures of one part go here too; never give a part its own Reference stage, or its later steps would list only those pictures without the whole asset's proportion views.
 
     To add or change a picture or `notes.md` later, hand in all Reference files again. Re-approving Reference marks every approved Blockout (and then Refinement) "Changed" for re-approval (`start.md`), so gather close pictures before Blockout where you can.
 
@@ -85,8 +85,13 @@ A generated picture can look convincing and still show something that does not e
    - **Loose ends:** locks, folds or straps begin or end nowhere, merge into each other, or change sides on the way.
    - **A repeating pattern:** the same curl, fold or plate again and again.
    - **Views that disagree:** different numbers, sizes or flow of the same parts from each side.
-3. **Do something about it.** A picture with such a fault, or one that looks worse or harder to build than the real ones, is no **Construction** view of that part. Fix it, replace it, or use it for the mass only and write the rest down as chosen guesses. A picture the user gave stays, whatever its faults; say how to shape them.
-4. **Hand in the comparison.** Attach the pairs, write in `notes.md` for each generated picture what looked off and what you did, and record `generated-pictures-hold-up` with the pairs as evidence. Without generated pictures, the result says so in one line.
+3. **Hold front and side views against the user's angled picture** when they were made from it, such as for a close-up face. The far eyebrow or eye must not show in the side view; if it does, it is not a true side view. Then see whether both views together give the user's picture:
+   - Bring all three to the same size, so that the height from the eyes to the chin is equal.
+   - Measure from the middle between the ears. The front view gives how far each eye, the nose tip, the lips and the chin sit to the side, and the side view how far forward. Count both toward the side the face looks to in the user's picture.
+   - With the head turned by an angle, each point lands at *sideways × cos(angle) + forward × sin(angle)* from the middle between the ears. An angle estimated by eye is enough to start.
+   - Compare that with the user's picture. Where they differ, the user's picture wins: write the corrected width or depth in `notes.md`.
+4. **Do something about it.** A picture with such a fault, or one that looks worse or harder to build than the real ones, is no **Construction** view of that part. Fix it, replace it, or use it for the mass only and write the rest down as chosen guesses. A picture the user gave stays, whatever its faults; say how to shape them.
+5. **Hand in the comparison.** Attach the pairs and write in `notes.md` for each generated picture what looked off, what you did, and what it may be used for, part by part. One picture can be right for the widths of a face and only good for the mass of its hair. Then record `generated-pictures-hold-up` with the pairs as evidence. Without generated pictures, the result says so in one line.
 
 ## Review references
 
@@ -97,7 +102,7 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 - Are guesses chosen, believable, concrete enough to model from, and consistent with each other and the visible outline?
 - Go down the table of parts and open its pictures. A part the camera comes close to, with sides no picture shows and no **Study** picture for them, needs changes; small parts that are plain or hidden do not. Is a distinct part missing from the table? Can a maker tell at every join, opening and fitting what connects to what, and how?
 - Compare every crop, generated or edited view against user originals (crops match, user wins), and trace one-sided features by the subject's own left and right.
-- When front and side views were made from a user's angled picture (such as for a close-up face), confirm them together against that picture: take widths from the front view and depths from the side view, turn them to the angle of the user's picture, and compare. If the far eyebrow or eye shows in the side view, it is not a true side view. Front and side outlines also do not settle the shape between them, so hair and neck still need a look at the user's picture.
+- Front and side outlines do not settle the shape between them, so where they were made from a user's angled picture, hair and neck still need a look at that picture.
 - Do step 2 yourself for every generated or AI-edited picture, before you read what the maker found. Follow a few locks, folds or straps from start to end, then find the same ones in the next view. No real picture beside it, or a fault nobody dealt with, needs changes, however good the whole looks.
 - Does a model that moves have pictures of extreme movement? Ask for some when there are none at all; never fail a set because one joint or pose is not shown.
 - Do the tools and sources of each file (`glopper file PATH`) and reference `notes.md` (roles, camera angles, table of parts, conflicts, leads, guesses) match the pictures? A wrong role or description, or a camera angle that is clearly off, is a fault, never a guess; setting a picture aside on purpose is fine unless too little remains.
