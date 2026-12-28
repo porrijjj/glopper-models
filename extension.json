@@ -185,7 +185,7 @@
     {
       "id": "holds-through-turn",
       "name": "Holds volume through turn",
-      "proves": "The volume and sculpted forms read right all around, from a raised angle, and from an angle chosen after handoff.",
+      "proves": "The volume and sculpted forms read right all around and from a raised angle.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "on": ["whole", "part"],

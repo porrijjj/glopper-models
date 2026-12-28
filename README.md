@@ -15,9 +15,9 @@ glopper init
 glopper install https://github.com/porrijjj/glopper-models
 ~~~
 
-Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need (about 40 MB). Glopper shows updates in Settings. Run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need: about 60 MB on Windows, or about 85 MB if the computer has no Python 3.12 to 3.14 yet. Glopper shows updates in Settings. Run `glopper guide models` for an agent, or `glopper open` to see the project's page.
 
-Only tried on Windows so far. The tools should install on Linux and Macs, though nobody has tried them there yet. Estimating a depth map does not work on Macs with an Intel processor.
+Only tried on Windows so far. The tools should install on Linux and Macs, though nobody has tried them there yet. Macs with Apple chips need macOS 14 or newer, or the installation stops. Estimating a depth map does not work on Macs with an Intel processor.
 
 ## Extend it
 
