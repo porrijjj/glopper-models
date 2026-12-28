@@ -1,22 +1,22 @@
-"""Bend a model you already have until it fits its reference pictures, in one step, from places marked on both.
+"""Bend an existing model to fit reference pictures in one step, from marks on both.
 
 glopper tool fit-to-marks MODEL.glb --marks marks.json --out NEW.glb --show fit.png
 
-Use it in Blockout, when you start from a finished model of the same kind of thing: a head, a hand, an animal, a boot. The model keeps
-everything it has, and gets the proportions and forms of the pictures.
+Use in Blockout when starting from a finished model of the same kind (head, hand, animal, boot). It keeps every part and
+feature while matching the pictures' proportions and forms.
 
-  1. Write the same marks file as for glopper tool reference-overlay (its --help says how to read places off a sheet). Mark 15 to 20
-     points in the main picture: ends, corners, the narrowest and widest spots, both sides of everything long. Mark what you can in the
-     others. A point can be in one picture or in several, and each picture needs two or more.
-  2. Say from which side each picture is seen with "angle": [yaw, elevation]. It is only a start, the tool finds the camera itself.
-  3. Trace what matters between the points, all in pixels of the picture:
-     - "outline" follows the edge of the model against what is behind it. Trace it in every picture where you can see it. Several pieces are
-       fine: [[[x, y], ...], [[x, y], ...]]. Leave out where hair, clothes or another part covers the edge, and trace a soft turn that is no edge
-       on the model as a line instead.
-     - "lines" are lines on the surface, such as a seam or a crease. Give each a name, its places on the model beside "points", and its pixels
-       in each picture that shows it. Both have to start and end at the same spots, and run the same way.
-  4. Trust a generated or uncertain picture less, with "trust" above 0 and up to 1. 0.5 suits a generated side view beside a real or approved
-     picture.
+  1. Write the same marks file as glopper tool reference-overlay (see its --help to read pixels off a sheet). Mark 15 to 20
+     points in the main picture (ends, corners, narrowest/widest spots, both sides of long forms) and what you can in the
+     rest. A point may appear in one or several pictures; each picture needs two or more.
+  2. Set "angle": [yaw, elevation] on each picture as a starting guess; the tool refines the camera itself.
+  3. Trace shapes between points in picture pixels:
+     - "outline": the model's edge against the background, traced in every picture where it is clear. Multiple pieces are
+       fine: [[[x, y], ...], [[x, y], ...]]. Skip edges hidden by hair, clothes or another part; trace a soft inner turn as
+       a line instead.
+     - "lines": surface curves (seams, creases). Give each a name, its model places beside "points", and its pixels in each
+       picture showing it—same start, end and direction.
+  4. Lower "trust" (above 0, up to 1) on generated or uncertain pictures; 0.5 fits a generated side view beside a real or
+     approved picture.
 
        {"points": {"toe": [412, 633, "turn.png"], "top": [410, 180, "turn.png"], "heel": [1010, 662, "side.png"]},
         "lines": {"seam": [[380, 500, "turn.png"], [412, 504, "turn.png"], [444, 500, "turn.png"]]},
@@ -24,33 +24,31 @@ everything it has, and gets the proportions and forms of the pictures.
                       "lines": {"seam": [[500, 630], [541, 636], [580, 631]]}, "outline": [[300, 480], [290, 560], [310, 640]]},
                      {"file": "side.png", "angle": [90, 0], "trust": 0.5, "points": {"toe": [220, 750], "heel": [480, 790]}}]}
 
-  5. Run it, read what it says and look at the picture, above all at the turned views. Correct the marks and run it again on the model you
-     started from, not on the result.
-  6. Lay the result over the pictures with glopper tool reference-overlay and the same marks file. For that, name the model you started
-     from under "model" in it, beside "points". The marks then follow to the new shape. If a camera ended far from the "angle" you
-     guessed, put the angle that the tool names into the file first.
+  5. Run, read the output and inspect --show (especially turned views). Fix bad marks and re-run on the starting model,
+     never on the output.
+  6. Check the result with glopper tool reference-overlay using the same marks file: add "model" beside "points" pointing
+     to the starting model so marks follow the new shape. If a camera ended far from your "angle", update "angle" first.
 
-Name parts that must keep their shape with --solid, such as a ball in a socket. They move whole, turn and change size, and the clay around
-them lies on them again.
+Pass --solid PART for parts that must keep their shape (such as an eye in a socket). They move, turn and scale whole, and
+surrounding clay is refitted onto them.
 
-What it says:
+Output notes:
 
-  "Look again at" names marks that do not go with the others. A wrong one bends the clay around it.
-  "Still off" lists what the model misses, the farthest first: up, down, left and right in the picture, then along the model's own directions.
-  "Look at the clay beyond" names the unmarked part whose surface turned most, such as what hair or clothes hide in every picture.
-  "Goes through itself" counts places that came with the model. Right beside them the count can change a little. It saves nothing if
-  the marks would fold the clay or push it through itself anywhere else. --untangle smooths small ones away
-  first, and leaves a part alone if that would change its shape.
+  "Check ..." flags marks that clash with the rest; a wrong mark warps nearby clay.
+  "Still off" lists remaining misses in millimeters (largest first): picture direction, then model x, y, z.
+  "Inspect unmarked clay" names the unmarked region whose surface turned most (e.g. hidden under hair or clothes).
+  "goes through itself" counts crossings already on the input (counts near them can shift slightly). Nothing is saved if
+  marks would fold clay or create new crossings; --untangle smooths small pre-existing ones first, skipping any part it
+  would reshape.
 
-What it cannot do:
+Limits:
 
-  - Depth. One picture says nothing about it, so it stays that of the model you started from. Two pictures from different sides show it.
-  - Add or remove anything, such as a finger, a hole or a heel under a flat sole.
-  - Turn a model into a very different one. Choose one with the same parts and a similar pose.
-  - Small forms between the marks. Shape them afterwards with glopper tool clay-brush.
+  - Depth: one picture shows none, leaving input depth unchanged. Add a second angle to fit depth.
+  - Parts: cannot add or remove features (a finger, a hole, a heel under a flat sole).
+  - Match: start from a model with the same parts and a similar pose.
+  - Small forms: sculpt detail between marks afterwards with glopper tool clay-brush.
 
-A model whose sides are mirror images stays that way, unless the marks clearly show that its sides differ. The size of the
-model stays its own, and its points keep their order.
+Mirrored models stay mirrored unless marks clearly differ between sides. Overall size and mesh point order stay unchanged.
 """
 import time
 from dataclasses import dataclass, field, replace
@@ -515,14 +513,14 @@ def read_views(path, marks, parts, out):
     """Every picture of the marks file, with its lines and its camera so far."""
     views, lines = [], marks.get("lines") or {}
     if not isinstance(lines, dict) or not all(isinstance(line, list) and len(line) > 1 for line in lines.values()):
-        raise Unreadable('"lines" beside "points" needs a name and two or more places on the model for each line.')
+        raise Unreadable('"lines" beside "points" must map each line name to two or more places on the model.')
     spots = {name: [f"{name}, place {i}" for i in range(1, len(line) + 1)] for name, line in lines.items()}
     every = {spot: at for name, line in lines.items() for spot, at in zip(spots[name], line)}
     on_model = places_of(path, {**marks, "points": every}, list(every), parts)
     lines = {name: smooth([on_model[spot] for spot in some]) for name, some in spots.items()}
     for name, given in zip(picture_names([path.parent / given["file"] for given in marks["pictures"]]), marks["pictures"]):
         if len(given["points"]) < 2:
-            raise Unreadable(f"Mark two or more points in {name} that are also on the model. They say where it sits and how large it is.")
+            raise Unreadable(f"Mark two or more points in {name} that are also on the model to set position and scale.")
         picture = load_marked(path.parent / given["file"], given)
         points, pixels, straight = read_pair(path, marks, given, parts, out, picture.width)
         places, wide = np.array(list(points.values())), picture.info["mirrored"]
@@ -551,7 +549,7 @@ def fit(parts, views, even_sides):
     every = np.concatenate([view.places for view in views])
     span = np.linalg.norm(np.ptp(np.concatenate([every, every * FLIP]) if even_sides else every, 0))
     if not span > 0:
-        raise Unreadable("All points sit at the same spot. Spread them across width, height and depth.")
+        raise Unreadable("All points sit on one spot. Spread marks across width, height and depth.")
     points, volume, alone = [part.points for part in parts], [np.ones(len(part.points)) for part in parts], None
     places = [[view.places, *(line for _, line in view.lines.values())] for view in views]
     middle = every.mean(0) * ((0, 1, 1) if even_sides else 1)
@@ -615,37 +613,37 @@ def proportions(stretch):
     if (stretch == 1).all():
         return []
     ways = [(abs(np.log(by)), f"{abs(by - 1):.0%} {more if by > 1 else less}") for by, more, less in zip(stretch, ("wider", "taller", "deeper"), ("narrower", "shorter", "shallower")) if abs(by - 1) > 0.02]
-    return [f"The model's proportions were far from the pictures. All of it was first made {listed([way for _, way in sorted(ways, reverse=True)])}, and then bent."]
+    return [f"Proportions were far off: scaled whole model {listed([way for _, way in sorted(ways, reverse=True)])} before bending."]
 
 
 def report(views, off, span):
     """What matters about a fit, the worst first."""
     said, usual, write = [], np.median([odd for _, odd, *_ in off]), millimeters(max(off[0][0], 1e-6))
     if strange := [f"{view.names[i]} in {view.name} ({write(far)} mm)" for far, odd, view, i in off if odd > ODD * usual and far > 0.02 * span][:3]:
-        said.append(f"Look again at {listed(strange)}. That is how far the other marks would put {'it' if len(strange) == 1 else 'them'} from where you did. If {'it is' if len(strange) == 1 else 'they are'} right, change nothing.")
+        said.append(f"Check {listed(strange)}: other marks put {'it' if len(strange) == 1 else 'them'} that far away (ignore if {'this mark is' if len(strange) == 1 else 'these marks are'} right).")
     for view in views:
         if view.given and (turn := between(view.given, view.camera, view.now.mean(0))) > SURE:
-            said.append(f"The camera of {view.name} ended {turn:.0f}° from the angle you gave ({turn_words(view.camera)} instead of {turn_words(view.given)}). If that angle was right, look for a wrong mark first.")
+            said.append(f"Check marks in {view.name} first if your angle was right: camera moved {turn:.0f}° ({turn_words(view.camera)} vs {turn_words(view.given)}).")
     ways = np.array([view.camera.axes()[:, 2] for view in views])
     if (ways @ ways.T).min() > np.cos(np.radians(APART)):
-        said.append(("One picture shows no depth" if len(views) == 1 else "These pictures show the model from nearly the same side, so they show little depth") + ". How deep everything is still comes from the model you started from. A picture from another side changes that.")
+        said.append(("Add a side picture to fit depth: one picture shows none" if len(views) == 1 else "Add a picture from another side to fit depth: these angles are nearly the same") + ", so input depth stayed unchanged.")
     if wrong := sorted(((not sure, -float(far), f"  {name} in {view.name}: {way}") for view in views for name, far, sure, way in each_move(moves_of(view)))):
-        said.append("Still off, in millimeters, as seen in the picture and then along the model's x, y and z:")
+        said.append("Still off (mm: picture direction, then model x, y, z):")
         said += [line + ", less sure" * unsure for unsure, _, line in wrong[:WORST]] + [f"  and {len(wrong) - WORST} more"] * (len(wrong) > WORST)
         if any(unsure for unsure, *_ in wrong[:WORST]):
-            said.append("Less sure means that a slightly different camera or one wrong mark could explain half of it or more.")
+            said.append("Less sure: a slightly different camera or one wrong mark could explain half or more.")
     for view in views:
         missed = [list(run) for lost, run in groupby(view.lost, lambda spot: spot is not None) if lost]
         if sum(map(len, missed)) > LOST * len(view.lost):
             longest = max(missed, key=len)
             across, down = longest[len(longest) // 2]
             across = view.picture.info["mirrored"] - across if view.picture.info["mirrored"] else across
-            said.append(f"{sum(map(len, missed)) / len(view.lost):.0%} of the outline in {view.name} has no edge of the model close enough to follow, most of it near {across:.0f}, {down:.0f}. Mark points there, or trace it as one of the \"lines\" on both.")
+            said.append(f"Mark points or add a surface line near {across:.0f}, {down:.0f} in {view.name}: {sum(map(len, missed)) / len(view.lost):.0%} of its outline had no model edge close enough to follow.")
     names = {name for view in views for name in view.names}
     if len(names) < FEW_MARKS:
-        said.append(f"Only {many(len(names), 'point')}. With fewer than about {FEW_MARKS} the rest of the model hardly gets closer to the pictures. 15 to 20 work well.")
+        said.append(f"Add more points (only {many(len(names), 'point')}): under {FEW_MARKS} barely moves unmarked clay; 15 to 20 work well.")
     best = max(view.trust for view in views)
-    said.append(f"Where nothing is marked, expect to be about {write(np.mean([far for far, _, view, _ in off if view.trust == best]))} mm off. That is how far the points miss when each is left out in turn.")
+    said.append(f"Expect about {write(np.mean([far for far, _, view, _ in off if view.trust == best]))} mm error on unmarked areas (average miss when each point is held out).")
     return said
 
 
@@ -711,15 +709,15 @@ def sheet(views, before, after, head):
         cameras, size = frame(parts, turns, round(tall * min(TILE / wide, 1)))
         rows.append([(on_paper(draw(parts, camera, size)), f"{when}  {camera.label}") for camera in cameras])
     traced = any(view.lines or view.outline for view in views)
-    return page("Fit to marks", [head, "Pink is the edge of the model now. Green rings are your points" + ", and blue lines are what you traced" * traced + "." +
-                                 " Arrows show where the model still has to go, in millimeters." * drawn], rows)
+    return page("Fit to marks", [head, "Pink: fitted model edge. Green rings: marked points" + ". Blue: traced lines" * traced + "." +
+                                 " Arrows: remaining moves (mm)." * drawn], rows)
 
 
 def fit_to_marks(args):
     begun = time.perf_counter()
     for path, end in ((args.out, ".glb"), (args.show, ".png")):
         if path and path.suffix.lower() != end:
-            raise Unreadable(f"Name the {'new model something.glb' if end == '.glb' else 'picture something.png'}.")
+            raise Unreadable(f"Output {'model must end in .glb' if end == '.glb' else 'picture must end in .png'}.")
     marks = open_marks(args.marks)
     pictures = [args.marks.parent / given["file"] for given in marks["pictures"]]
     for path in filter(None, (args.out, args.show)):
@@ -728,7 +726,7 @@ def fit_to_marks(args):
     parts = file.parts
     for part in parts:
         if any("targets" in piece or "JOINTS_0" in piece["attributes"] for piece, _ in part.surfaces):
-            raise Unreadable(f"{part.title} has bones or shape keys, which would no longer fit the new shape. Fit the model before it gets them.")
+            raise Unreadable(f"Fit {part.title} before adding bones or shape keys: they would no longer match the new shape.")
     solids = named(args.solid, parts)
     before = [tangles(part, part.points) for part in parts]
     views = read_views(args.marks, marks, parts, args.out)
@@ -744,17 +742,17 @@ def fit_to_marks(args):
         place = start_from[worst].points[volume[worst].argmin()]
         near = sorted({name: np.linalg.norm(at - place) for view in views for name, at in zip(view.names, view.places)}.items(), key=lambda t: t[1])[:3]
         far, _, view, i = alone[0]
-        raise Unreadable(f"Nothing was saved: {parts[worst].title} would fold over near {listed([name for name, _ in near])}. These marks ask places close together to go far apart, or past each other. "
-                         f"Check them, and {view.names[i]} in {view.name}, which the others would put {length(far, 2)} away. If they are right, start from a model that is closer to the pictures.")
+        raise Unreadable(f"Nothing saved: {parts[worst].title} would fold near {listed([name for name, _ in near])} (nearby marks pull far apart or past each other). "
+                         f"Check those marks and {view.names[i]} in {view.name} (other marks put it {length(far, 2)} away), or start from a closer base model.")
     bent = [some.copy() for some in points]
     soft_ones = [n for n in range(len(parts)) if n not in solids]
     free = unmarked(*([some[n] for n in soft_ones] for some in (start_from, [part.points for part in start_from], points)), views, span, alike) if soft_ones else None
     seated = []
     for n in solids:
         size, off, deep = set_in(n, start_from, points, views)
-        words = f"{parts[n].title}: moved whole" + (f" and made {abs(size - 1):.0%} {'larger' if size > 1 else 'smaller'}" if abs(size - 1) >= 0.005 else "")
-        seated.append(words + (". None of it shows in a picture, so nothing was laid on it." if off is None else f". The clay around it lies on it again, within {length(off, 2)}." if not deep else
-                               f". The clay around it is still {length(deep, 2)} inside it. Lift it with glopper tool clay-brush."))
+        words = f"{parts[n].title}: moved whole" + (f", scaled {abs(size - 1):.0%} {'up' if size > 1 else 'down'}" if abs(size - 1) >= 0.005 else "")
+        seated.append(words + ("; hidden in all pictures, so surrounding clay was left alone." if off is None else f"; surrounding clay refitted within {length(off, 2)}." if not deep else
+                               f"; lift surrounding clay with glopper tool clay-brush (still {length(deep, 2)} inside)."))
     if solids:  # marks on that clay went along
         old, by = np.concatenate(bent), np.concatenate(points) - np.concatenate(bent)
         for view in views:
@@ -769,19 +767,19 @@ def fit_to_marks(args):
             now = tangles(part, new)
             more = fresh(begin, new, base, now, 0.01 * span)
         if len(more):
-            raise Unreadable(f"Nothing was saved: {part.title} would go through itself in {len(more)} new places, first near {np.round(more[0], 4).tolist()}. Check the marks close to there"
-                             + (", or leave the solid part out" if solids else "") + ".")
+            raise Unreadable(f"Nothing saved: {part.title} would go through itself in {len(more)} new places (first near {np.round(more[0], 4).tolist()}). Check nearby marks"
+                             + (", or drop --solid" if solids else "") + ".")
         if len(old) and args.untangle and far:
-            crossed.append(f"{part.title} went through itself in {many(len(old), 'place')}, and now in {len(now) or 'none'}. Smoothing them moved no point more than {length(far, 2)}.")
+            crossed.append(f"{part.title} went through itself in {many(len(old), 'place')}, now {len(now) or 'none'} (max move {length(far, 2)}).")
         elif len(old):
-            crossed.append(f"{part.title} goes through itself in {many(len(now), 'place')}, {len(old)} before. They came with the model. " +
-                           ("Smoothing them would change its shape, so they stayed." if args.untangle else "--untangle smooths them away."))
+            crossed.append(f"{part.title} goes through itself in {many(len(now), 'place')} ({len(old)} on input). " +
+                           ("Left alone: smoothing would change its shape." if args.untangle else "Run with --untangle to smooth them away."))
         put(file, part, new)
     save(args.out, glb(file.json, file.bytes))
     after = File(args.out).parts
     told = proportions(stretch) + report(views, alone, span)
     if free:
-        told.append(f"Look at the clay beyond {free[2]}, around {', '.join(f'{v:.2f}' for v in free[1])}, from all sides. Nothing is marked there, and its surface turned {free[0]:.0f}°, more than any other unmarked part. A mark there would hold it.")
+        told.append(f"Inspect unmarked clay beyond {free[2]} (near {', '.join(f'{v:.2f}' for v in free[1])}) from all sides: its surface turned {free[0]:.0f}°, more than any other unmarked area. Add a mark there to hold it.")
     told += seated + crossed
     count = len({name for view in views for name in view.names}), len({name for view in views for name in view.lines}) + sum(len(view.outline) for view in views)
     head = f"{args.out.name}: fitted to {many(len(views), 'picture')} with {many(count[0], 'point')}" + f" and {many(count[1], 'traced line')}" * bool(count[1]) + (", both sides alike" if alike else ", each side on its own" if mirror else "") + "."
@@ -795,9 +793,9 @@ def fit_to_marks(args):
 if __name__ == "__main__":
     ap = options(__doc__)
     ap.add_argument("model", type=Path, metavar="MODEL.glb")
-    ap.add_argument("--marks", type=Path, required=True, metavar="MARKS.json", help="the marks file of Reference overlay, with points on the model and in every picture")
+    ap.add_argument("--marks", type=Path, required=True, metavar="MARKS.json", help="marks file (same format as Reference overlay) with points on the model and in each picture")
     ap.add_argument("--out", type=Path, required=True, metavar="NEW.glb")
-    ap.add_argument("--show", type=Path, metavar="PICTURE.png", help="draw every picture beside the model before and after")
-    ap.add_argument("--solid", nargs="+", default=[], metavar="PART", help="parts that keep their shape, such as a ball in a socket. They move whole, and the clay on them lies on them again")
-    ap.add_argument("--untangle", action="store_true", help="first smooth the clay where the model already goes through itself")
+    ap.add_argument("--show", type=Path, metavar="PICTURE.png", help="draw each picture beside the model before and after")
+    ap.add_argument("--solid", nargs="+", default=[], metavar="PART", help="parts that keep their shape (e.g. eye in a socket): move whole, with surrounding clay refitted")
+    ap.add_argument("--untangle", action="store_true", help="first smooth places where the input goes through itself")
     start(fit_to_marks, ap)
