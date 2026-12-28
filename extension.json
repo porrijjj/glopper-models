@@ -408,9 +408,9 @@
     {
       "id": "fit-to-marks",
       "name": "Fit to marks",
-      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand; it cannot add new parts, and a single picture leaves depth unchanged.",
+      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small corrections that keep the detail; it cannot add new parts, and a single picture leaves depth unchanged.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout"],
+      "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --out NEW.glb --show fit.png",
       "files": [
         { "path": "explained/fit-to-marks.md", "name": "How it works" },

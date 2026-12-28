@@ -3,7 +3,7 @@
 glopper tool fit-to-marks MODEL.glb --marks marks.json --out NEW.glb --show fit.png
 
 Use in Blockout when starting from a finished model of the same kind (head, hand, animal, boot). It keeps every part and
-feature while matching the pictures' proportions and forms.
+feature while matching the pictures' proportions and forms. In Refinement it also makes small corrections and keeps the detail.
 
   1. Write the same marks file as glopper tool reference-overlay (see its --help to read pixels off a sheet). Mark 15 to 20
      points in the main picture (ends, corners, narrowest/widest spots, both sides of long forms) and what you can in the
@@ -652,10 +652,11 @@ def unmarked(parts, before, after, views, span, alike):
     marks, now = (np.concatenate(some) for some in zip(*((np.concatenate([view.places, *(line for _, line in view.lines.values())]), view.held[0]) for view in views)))
     marks, now = (np.concatenate([some, some * FLIP]) if alike else some for some in (marks, now))
     olds, news, ways = [], [], []
+    every = sum(len(part.points) for part in parts) // 5000 + 1  # enough to tell, however many parts and triangles there are
     for part, a, b in zip(parts, before, after):
         faces, few = part.places[1], np.unique(part.places[1])
         a, b = placed(part, a), placed(part, b)
-        few = few[::len(few) // 3000 + 1]
+        few = few[::every]
         olds, news, ways = [*olds, a[few]], [*news, b[few]], [*ways, np.stack([leaning(a, faces)[few], leaning(b, faces)[few]])]
     old, new, (old_way, new_way) = np.concatenate(olds), np.concatenate(news), np.concatenate(ways, 1)
     turn = as_one(old, new)[1]
