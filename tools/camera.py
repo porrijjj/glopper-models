@@ -27,13 +27,13 @@ def open_marks(path, twice=False):
     marks = opened(path)
     if not isinstance(marks, dict) or not isinstance(marks.setdefault("points", {}), dict) or not isinstance(marks.get("pictures"), list) or not marks["pictures"]:
         raise Unreadable('The marks file needs a "pictures" list with one or more pictures, and "points" on the model unless it only uses "directions".')
-    known("The marks file", marks, ["points", "off", "base", "pairs", "outline", "pictures"])
+    known("The marks file", marks, ["points", "off", "base", "pairs", "outline", "lines", "pictures"])
     files = set()
     for i, given in enumerate(marks["pictures"], 1):
         if not isinstance(given, dict) or not isinstance(given.get("file"), str) or not ("points" in given or "directions" in given) or not isinstance(given.setdefault("points", {}), dict):
             raise Unreadable(f'Picture {i} needs a "file" name and its "points" or "directions".')
         name, file = Path(given["file"]).name, (path.parent / given["file"]).resolve()
-        known(name, given, ["file", "angle", "points", "directions", "outline", "mirror", "off"])
+        known(name, given, ["file", "angle", "points", "directions", "outline", "mirror", "off", "lines", "trust"])
         known(f'"points" of {name}', given["points"], list(marks["points"]))
         if not isinstance(given.get("mirror", False), bool):
             raise Unreadable(f'{name}: "mirror" must be true or false.')

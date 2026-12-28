@@ -406,6 +406,20 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/build_clay.py"]
     },
     {
+      "id": "fit-to-marks",
+      "name": "Fit to marks",
+      "use": "Bends a finished model of the same kind of thing (such as a base head, a hand, an animal or a boot) until it fits the reference pictures, from points, lines and outlines marked on both, and finds the cameras on its own. Use it in Blockout to bring a base model to the right proportions in one step, before shaping by hand; it adds no new parts, and one picture alone leaves the depth as it was.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout"],
+      "args": "MODEL.glb --marks marks.json --out NEW.glb --show fit.png",
+      "files": [
+        { "path": "explained/fit-to-marks.md", "name": "How it works" },
+        { "path": "explained/fit-penguin.png", "name": "Round penguin made slim" },
+        { "path": "explained/fit-with-and-without-outline.png", "name": "With and without an outline" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/fit_to_marks.py"]
+    },
+    {
       "id": "clay-brush",
       "name": "Clay brush",
       "use": "Pushes, pulls, swells, sinks or smooths local spots with a soft edge, or presses sharp creases and pinches sharp ridges along a path, on a plain clay model while leaving the rest untouched. Use it to fix small local faults (like a dent or flat cheek) or to sculpt folds, wrinkles, seams and crisp plane edges without reshaping the whole model; for wrong overall proportions or straight seams on hard surfaces, reshape or cut in Clay from shapes.",
