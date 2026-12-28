@@ -57,13 +57,13 @@ End `rig-notes.md` with what the file cannot carry, for whoever animates the mod
 
 ## Before handoff
 
-Put the model back in its rest pose and look at the exported file, never only at the working file. Compare it with the approved Materials in one frame (`glopper tool turnaround-sheet --earlier`): nothing may have moved, and the materials are still there. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage rig`. Attach the posed models, `rig-notes.md` and the working file or script with `--attachments`. Name in `--note` how each passed-on note was settled.
+Put the model back in its rest pose and look at the exported file, never only at the working file. Compare it with the approved Materials in one frame: the shape in clay (`glopper tool turnaround-sheet --earlier`), where nothing may have moved, and the materials with `glopper tool textured-views --earlier`. `glopper tool file-summary --stage rig` names broken weights; move the root in `glopper tool poses` to see that everything follows. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage rig`. Attach the posed models, `rig-notes.md` and the working file or script with `--attachments`. Name in `--note` how each passed-on note was settled.
 
 ## Review Rigging
 
 Keep the order and the way to write findings from `reviewing.md`. Then add:
 
-1. **The rest pose beside the approved model** in one frame. Has anything moved or lost its material?
+1. **The rest pose beside the approved model** in one frame, in clay and with textures (`glopper tool textured-views --earlier`). Has anything moved or lost its material?
 2. **The gaps first.** Hold the ranges against the user's request and the body: is one missing or too small? Then which directions and combinations does no posed model show? Pose those yourself (`glopper tool poses`).
 3. **The posed models beside the rest pose,** from several sides, also from below and behind. Look first where arms and legs meet the body, then at elbows, knees and wrists, then at clothes over skin. Does the body keep its thickness, and does the pose read like real movement?
 4. **At least two poses nobody handed in,** one with everything moving at once.
