@@ -103,7 +103,7 @@ A generated picture can look convincing and still be unbuildable. Do this for ev
 
 Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
 
-- First, every picture's role and the camera angle of every view reviewers compare against (a guess by eye is enough if marked as one; marks find the real one later); reviewers read these alone first.
+- First, list each picture's role and camera angle for every view reviewers compare against (reviewers read these alone first). A guess by eye is fine if labeled as one; marks find the true angle later.
 - The pose each design picture shows. Every skeletal mesh is built in the "Neutral pose" of `making.md`: match a picture directly when it already shows that pose, and match only shape for any other pose.
 - A short part table so gaps show at a glance:
 
@@ -138,7 +138,7 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 ## Landmarks and matching
 
 1. **Trace landmarks and inner lines.** Name firm points (nose tip, eye corners, paw tip, handle corner) and inner lines (jaw, brow, eye socket and slant, cheek, nose bridge, lips, nostril wings, ear, hairline, rib cage, casing seam). Landmarks can all fit while the forms between them fail.
-2. **Match the camera.** For any angled picture (or side-by-side renders under **Unrelated views**), match the camera with `glopper tool reference-overlay` (`--help` shows marks format and steps) or another camera match. Mark 15 to 20 points all over a face: with 6, the camera hides misses. With that many, leave a guessed `"angle"` out, since it is held as given; only `glopper tool fit-to-marks` treats it as a start.
+2. **Match the camera.** Match any angled picture (or side-by-side renders under **Unrelated views**) with `glopper tool reference-overlay` (`--help` shows marks format and steps) or another camera match. Mark 15 to 20 points across a face—with only 6, the camera hides misses. With that many, omit a guessed `"angle"` since the tool holds it fixed; only `glopper tool fit-to-marks` uses it as a start.
    - **Add `"directions"` whenever the picture has straight edges:** box, building, furniture or machine edges along two or three directions find the camera angle before clay exists. Left-to-right pairs on a face or animal (such as both eyes) run along one direction only and add little to points.
    - **Turned parts:** when one part turns alone (such as a head), mark only points on that part and omit doubtful features.
    - **Traced inner lines:** lay them over matched clay to inspect interior forms. If every line shifts together, the camera, fit or pose is wrong, not the clay. Under **Unrelated views**, use another individual's lines for curves, never placement, and compare widths at the same span between two firm points (such as the eyes) with `glopper tool shape-comparison`.
