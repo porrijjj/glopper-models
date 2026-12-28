@@ -3,7 +3,7 @@
 glopper tool shape-comparison MODEL.glb --marks marks.json --yaw 90 --out shape.png [--elevation 10]
 
 Use it when the pictures do not show one exact design, or when a curve looks off and a full overlay misses it. For one exact
-design, glopper tool reference-overlay reads the same marks and says in millimeters what to move. Mark the same few points on
+design, use glopper tool reference-overlay on the same marks to get moves in millimeters. Mark the same few points on
 the model and in each picture. The tool turns and scales everything until two chosen points match, then compares
 relative distances and outline curves.
 
@@ -16,8 +16,8 @@ relative distances and outline curves.
         "outline": [[900, 610], [880, 570], [850, 510], [820, 455], [812, 410], [790, 350], [740, 300], [680, 265], [610, 250]]}]}
 
   points    On the model, [across, down, "sheet.png"] (a pixel from the top-left corner of any clay sheet saved by our tools)
-            or [x, y, z] in meters. With "model" beside them they follow a mesh from an earlier file, as the help of
-            glopper tool reference-overlay explains. In a picture, [across, down] pixels (or [across, down, "match.png"] off a saved overlay).
+            or [x, y, z] in meters. Add "model" beside "points" to follow an earlier mesh (see glopper tool reference-overlay
+            help). In a picture, [across, down] pixels (or [across, down, "match.png"] off a saved overlay).
             A picture can omit hidden points, except those used in "base" or "outline".
   base      Two points aligned across every picture. Every distance is shown as a share of the span between them. Choose two
             firm points about as far apart as the longest distance you compare, on the same solid form and away from any

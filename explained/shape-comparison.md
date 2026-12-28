@@ -21,7 +21,7 @@ The tool also helps on a single exact design when one corner or curve looks slig
 
 ![A slightly too-round stand corner barely appears as a blue sliver in the overlay, while Shape comparison circles it clearly as a softer curve.](shape-curve-on-same-design.png)
 
-To learn how far to move something on one exact design, use Reference overlay instead: it reads the same marks and answers in millimeters.
+To see how far to move the clay on one exact design, use Reference overlay: it reads the same marks and answers in millimeters.
 
 ## What this tool cannot tell you
 

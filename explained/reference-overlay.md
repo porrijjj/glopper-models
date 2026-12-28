@@ -14,28 +14,28 @@ When no single camera can explain the marks, or when the spots and direction lin
 
 ## How far, and which way
 
-An outline that is slightly off tells you something is wrong, but not what to do about it. So for a picture of your exact design, the tool also measures the gap at every spot you marked. It says how far to move the clay in millimeters, first the way you see it in the picture (up, down, left, right), then along the model's own x, y and z. The largest gap comes first, and spots that already fit are left out.
+An outline that is slightly off tells you something is wrong, not how far to fix it. For a picture of your exact design, the tool also measures each marked spot and says how many millimeters to move the clay—first as you see it in the picture (up, down, left, right), then along the model's x, y and z. The largest miss comes first, and spots that already fit are left out.
 
-![Arrows on a green lizard with a lantern. The clay's hand and lantern hang about 50 mm too low, so two filled arrows point up. A small hollow arrow at the snout is less sure.](overlay-moves.png)
+![Arrows on a green lizard with a lantern. The hand and lantern hang about 50 mm too low, so two filled arrows point up; a smaller hollow arrow at the snout is less sure.](overlay-moves.png)
 
-In the picture above, the clay's left hand and lantern were pushed down 55 mm on purpose. The arrows start where the clay is and end where it should be, at their true length, and say 51 mm and 50 mm. The few missing millimeters are explained below.
+Above, the clay's left hand and lantern were pushed down 55 mm on purpose. Each arrow starts where the clay sits and ends where it belongs, at true length, reading 51 mm and 50 mm—a few millimeters shy because the fit comes from the spots themselves.
 
-After that come distances between two spots, such as the height of the lips. They are useful because they stay the same even when the whole model sits a little too high or too far left. You can name the ones you care about.
+Next come distances between pairs of spots, such as lip height. They stay true even if the whole model sits slightly too high or too far left, and you can choose which pairs to check.
 
-**How sure is it?** The tool has to guess where the model sits and how large it is, and it only has your spots to go by. One wrong spot could pull all the others along, so spots that miss by a lot get less say. Then the tool tries again with each spot left out, and with cameras that are turned a little but fit about as well. A gap that shrinks by half or more in one of those tries is called **less sure** and gets a hollow arrow. It is still listed with its full size. When the tool doubts the whole camera, every gap is less sure.
+**How sure is it?** Because the tool places and scales the model from your spots alone, far-off spots get less say so one bad mark cannot drag the rest along. The tool then re-checks with each spot dropped in turn and with slightly turned cameras that fit almost as well. Any gap that shrinks by half or more is marked **less sure** with a hollow arrow, though still listed at full size. When the whole camera is in doubt, every gap is less sure.
 
-**What it cannot know:** if all your spots are off in the same way, such as a head that is too large everywhere, the tool sees a head that fits. It also cannot see depth, because a flat picture has none.
+**What it cannot know:** if every spot is off the same way—like a head that is too big all over—the tool thinks it fits. And a flat picture shows no depth.
 
 ## Marks that stay put while you work
 
-If you reshape a mesh by only moving its points, every spot you marked is still on the same little triangle afterwards. Name the file you marked first in the marks file, and the marks travel along: you mark once and run the same command after every change. If the triangles are no longer the same, or the first file was changed after you marked it on a sheet, the tool says so and measures nothing, because a mark in the wrong place is worse than none.
+When you reshape a model by only moving its surface points, each marked spot stays on the same triangle. Name the original file in your marks file and the marks move with the clay—you mark once and re-run the same command after every edit. If the triangles change, or the original file was edited after you marked its sheet, the tool warns you and stops instead of measuring from a shifted mark.
 
 ## The frames on the sheet
 
 - **Reference:** the target picture you are matching.
 - **Model:** the plain clay seen from the matching camera angle.
 - **Model over reference:** both stacked together, with red and blue differences on cut-out references, or a bright colored outline when the reference has a full background.
-- **Moves in millimeters:** a close-up of the marked spots with an arrow for each gap. It is only there when something misses.
+- **Moves in millimeters:** a close-up of the marked spots with an arrow for each gap (shown only when something misses).
 
 Outlines alone say nothing about the forms inside them. When you trace inner lines such as brow, lids, lips or jaw on the reference and put them in the marks file, with the outline if you like, the sheet draws those same lines on the clay from the matching camera, so once that part is lined up properly, shifted inner forms stand out right away. With photos of another animal or design, the marks only give place, size and angle: the photo always differs from the clay, so misses and red or blue edges are no faults there. Look at those photos beside the clay in Turnaround sheet (or in the matched side-by-side frame here) and look for what all the photos share.
 

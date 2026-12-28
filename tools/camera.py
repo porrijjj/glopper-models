@@ -30,7 +30,7 @@ def open_marks(path, twice=False):
         raise Unreadable('The marks file needs a "pictures" list with one or more pictures, and "points" on the model unless it only uses "directions".')
     known("The marks file", marks, ["points", "model", "off", "base", "pairs", "outline", "lines", "pictures"])
     if not isinstance(marks.get("model", ""), str):
-        raise Unreadable('"model" in the marks file must be the name of one GLB file.')
+        raise Unreadable('"model" in the marks file must be a GLB file path.')
     files = set()
     for i, given in enumerate(marks["pictures"], 1):
         if not isinstance(given, dict) or not isinstance(given.get("file"), str) or not ("points" in given or "directions" in given) or not isinstance(given.setdefault("points", {}), dict):
@@ -89,7 +89,7 @@ def read_point(what, at, folder, parts=None, same=False):
         if 0 <= pixel[0] - left < wide and 0 <= pixel[1] - top < tall and bool(camera) == bool(parts):
             pixel = corner + (pixel - (left, top)) / zoom
             if same and set(*shows[2:3]) - {p.stamp for p in parts}:  # older sheets have no stamps
-                raise Unreadable(f'{what} was marked on {sheet.name}, which shows other clay than the file under "model". Give the file that the sheet was made of, as it was then.')
+                raise Unreadable(f'{what} was marked on {sheet.name}, which shows different clay from "model". Set "model" to the unchanged file {sheet.name} was made from.')
             if parts and shows:  # another part can hide what the sheet shows
                 parts = drawn(parts, *[*shows, few][:2], f"{what} was marked on {sheet.name}")
             elif size and not parts:  # a picture turned back from its mirror image
@@ -122,7 +122,7 @@ def places_of(path, marks, names, parts):
     on = np.array([places[face] for places, face in zip(near, faces)])
     away = np.linalg.norm(on - at, axis=1)
     if (most := away.max()) > max(OFF * np.linalg.norm(np.ptp(at, 0)), 1e-6):
-        raise Unreadable(f'"{names[away.argmax()]}" lies {length(most, 2)} off the clay of {short(marks["model"])}, the file under "model". Mark it on the clay, or give the file it was marked on, as it was then.')
+        raise Unreadable(f'"{names[away.argmax()]}" is {length(most, 2)} off the clay of {short(marks["model"])} ("model"). Mark it on the clay, or set "model" to the unchanged file it was marked on.')
     starts, found, lost = np.cumsum([0, *(len(p.faces) for p in then)]), {}, {}
     for name, place, face in zip(names, on, faces):
         number = np.searchsorted(starts, face, "right") - 1
@@ -136,8 +136,8 @@ def places_of(path, marks, names, parts):
         much = np.linalg.lstsq(np.vstack([beside.T / max(np.abs(beside).max(), 1e-12), np.ones(3)]), np.array([0, 0, 0, 1.0]), rcond=None)[0]
         found[name] = much @ now.points[now.faces[face - starts[number]]]
     if lost:
-        raise Unreadable(f"{listed(lost) if found else 'The marks'} cannot follow from {short(marks['model'])}. These parts have other triangles now or are gone: {listed(dict.fromkeys(lost.values()))}. "
-                         'Mark every point again on a sheet of this model and take "model" out' + ", or leave these points out" * bool(found) + ".")
+        raise Unreadable(f"{listed(lost) if found else 'The marks'} cannot follow from {short(marks['model'])}. Parts with different triangles or missing: {listed(dict.fromkeys(lost.values()))}. "
+                         'Re-mark every point on a sheet of this model and remove "model"' + (f", or drop {'that point' if len(lost) == 1 else 'those points'}") * bool(found) + ".")
     return found
 
 

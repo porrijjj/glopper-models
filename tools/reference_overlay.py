@@ -29,27 +29,26 @@ Find the camera with --marks (normal way):
      for one picture with several views, listed once for each).
   5. Refine marks directly off match.png ([across, down, "match.png"] works for both clay and picture), saving to a
      new output file. Add --around ACROSS DOWN HEIGHT to zoom in without refitting the camera.
-  6. After a change to the clay, run the same marks again. If you only move the points of a mesh and never add, remove or
-     reorder any, name the file you marked under "model", beside "points". Every mark then stays on its own spot of the
-     surface, however far that has moved, so you never mark the model twice:
+  6. After editing the clay, run the same marks again. If you only move mesh points without adding, removing or reordering
+     any, set "model" beside "points" to the file you marked so every mark follows its spot on the surface:
 
        {"model": "round-1/head.glb", "points": ..., "pictures": ...}
 
-     Keep that file as it is and save each round as a new one. The tool refuses marks that cannot follow, as on clay that
-     was built anew. Mark such clay again on a new sheet, above all if you use only two or three points.
+     Keep that file unchanged and save each round as a new file. Marks that cannot follow (such as rebuilt clay) are
+     refused; re-mark on a new sheet instead, especially with only two or three points.
 
 Green rings show the marks; over the reference, each ring stretches from your mark to where that spot lands on the clay.
 
-What to change, for a picture of this exact design (three or more points):
+What to change, on a picture of this exact design (three or more points):
 
-  Every mark that the clay misses is listed with how far to move it, the largest first, and drawn as an arrow in a close-up.
-  Then come the distances between marks that differ most for their length. To choose them yourself, add "pairs" beside
-  "points", like [["upper lip", "lower lip"]]. What fits is left out: by default that is within 1% of the span across the
-  marks ("off" in a picture sets it in pixels), and twice that for a distance.
-  "Less sure" means that a slightly different camera, or leaving out one mark, takes away half of it or more, or that the
-  camera is in doubt.
-  Place and size come from the marks themselves, so a shift or a wrong size that all of them share does not show. Distances
-  between marks do not depend on that shift. A picture shows no depth, so look at the change from other sides too.
+  Lists every missed mark in millimeters (largest first) with an arrow in a close-up, then the mark-to-mark distances that
+  differ most for their length. Add "pairs" beside "points", like [["upper lip", "lower lip"]], to choose those distances.
+  Omits anything that already fits: within 1% of the span across the marks by default (set "off" in a picture in pixels),
+  or twice that for distances.
+  "Less sure" means a slightly different camera or dropping one mark removes half or more of the miss, or the camera is in
+  doubt.
+  Place and size come from the marks, so a shift or scale error shared by all marks will not show (distances ignore a shift).
+  A picture shows no depth, so check every change from other sides too.
 
 Traced lines (compare the forms inside the outline):
 
@@ -459,10 +458,10 @@ def say_moves(moves):
     """What to move, in words, and by name how to draw it: its length and whether it is sure."""
     said, wrong = [], each_move(moves)
     if wrong:
-        said.append("If the picture shows this exact design, move the clay like this. In millimeters, first as seen in the picture, then the shortest way there on the model, as a picture does not show depth:")
+        said.append("Move the clay like this (if the picture shows this exact design). In millimeters: as seen in the picture, then shortest move on the model (a picture shows no depth):")
         said += [f"  {name}: {way}" for name, _, sure, way in wrong if sure]
         if doubt := [f"  {name}: {way}" for name, _, sure, way in wrong if not sure]:
-            said += ["Less sure, as a slightly different camera or one wrong mark could explain half of it or more:", *doubt]
+            said += ["Less sure (a slightly different camera or one wrong mark could explain half or more):", *doubt]
     return said, {name: (long, sure) for name, long, sure, _ in wrong}
 
 
@@ -481,7 +480,7 @@ def say_distances(moves, pairs):
     if not wrong:
         return []
     write = millimeters(max(max(f[1:3]) for f in wrong) / 10)
-    return ["Distances as seen in the picture, in millimeters:", *(f"  {a} to {b}: {write(clay)} on the clay, {write(mark)} in the picture" + ", less sure" * (not sure)
+    return ["Distances as seen in the picture (millimeters):", *(f"  {a} to {b}: {write(clay)} on the clay, {write(mark)} in the picture" + ", less sure" * (not sure)
                                                                   for (a, b), clay, mark, sure in wrong)]
 
 
@@ -489,7 +488,7 @@ def named_pairs(marks):
     """The distances that the marks ask for, or None."""
     pairs = marks.get("pairs")
     if pairs is not None and not (isinstance(pairs, list) and all(isinstance(p, list) and len(p) == 2 and all(isinstance(name, str) and name in marks["points"] for name in p) for p in pairs)):
-        raise Unreadable('"pairs" in the marks file must be a list of pairs of its points, like [["nose tip", "chin"]].')
+        raise Unreadable('"pairs" must list pairs of point names from "points", like [["nose tip", "chin"]].')
     return pairs
 
 
@@ -711,7 +710,7 @@ def reference_overlay(args, parts):
         area = around and area or close_to(list(found.marks.values()))
         photo, _, here, there = compare(parts, camera, reference, args.box, area, found.known)
         pictures.append(stacked(photo, here, there, cut_out))
-        names.append("Moves in millimeters, from the clay to your marks" + " (hollow: less sure)" * any(not sure for _, sure in drawn.values()))
+        names.append("Moves in millimeters: clay to marks" + " (hollow: less sure)" * any(not sure for _, sure in drawn.values()))
         spots = {name: (found.marks[name] - area[:2]) * TALL / max(area[2] - area[0], area[3] - area[1]) for name in drawn}
         draw_moves(pictures[-1], spots, drawn)
         labels(pictures[-1], {f"{name} {long}": spots[name][0] for name, (long, _) in drawn.items()}, lines=[np.linspace(*ends, 9) for ends in spots.values()])
