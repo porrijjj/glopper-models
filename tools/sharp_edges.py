@@ -246,7 +246,7 @@ def sharp_edges(args):
         raise Unreadable("--replace chooses every edge again by angle, so it needs --angle.")
     file = File(args.model)
     doc, data = file.json, bytearray(file.bytes)
-    if other := [e for e in doc.get("extensionsUsed", []) if not KNOWN.fullmatch(e)] + ["sparse numbers"] * any("sparse" in a for a in doc["accessors"]):
+    if other := [e for e in doc.get("extensionsUsed", []) if not KNOWN.fullmatch(e)] + ["sparse data"] * any("sparse" in a for a in doc["accessors"]):
         raise Unreadable(f"{args.model.name} has {listed(other)}, which this tool cannot carry over. Export it again without that.")
     if any("targets" in surface for mesh in doc["meshes"] for surface in mesh["primitives"]):
         raise Unreadable(f"{args.model.name} has shape keys, which belong to its old edges. Set the edges first and add the shape keys afterwards.")

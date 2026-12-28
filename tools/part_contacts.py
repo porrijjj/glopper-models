@@ -33,7 +33,7 @@ thin slit, cloth standing off all around, and clay that bulges through cloth wit
 appear first. Overlap depth is the farthest point of one part's surface inside the other. Compare every contact against the
 reference; the tool only measures.
 
-With --posed POSE.glb ..., the model is compared with poses of it instead, each saved as a still model whose parts have the
+With --posed POSE.glb ..., the tool compares the model with poses of it, each saved as a still model whose parts have the
 same names, as glopper tool poses --stills does. Only what changes between two parts is listed, each once, with the pose
 where it is largest:
   1. Hidden ends that show: a flat or open end that other parts cover at rest and that can be seen in a pose, as the top of a
@@ -713,7 +713,7 @@ def across_poses(args, parts):
             (3, "part goes wholly inside another", "parts go wholly inside another"), (4, "overlap is new or deeper", "overlaps are new or deeper")]
     facts = [f"{listed(pose.name for pose in poses)} compared with the model at rest.",
              (", ".join(f"{count[kind]} {one if count[kind] == 1 else more}" for kind, one, more in says if count[kind]) or "No contact is lost, new or deeper, and no hidden end shows") + ".",
-             f"Changes under {length(least, 2)} are left out. Joints and loose parts change on purpose, so judge each one by how it should move.", *about]
+             f"Changes under {length(least, 2)} are left out. Joints and loose parts change on purpose, so weigh each one by how it should move.", *about]
     for what in ("Not measured", "Only gaps and overlaps compared"):
         some = {}
         for (which, n), where in lost_track.items():

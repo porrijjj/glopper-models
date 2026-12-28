@@ -459,7 +459,7 @@
     {
       "id": "file-summary",
       "name": "File summary",
-      "use": "Reads the model file to report dimensions, triangle count, surface closure, crossing faces, shading normals and materials, marking problem spots in red on a render, and lists every part with its middle and size, ready to aim a close-up. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. From the Game mesh on, name the stage with --stage: openings are then places to look at and no faults, and from Materials on it lists every material with its maps and what is missing. It also names a skeleton, clips and shapes wherever the file has them, and what is broken about them.",
+      "use": "Reads the model file to report dimensions, triangle count, surface closure, crossing faces, shading normals and materials, marking problem spots in red on a render, and lists every part with its middle and size so you can aim a close-up directly. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. From Game mesh on, name the stage with --stage: openings are then places to look at while other faults stay red, and from Materials on it lists every material with its maps and what is missing. It also names a skeleton, clips and shapes wherever the file has them, and flags what is broken about them.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh", "surface", "rig", "lod"],
       "args": "MODEL.glb --out summary.png",

@@ -3,7 +3,7 @@
 glopper tool file-summary MODEL.glb --out summary.png
 glopper tool file-summary MODEL.glb --stage mesh --out summary.png
 
-The file cannot say which stage it is at, so add --stage from the Game mesh on. Without it, the model is checked as clay.
+The file cannot say which stage it is at, so add --stage from Game mesh on. Without it, the model is inspected as clay.
 
   blockout, refine  clay: closed, and of one plain color
   mesh              Game mesh: openings are no fault, as cloth, cards and hidden ends are open on purpose. They are listed
@@ -15,7 +15,7 @@ not add up, or if the model is saved in another pose than its skeleton was fitte
 
 Each part comes with its middle and its size in meters. To see one up close, give the middle and a height a little larger
 than its size to --around in glopper tool turnaround-sheet. Parts that repeat share a line if nothing is wrong with them.
-Every shape is checked alone. Where parts go into each other, glopper tool part-contacts shows it.
+Every shape is inspected alone. Where parts go into each other, glopper tool part-contacts shows it.
 
 Ends with exit code 1 if anything is wrong.
 """
@@ -138,7 +138,7 @@ def made_of(parts):
     for m in users:
         for what in m.left_out:
             left.setdefault(what, []).append(m.name)
-    said += [f"{listed(dict.fromkeys(where))} also asks for {what}, which no tool here checks." for what, where in left.items()]
+    said += [f"{listed(dict.fromkeys(where))} also asks for {what}, which no tool here inspects." for what, where in left.items()]
     said += [f"Painted color on the points: {listed(painted)}."] if (painted := [p.title for p in parts if p.painted]) else []
     missing = list(dict.fromkeys(lost)) + wrong
     return said, missing, ["Every map is in the file and has texture coordinates to lie on."] * (not missing and any(m.maps for m in users))
@@ -227,7 +227,7 @@ def file_summary(args, parts):
         facts.append((f"Surface passes through itself: {listed(crossed)}.", TROUBLE))
     if not (faulty or crossed):
         facts.append(("No flipped, folded or crossing faces." if is_open else "Every surface is closed, with no flipped, folded or crossing faces.")
-                     + " Each shape is checked alone, as shapes may go into each other on purpose." * (sum(shapes for shapes, *_ in checked) > 1))
+                     + " Each shape is inspected alone, as shapes may go into each other on purpose." * (sum(shapes for shapes, *_ in checked) > 1))
     if is_open:
         facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it there on purpose, and can a camera see into it?", LOOK))
     if odd:
@@ -249,7 +249,7 @@ def file_summary(args, parts):
     else:
         facts.append((f"Clay is not plain: {', '.join(plain)}.", TROUBLE) if plain else "Clay is plain.")
     if not (args and args.stage) and (plain or any(OPEN in wrong for *_, wrong in checked)):
-        facts.append("Checked as clay. If this is a later stage, name it with --stage.")
+        facts.append("Inspected as clay. If this is a later stage, name it with --stage.")
     lines = by_group(parts, checked)
 
     rings = [(*spot, TROUBLE) for spot in spots]
@@ -278,5 +278,5 @@ def file_summary(args, parts):
 
 if __name__ == "__main__":
     ap = command(__doc__)
-    ap.add_argument("--stage", choices=[*CLAY, "mesh", *TEXTURED], help="what to check the model as: blockout or refine for closed, plain clay, mesh for a Game mesh, which may be open, and surface, rig or lod for Materials, Rigging and LODs, which also have textures. Without it, the model is checked as clay")
+    ap.add_argument("--stage", choices=[*CLAY, "mesh", *TEXTURED], help="what to inspect the model as: blockout or refine for closed, plain clay, mesh for a Game mesh, which may be open, and surface, rig or lod for Materials, Rigging and LODs, which also have textures. Without it, the model is inspected as clay")
     run(file_summary, ap, moves=True)

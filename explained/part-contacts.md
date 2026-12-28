@@ -30,7 +30,7 @@ A contact that is right at rest can break in a pose. Save each pose as a still m
 
 ![A leg end that shows below a coat, a shin that comes out through a boot, a button that floats off the coat and one that sinks into it, each drawn and cut open at rest and in the pose.](contacts-poses.png)
 
-Each one is drawn at rest and in its worst pose, from the same side and cut at the same place. Parts that move together are left out, and so is any change smaller than a thousandth of the model. The tool gives no score: a sleeve should slide into a coat, and a button should not.
+Each one is drawn at rest and in its worst pose, from the same side and cut at the same place. Parts that move together are left out, and so is any change smaller than a thousandth of the model. The tool gives no verdict: a sleeve should slide into a coat, and a button should not.
 
 For the first two, the pose must keep the same triangles. The order of its points does not matter, and if the triangles differ, the page says so. Small openings are closed with a flat lid for measuring, while an open sheet, like a cape with one layer, cannot be measured. A rounded end that comes out is not found, so look at each pose from low angles too.
 

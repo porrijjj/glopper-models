@@ -15,13 +15,13 @@ This tool gives the clay file a quick health summary before handoff. It opens wi
 
 Parts are listed under the group they belong to in the file. Parts that repeat, like the nails of a chest, share one line as long as nothing is wrong with them. A part with a fault always keeps its own line, and its group comes first.
 
-Every line says where the part is, by its middle and its size in meters. To look at a part up close, give those numbers to the turnaround sheet's close-up instead of guessing.
+Every line says where the part is, by its middle and its size in meters. To look at a part up close, give those numbers to the turnaround sheet's close-up so you do not have to guess.
 
 ## Say which stage the model is at
 
 The file cannot say what it is meant to be, so whoever runs the tool names the stage:
 
-- **Blockout and Refinement:** closed, plain clay. A model without a named stage is checked this way too.
+- **Blockout and Refinement:** closed, plain clay. A model without a named stage is inspected this way too.
 - **Game mesh:** still plain clay, but it can be open on purpose.
 - **Materials, Rigging and LODs:** it can be open and have textures, and its materials are listed.
 
@@ -33,7 +33,7 @@ Clay has to be closed, so every open edge is a fault. A game mesh may be open wh
 
 ## What moves the model
 
-Wherever the file has a skeleton, the summary says how many joints it has and how many of them hold one point at most. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, it says so if there is none.
+Wherever the file has a skeleton, the summary says how many joints it has and the most joints that pull any single point. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, it says so if there is none.
 
 Red lines name what is broken in a way no picture at rest shows:
 
@@ -55,6 +55,6 @@ Many file problems are nearly impossible to spot on a normal render, such as a s
 
 ## What a clean summary cannot promise
 
-Each shape is checked alone, because parts often go into each other on purpose. Part contacts shows where they do.
+Each shape is inspected alone, because parts often go into each other on purpose. Part contacts shows where they do.
 
 A clean summary of clay only confirms that the surface is closed, any saved shading normals fit the shape, and the clay uses one neutral, opaque, non-metallic color with no paint, texture, glow or mixed shades. It cannot tell you whether the clay is glossy, looks like the reference, holds volume through the turn, keeps walls thick enough to read well, or fits neighboring parts cleanly. It also cannot tell a hard box shaded as if it were round from a soft post with four sides, because both are saved the same way. Look at the shading yourself.

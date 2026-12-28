@@ -28,7 +28,7 @@ Cloth, hair cards and other open sheets are often marked two-sided, so a game dr
 
 Every clay render automatically darkens places where nearby clay closes a surface in. Hollows like a nostril read as deep openings, and a part standing just off the body reads as separate, while flat and bulging clay keeps its normal tone. Very wide hollows stay light in the middle, and sheets made before this shading was added will not match new ones tone for tone.
 
-On the large triangles of a game mesh, this darkening can change from one triangle to the next. Streaks near a cuff or a line down a button can then look like bad shading, though the mesh is fine. To judge the shading itself, leave the darkening out with `--no-hollows`: all light and dark then comes from the mesh, so a streak that stays is a real one.
+On the large triangles of a game mesh, this darkening can change from one triangle to the next. Streaks near a cuff or a line down a button can then look like bad shading, though the mesh is fine. To inspect the shading itself, turn off the darkening: all light and dark then comes from the mesh, so a streak that stays is a real one.
 
 ![A boot below its cuff, twice. With darkened hollows there are streaks under the cuff, and without them the same mesh is smooth.](turnaround-no-hollows.png)
 

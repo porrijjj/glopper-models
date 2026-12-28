@@ -578,7 +578,7 @@ def turned_part(args, parts):
              f"Seen from {Camera(*end_on(move.pin.way)).label}, positive angles turn blue counterclockwise. "
              f"Blue turns{', orange turns the opposite way by the same angle,' if args.against else ''} and gray stays still."]
     if move.off > AWAY * move.size:
-        facts.append((f"The pin passes {length(move.off, 2)} beside everything that turns, which is only {length(move.size, 2)} large. Check its place, unless it should swing that far out.", TROUBLE))
+        facts.append((f"The pin passes {length(move.off, 2)} beside everything that turns, which is only {length(move.size, 2)} large. Confirm its place, unless it should swing that far out.", TROUBLE))
     if args.end:
         facts.append(("Rough bend, only to look at. Nothing was measured, and a real skeleton and skin bend differently.", TROUBLE))
     else:

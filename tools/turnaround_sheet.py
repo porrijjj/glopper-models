@@ -15,7 +15,7 @@ a form that shows under only one light is still there.
 Red is a face seen from behind. The back of an open surface is not red if its material is marked two-sided, but a face in it
 that is turned against the rest still is.
 --triangles draws the triangles of a game mesh over the surface.
-Hollows and places beside other parts are drawn darker, and on large triangles that can look like bad shading. To judge the
+Hollows and places beside other parts are drawn darker, and on large triangles that can look like bad shading. To inspect the
 shading of the mesh itself, add --no-hollows: then all light and dark comes from the way its surface is saved to face.
 If another part covers the one you want to see, name yours with --only.
 
@@ -164,7 +164,7 @@ if __name__ == "__main__":
                     help="add a custom view at the top (repeat for several views); with --around or --earlier, draw only the named views at double size; with --marks, add extra clay angles beside the pictures' own (with --around or --marks, each view is drawn lit from the left and from the right)")
     ap.add_argument("--colors", action="store_true", help="give each part its own color, so you can see what pokes through what. With several files, each file is one part")
     ap.add_argument("--triangles", action="store_true", help="draw the sides of every triangle over the surface, to see where they are spent. Where they are too close to tell apart, add --around")
-    ap.add_argument("--no-hollows", action="store_true", help="do not darken hollows and places beside other parts, to judge the shading of the mesh itself")
+    ap.add_argument("--no-hollows", action="store_true", help="do not darken hollows and places beside other parts, to inspect the shading of the mesh itself")
     close_up(ap)
     ap.add_argument("--marks", type=Path, metavar="MARKS.json", help="show every reference picture in this marks file beside clay seen from its angle, at the same place and size")
     run(turnaround_sheet, ap)
