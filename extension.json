@@ -29,7 +29,7 @@
       "id": "reference",
       "name": "Reference",
       "goal": "Gather the reference images that show what the user asked for and govern the asset's shape, with well-separated sides, and close views of every distinct part from all the sides the camera sees. Any source works, including photos, drawings, existing models or generated images, plus web links for mood, footage or further looking.",
-      "done": "The set shows what the user asked for, whose words and pictures outrank everything made or found. The Reference set tag matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction images are saved files (links are for mood, footage or further looking), every generated or edited view comes with real sources it holds up against, every image records its tools and sources, and each distinct part the camera comes close to has pictures of its sides and close detail, with real things standing in for what the design's own pictures do not show, and what is still open is written down as a chosen guess. A model that moves has a few pictures of extreme movement, which set no limits.",
+      "done": "The set shows what the user asked for, whose words and pictures outrank everything made or found. The Reference set tag matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction images are saved files (links are for mood, footage or further looking), every generated or edited view was compared with real pictures and holds up, every image records its tools and sources, and each distinct part the camera comes close to has pictures of its sides and close detail, with real things standing in for what the design's own pictures do not show, and what is still open is written down as a chosen guess. A model that moves has a few pictures of extreme movement, which set no limits.",
       "holds": "several",
       "links": true
     },
@@ -154,7 +154,7 @@
     {
       "id": "references-agree",
       "name": "References fit and agree",
-      "proves": "The reference set shows what the user asked for, matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), and traced for one-sided features by the subject's own left and right. Every generated or edited picture the model is shaped from also stands beside real sources of the same thing, and looks no less real or buildable than they do. No distinct part the camera comes close to has a side that neither the design's own pictures nor a picture of a similar real thing shows.",
+      "proves": "The reference set shows what the user asked for, matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), and traced for one-sided features by the subject's own left and right. No distinct part the camera comes close to has a side that neither the design's own pictures nor a picture of a similar real thing shows.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],
@@ -164,6 +164,20 @@
         { "path": "explained/references-agree.md", "name": "How it works" },
         { "path": "explained/ref-agree-and-flip.png", "name": "Matching vs flipped scarf" },
         { "path": "explained/ref-missing-views.png", "name": "Front only vs all sides" }
+      ]
+    },
+    {
+      "id": "generated-pictures-hold-up",
+      "name": "Generated pictures hold up against real ones",
+      "proves": "Every generated or AI-edited picture the model is shaped from stands beside real pictures of the same thing, from the same side and at the same size, part by part. What looks off is said in plain words, with what was done about it: fixed, replaced or used for the mass only. What is left looks no less real or buildable than the real ones, while the design stays what the user asked for. If no picture is generated or edited, the result says so in one line.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["reference"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/generated-pictures-hold-up.md", "name": "How it works" },
+        { "path": "explained/generated-boot.png", "name": "A real boot, one that holds up and one that does not" }
       ]
     },
     {

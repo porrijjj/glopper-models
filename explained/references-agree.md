@@ -12,7 +12,6 @@ Any source works: photos, drawings, existing models or generated images, plus we
 
 - **The user comes first:** read what they asked for, then compare every crop, generated view or edited view with any picture they supplied. Their words and pictures always win, also over a beautiful picture from a famous game.
 - **Trace one-sided features across views:** follow an off-center scarf tail, raised flipper or patch from front to side to back to confirm it never swaps sides.
-- **Put real things beside it:** a generated picture is like a story about a place, and photos show whether the place looks like that. Every generated or edited view comes with real sources of the same thing from the same side: photos, bare game models, sculpts or scans. An invented creature gets the closest real hide, horn or wing. If the generated one looks less real or harder to build, it goes.
 - **Confirm sources and labels:** every picture should list where it came from, say whether it was generated, and separate mood-only inspiration and real things to learn from (**Study**) from working views.
 
 ## Every part, from every side you will see
