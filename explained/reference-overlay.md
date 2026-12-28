@@ -37,7 +37,7 @@ If you reshape a mesh by only moving its points, every spot you marked is still 
 - **Model over reference:** both stacked together, with red and blue differences on cut-out references, or a bright colored outline when the reference has a full background.
 - **Moves in millimeters:** a close-up of the marked spots with an arrow for each gap. It is only there when something misses.
 
-Outlines alone say nothing about the forms inside them. When you trace inner lines such as brow, lids, lips or jaw on the reference, the sheet draws those same lines on the clay from the matching camera, so once that part is lined up properly, shifted inner forms stand out right away. With photos of another animal or design, the marks only give place, size and angle: the photo always differs from the clay, so misses and red or blue edges are no faults there. Look at those photos beside the clay in Turnaround sheet (or in the matched side-by-side frame here) and look for what all the photos share.
+Outlines alone say nothing about the forms inside them. When you trace inner lines such as brow, lids, lips or jaw on the reference and put them in the marks file, with the outline if you like, the sheet draws those same lines on the clay from the matching camera, so once that part is lined up properly, shifted inner forms stand out right away. With photos of another animal or design, the marks only give place, size and angle: the photo always differs from the clay, so misses and red or blue edges are no faults there. Look at those photos beside the clay in Turnaround sheet (or in the matched side-by-side frame here) and look for what all the photos share.
 
 ## Locking two spots when one part is off
 

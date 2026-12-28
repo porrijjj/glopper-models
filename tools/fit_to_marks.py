@@ -26,6 +26,9 @@ everything it has, and gets the proportions and forms of the pictures.
 
   5. Run it, read what it says and look at the picture, above all at the turned views. Correct the marks and run it again on the model you
      started from, not on the result.
+  6. Lay the result over the pictures with glopper tool reference-overlay and the same marks file. For that, name the model you started
+     from under "model" in it, beside "points". The marks then follow to the new shape. If a camera ended far from the "angle" you
+     guessed, put the angle that the tool names into the file first.
 
 Name parts that must keep their shape with --solid, such as a ball in a socket. They move whole, turn and change size, and the clay around
 them lies on them again.
@@ -47,7 +50,7 @@ What it cannot do:
   - Small forms between the marks. Shape them afterwards with glopper tool clay-brush.
 
 A model whose sides are mirror images stays that way, unless the marks clearly show that its sides differ. The size of the
-model stays its own. Its points keep their order, so marks that name the model they were made on ("model") follow it.
+model stays its own, and its points keep their order.
 """
 import time
 from dataclasses import dataclass, field, replace
@@ -58,11 +61,11 @@ from types import SimpleNamespace
 import numpy as np
 
 from build_clay import curve, glb, known, numbers, save
-from camera import OFF, SURE, TURNS, between, find_camera, fits_too, open_marks, picture_names, read_pair, read_point
+from camera import OFF, SURE, TURNS, between, find_camera, fits_too, open_marks, picture_names, places_of, read_pair
 from model import File, Part, Unreadable, facing, listed, many, named, unit
 from part_contacts import nearest_face
 from picture import Camera, draw, frame, length, mark, on_paper, options, page, seen, shown, spare, start
-from reference_overlay import SPOT, draw_lines, draw_moves, fit_spots, load_marked, measured, millimeters, say_moves, stacked, window
+from reference_overlay import SPOT, draw_lines, draw_moves, each_move, fit_spots, load_marked, measured, millimeters, pieces, stacked, window
 from soft_clay import gap, sides
 from surface import EXACT, crossings, surface
 from warp import FLIP, Warp
@@ -513,7 +516,10 @@ def read_views(path, marks, parts, out):
     views, lines = [], marks.get("lines") or {}
     if not isinstance(lines, dict) or not all(isinstance(line, list) and len(line) > 1 for line in lines.values()):
         raise Unreadable('"lines" beside "points" needs a name and two or more places on the model for each line.')
-    lines = {name: smooth([read_point(f'Line "{name}", place {i},', at, path.parent, parts) for i, at in enumerate(line, 1)]) for name, line in lines.items()}
+    spots = {name: [f"{name}, place {i}" for i in range(1, len(line) + 1)] for name, line in lines.items()}
+    every = {spot: at for name, line in lines.items() for spot, at in zip(spots[name], line)}
+    on_model = places_of(path, {**marks, "points": every}, list(every), parts)
+    lines = {name: smooth([on_model[spot] for spot in some]) for name, some in spots.items()}
     for name, given in zip(picture_names([path.parent / given["file"] for given in marks["pictures"]]), marks["pictures"]):
         if len(given["points"]) < 2:
             raise Unreadable(f"Mark two or more points in {name} that are also on the model. They say where it sits and how large it is.")
@@ -526,10 +532,8 @@ def read_views(path, marks, parts, out):
                 raise Unreadable(f"{name}: {what} needs two or more pixels.")
             line = np.array([numbers(f"{name}: {what}, pixel {i},", at, 2) for i, at in enumerate(line, 1)])
             return smooth((wide, 0) + line * (-1, 1) if wide else line)
-        own, outline = given.get("lines") or {}, given.get("outline") or []
+        own, outline = given.get("lines") or {}, pieces(given.get("outline"))
         known(f'"lines" of {name}', own, list(lines))
-        if outline and not (isinstance(outline[0], list) and outline[0] and isinstance(outline[0][0], list)):
-            outline = [outline]
         if "angle" in given:
             camera = Camera(*given["angle"][:2], tuple(places.mean(0)), 4 * np.linalg.norm(np.ptp(places, 0)) or 1, *given["angle"][2:])
             camera = fit_spots(np.c_[pixels, places], camera, picture.size, max(OFF * np.linalg.norm(np.ptp(pixels, 0)), 1))[0]
@@ -625,7 +629,7 @@ def report(views, off, span):
     ways = np.array([view.camera.axes()[:, 2] for view in views])
     if (ways @ ways.T).min() > np.cos(np.radians(APART)):
         said.append(("One picture shows no depth" if len(views) == 1 else "These pictures show the model from nearly the same side, so they show little depth") + ". How deep everything is still comes from the model you started from. A picture from another side changes that.")
-    if wrong := sorted(((not sure, -float(far), line.replace(name, f"{name} in {view.name}", 1)) for view in views for name, far, sure, line in still_off(view))):
+    if wrong := sorted(((not sure, -float(far), f"  {name} in {view.name}: {way}") for view in views for name, far, sure, way in each_move(moves_of(view)))):
         said.append("Still off, in millimeters, as seen in the picture and then along the model's x, y and z:")
         said += [line + ", less sure" * unsure for unsure, _, line in wrong[:WORST]] + [f"  and {len(wrong) - WORST} more"] * (len(wrong) > WORST)
         if any(unsure for unsure, *_ in wrong[:WORST]):
@@ -670,12 +674,6 @@ def unmarked(parts, before, after, views, span, alike):
     return mean.max(), place, name
 
 
-def still_off(view):
-    """The points of a picture that the model still misses: name, millimeters, whether that is sure, and the line that says so."""
-    said, drawn = say_moves(moves_of(view))
-    return [(name, *drawn[name], line) for name in drawn for line in said if line.startswith(f"  {name}: ")]
-
-
 def tile(view, parts, area):
     """The picture, the model from its camera, and the model over the picture, all at one size."""
     left, top, right, bottom = area
@@ -700,7 +698,7 @@ def sheet(views, before, after, head):
         for line in (*(line for line, _ in view.lines.values()), *view.outline):
             draw_lines(over, {"": (line - area[:2]) * zoom})
         both = {name: (np.stack([want, got]) - area[:2]) * zoom for name, want, got in zip(view.names, view.pixels, there)}
-        moves = {name: (far, sure) for name, far, sure, _ in still_off(view)}
+        moves = {name: (far, sure) for name, far, sure, _ in each_move(moves_of(view))}
         draw_moves(over, both, moves)
         for want, _ in both.values():
             mark(over, want[None], SPOT)
@@ -725,7 +723,7 @@ def fit_to_marks(args):
     marks = open_marks(args.marks)
     pictures = [args.marks.parent / given["file"] for given in marks["pictures"]]
     for path in filter(None, (args.out, args.show)):
-        spare(path, args.model, args.marks, *pictures)
+        spare(path, args.model, args.marks, *pictures, *(args.marks.parent / marks[key] for key in ["model"] if key in marks))
     file = File(args.model)
     parts = file.parts
     for part in parts:

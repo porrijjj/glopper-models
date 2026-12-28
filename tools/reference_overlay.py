@@ -21,6 +21,7 @@ Find the camera with --marks (normal way):
         "pictures": [{"file": "photo.jpg", "points": {"nose tip": [541, 148], "eye corner": [576, 97], "ear lobe": [432, 170]}}]}
 
      If you know the side a picture is seen from, add "angle": [yaw, elevation] to that picture, and two points are enough.
+     The angle stays as you give it. If the points clearly fit another one, the page names that one in red.
      In a photo of another animal or design, the marks only give place, size and angle. It always differs from the clay, so
      misses, red and blue are no faults there. Look at it beside the clay instead: glopper tool turnaround-sheet --marks marks.json.
 
@@ -49,6 +50,13 @@ What to change, for a picture of this exact design (three or more points):
   camera is in doubt.
   Place and size come from the marks themselves, so a shift or a wrong size that all of them share does not show. Distances
   between marks do not depend on that shift. A picture shows no depth, so look at the change from other sides too.
+
+Traced lines (compare the forms inside the outline):
+
+  Under "lines" in a picture, give each inner line a name and its pixels, such as "brow": [[412, 300], [430, 292]]. They are
+  drawn at the same place on the picture and on the clay, and so is a traced "outline": [[x, y], ...] or several such pieces.
+  glopper tool fit-to-marks reads both too, and then needs the names of the lines beside "points". --lines takes lines from a
+  file of their own instead, for one picture.
 
 Direction lines (find the angle without relying on the clay):
 
@@ -97,12 +105,13 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageOps
 
 import build_clay
-from camera import OFF, SURE, TURNS, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, read_pair, short
+from camera import OFF, SURE, TURNS, Search, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, read_pair, short
 from model import Unreadable, bounds
 from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, in_rows, labels, mark, on_paper, page, pen_over, run, shown
 
 OUTLINE, MISSING, SPOT, LINE = "#ff1f6b", "#1677d2", "#12a150", "#00b4d8"
 BEHIND = 0.2  # of how far apart places are: seen closer together than this, a few degrees more or less change the size too much
+ENOUGH = 8    # points that can say from which side a picture is seen
 MISFIT = 0.2  # of the span across the points: more than photos of other animals miss by from the right side
 TALL, WIDE = 1000, 2000  # pixels: one picture, and a row of them
 DISTANCES = 5  # said when the marks do not name any
@@ -340,6 +349,19 @@ def match(args, parts, size):
     return place(args, every_part(args, parts), size, *marks_of(args), (args.yaw, args.elevation, args.roll, args.fov), args.around)
 
 
+def better_angle(camera, places, pixels, size):
+    """Another angle near this one that the points fit far better: its yaw and elevation, and how far they miss from here and from there, in pixels. None if
+    they do not show one. Only clay that is nearly right can: a fault in the clay looks like another angle too, so this is only told, never used."""
+    search, upright = Search(places, pixels, [], size, (None,) * 4), np.arange(7) < 6
+    free, only_place = upright & (np.arange(7) != 2), upright & (np.arange(7) > 2)
+    x = np.array([camera.yaw, camera.elevation, camera.roll, *(np.array(camera.center) - search.middle) @ camera.axes()[:, :2] / search.wide, np.log(camera.height / search.wide), 0])
+    y, _ = search.improve(x, free, 60)
+    here, there = search.spread(x, only_place) ** 0.5, search.spread(y, free) ** 0.5
+    if here > max(search.soft, 2 * there) and there < search.soft and search.turn(x, y) > SURE > search.doubt(y, free):
+        return ((y[0] + 180) % 360 - 180, y[1]), here, there
+    return None
+
+
 def place(args, parts, size, marks, given, held=(None,) * 4, around=None):
     """The camera of a picture from its marks. When they say its angle, the points only say where it sits and how large it is."""
     points, pixels, lines = read_pair(args.marks, marks, given, parts, args.out, size[0])
@@ -357,14 +379,19 @@ def place(args, parts, size, marks, given, held=(None,) * 4, around=None):
     seen, want = ((xy - xy.mean(0)) @ [1, 1j] for xy in (there, pixels))
     turned = np.vdot(seen, want) / np.vdot(seen, seen)
     turn, rest = np.degrees(np.angle(turned)), np.abs(seen * turned - want).max()  # what no tilt can explain
-    if rest > MISFIT * span:
+    found = better_angle(camera, places, pixels, size) if len(points) >= ENOUGH else None
+    if found:
+        (yaw, elevation), here, less = found
+        wrong.append(f"The points fit another angle far better: \"angle\": [{yaw:.0f}, {elevation:.0f}{f', {angle[2]:g}' if len(angle) > 2 else ''}], where they miss by about {less:.0f} px instead of {here:.0f}. "
+                     "If the angle in the marks file was a guess, use this one. If you know it is right, the clay leans or turns differently from the picture.")
+    elif rest > MISFIT * span:
         wrong.append(f"The points do not fit this angle: one misses by {rest / span:.0%} of the span across them, however the clay is tilted. Inspect the angle first, then the marks. "
                      "An animal or design with very different proportions can cause it too.")
     elif abs(turn) > 2 * SURE:  # two animals differ by a few degrees, if the marks are firm and far apart
         wrong.append(f"The marks lie {abs(turn):.0f}° {'clockwise' if turn > 0 else 'counterclockwise'} of the same places on the clay. If the marks and the angle are right, the subject is "
                      "tilted in the picture, or its proportions differ, as those of another animal do. "
                      f"For a tilt, turn the clay to match: \"angle\": [{angle[0]:g}, {angle[1]:g}, {camera.roll + turn:.0f}].")
-    if len(points) > 2 and rest <= MISFIT * span:  # the angle can be a little off, and so can each mark
+    if len(points) > 2 and rest <= MISFIT * span and not found:  # the angle can be a little off, and so can each mark
         tilted = [replace(camera, roll=camera.roll + turn), *(replace(camera, yaw=camera.yaw + a, elevation=camera.elevation + b) for a, b in TURNS)]
         for some, c in [*((spots, c) for c in tilted), *((np.delete(spots, i, 0), camera) for i in range(len(spots)))]:
             try:
@@ -416,24 +443,27 @@ def millimeters(most):
     return lambda v: f"{round(v * 1000, digits) + 0.0:.{digits}f}"
 
 
-def say_moves(moves):
-    """What to move, in words, and by name how to draw it: its length and whether it is sure."""
+def each_move(moves):
+    """Every mark that the clay misses, the farthest first: its name, how far in millimeters, whether that is sure, and the way there in words."""
     far = {i: moves.off(i) for i in range(len(moves.names))}
     wrong = sorted((i for i, (long, _) in far.items() if long > moves.least), key=lambda i: -far[i][0])
-    said, drawn = [], {}
-    if wrong:
-        write = millimeters(far[wrong[0]][0])
+    write, found = millimeters(far[wrong[0]][0] if wrong else 1), []
+    for i in wrong:
+        right, up = (moves.marks - moves.clay)[0, i]
+        ways = [f"{way} {write(abs(v))}" for v, way in sorted(((up, "up" if up > 0 else "down"), (right, "right" if right > 0 else "left")), key=lambda t: -abs(t[0])) if float(write(abs(v)))]
+        found.append((moves.names[i], write(far[i][0]), far[i][1], f"{', '.join(ways)} (x {write(moves.ways[i][0])}, y {write(moves.ways[i][1])}, z {write(moves.ways[i][2])})"))
+    return found
 
-        def line(i):
-            right, up = (moves.marks - moves.clay)[0, i]
-            ways = [f"{way} {write(abs(v))}" for v, way in sorted(((up, "up" if up > 0 else "down"), (right, "right" if right > 0 else "left")), key=lambda t: -abs(t[0])) if float(write(abs(v)))]
-            return f"  {moves.names[i]}: {', '.join(ways)} (x {write(moves.ways[i][0])}, y {write(moves.ways[i][1])}, z {write(moves.ways[i][2])})"
+
+def say_moves(moves):
+    """What to move, in words, and by name how to draw it: its length and whether it is sure."""
+    said, wrong = [], each_move(moves)
+    if wrong:
         said.append("If the picture shows this exact design, move the clay like this. In millimeters, first as seen in the picture, then the shortest way there on the model, as a picture does not show depth:")
-        said += [line(i) for i in wrong if far[i][1]]
-        if doubt := [line(i) for i in wrong if not far[i][1]]:
+        said += [f"  {name}: {way}" for name, _, sure, way in wrong if sure]
+        if doubt := [f"  {name}: {way}" for name, _, sure, way in wrong if not sure]:
             said += ["Less sure, as a slightly different camera or one wrong mark could explain half of it or more:", *doubt]
-        drawn = {moves.names[i]: (write(far[i][0]), far[i][1]) for i in wrong}
-    return said, drawn
+    return said, {name: (long, sure) for name, long, sure, _ in wrong}
 
 
 def say_distances(moves, pairs):
@@ -528,16 +558,26 @@ def close_area(around, reference, room=1):
     return (x - half, y - half, x + half, y + half), f"Close-up around pixel {own:g} {y:g}, {tall:g} pixels tall."
 
 
-def read_lines(path):
-    """The lines traced on the reference, by name, in its pixels."""
-    lines = build_clay.opened(path)
+def read_lines(path, lines=None):
+    """The lines traced on the reference, by name, in its pixels: those of a file, or of one picture in the marks."""
+    lines = build_clay.opened(path) if lines is None else lines
     if not isinstance(lines, dict) or not lines:
         raise Unreadable(f'{path.name} needs named lines, like {{"brow": [[412, 300], [430, 292]]}}.')
     for name, line in lines.items():
         if not isinstance(line, list) or len(line) < 2:
             raise Unreadable(f'"{name}" needs two or more points.')
-        lines[name] = np.array([build_clay.numbers(f'"{name}", point {i},', at, 2) for i, at in enumerate(line, 1)])
-    return lines
+    return {name: np.array([build_clay.numbers(f'"{name}", point {i},', at, 2) for i, at in enumerate(line, 1)]) for name, line in lines.items()}
+
+
+def pieces(outline):
+    """The outline traced on a picture, as a list of lines. It can be one line of pixels, or several."""
+    return [outline] if outline and not (isinstance(outline[0], list) and outline[0] and isinstance(outline[0][0], list)) else outline or []
+
+
+def traced_on(given):
+    """Everything traced on one picture of the marks, by name."""
+    outline, lines = pieces(given.get("outline")), given.get("lines") or {}
+    return {**lines, **{f"outline {i}" if len(outline) > 1 else "outline": line for i, line in enumerate(outline, 1)}} if isinstance(lines, dict) else lines
 
 
 def draw_lines(picture, lines):
@@ -616,14 +656,16 @@ def from_lines(args, reference):
 def reference_overlay(args, parts):
     if not args.reference:
         return every_picture(args, parts, reference_overlay)
-    (reference, args), lines = load_reference(args), read_lines(args.lines) if args.lines else {}
+    (reference, args), marks = load_reference(args), marks_of(args) if args.marks else ({}, {})
+    traced = traced_on(marks[1])
+    lines = read_lines(args.lines) if args.lines else read_lines(args.marks, traced) if traced else {}
     if wide := reference.info["mirrored"]:
         lines = {name: (wide, 0) + line * (-1, 1) for name, line in lines.items()}
     if not parts:
         return from_lines(args, reference)
     found = line_up(args, parts, reference)
     camera, area, cut, cut_out = found.camera, found.area, found.cut, found.known is not None
-    marks, (told, drawn), apart = marks_of(args) if args.marks else ({}, {}), ([], {}), []
+    (told, drawn), apart = ([], {}), []
     if len(found.marks) > 2:
         moves = measured(found, reference.size, marks[1].get("off"))
         told, drawn = say_moves(moves)
@@ -681,5 +723,5 @@ def reference_overlay(args, parts):
 if __name__ == "__main__":
     ap = command(__doc__, models="*")
     line_up_options(ap, several=True)
-    ap.add_argument("--lines", type=Path, metavar="LINES.json", help="inner lines traced on the reference (pixels) to draw over the clay from the same camera")
+    ap.add_argument("--lines", type=Path, metavar="LINES.json", help="inner lines traced on the reference (pixels) to draw over the clay from the same camera, instead of what is traced in the marks file")
     run(reference_overlay, ap)
