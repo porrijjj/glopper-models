@@ -1,6 +1,6 @@
 A rigged model is a puppet. Hanging still, every puppet looks fine. This tool pulls the strings: it bends the model into poses, shows where the skin suffers, and keeps a map of what has been pulled so far.
 
-It needs a small file next to the model. In it, the maker writes how far each joint can go and which poses to make. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front". A joint that points at an angle has its own four ways to go, and each word means the nearest one, in the limits and in the poses.
+It needs a small file next to the model. In it, the maker writes how far each joint can go and which poses to make. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front". An angled joint has its own four directions, and each word means the nearest one in both limits and poses.
 
 ## The poses
 

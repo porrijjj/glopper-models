@@ -21,9 +21,9 @@ The poses file says how far each joint can turn, and holds the poses:
        "smile": {"shapes": {"mouth wide": 1}, "moves": {"hips": [0, -0.1, 0]}}}}
 
 A turn says where the far end of a joint goes, in degrees from rest: up, down, front, back, left or right, all as the model
-itself sees them. Name two to go in between. On a joint that points at an angle, a word means the nearest of its own four
-ways, in the limits, the poses and the suggestions alike. "twist" turns a joint around its own line, clockwise looking from the joint
-toward its far end. Every turn rides along with what the joint hangs on. --list prints all joints with the words that fit.
+itself sees them. Name two to go in between. On an angled joint, each word maps to the nearest of its four ways in limits,
+poses and suggestions alike. "twist" turns a joint around its own line, clockwise looking from the joint toward its far end.
+Every turn rides along with what the joint hangs on. --list prints all joints with the words that fit.
 
 joints  How far each one can go, as its maker decides from the anatomy or design. What you leave out is 0. "cannot" names
         a direction inside that range where the body is in the way. "along" is the line a joint turns around or points
@@ -703,7 +703,7 @@ def outputs(args, poses, ranges, more):
     for what, path, option in [*((what, args.out.with_stem(args.out.stem + page), "--out") for what, page in pages), *[("the suggestions", suggestions(args), "--out")] * bool(more),
                                *((name, path, "--stills") for name, path in stills.items())]:
         if any(path.exists() and other.exists() and path.samefile(other) for other in read):
-            raise Unreadable(f"{option} would overwrite {path.name}, which is read here. Choose another {'folder' if option == '--stills' else 'name'}.")
+            raise Unreadable(f"{option} would overwrite {path.name}, an input file. Choose another {'folder' if option == '--stills' else 'name'}.")
         if (other := taken.setdefault(str(path.resolve()).casefold(), what)) is not what:  # capitals alone make no other file on many computers
             raise Unreadable(f"{other} and {what} would both be saved as {path.name}. Rename one.")
     return [page for _, page in pages], stills

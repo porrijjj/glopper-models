@@ -10,9 +10,9 @@ The file cannot say which stage it is at, so add --stage from Game mesh on. With
                     and ringed in blue as places to look at
   surface, rig, lod Materials, Rigging and LODs: the same, and every material is listed with its maps and what is missing
 
-A skeleton, clips and shapes are named wherever the file has them. Red lines say if points hang on no joint, if their weights do
-not add up, or if the model is saved in another pose than its skeleton was fitted in. With --stage rig they also say if there is
-no skeleton, or if a part does not follow it, neither by weights nor by hanging under a joint.
+A skeleton, clips and shapes are named wherever the file has them. Red lines flag points with no joint, weights that do not
+add up, or a model saved in another pose than its skeleton was fitted in. With --stage rig, red lines also flag a missing
+skeleton or any part that does not follow it (no weights and not under a joint).
 
 Each part comes with its middle and its size in meters. To see one up close, give the middle and a height a little larger
 than its size to --around in glopper tool turnaround-sheet. Parts that repeat share a line if nothing is wrong with them.

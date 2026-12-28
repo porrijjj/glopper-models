@@ -670,7 +670,7 @@ def across_poses(args, parts):
                 lost_track.setdefault((what, n), []).append(name)
         both = [n for n in rest.solids if n in pose.solids]
         if len(pose.parts) < 2:
-            raise Unreadable(f"{name} has fewer than two parts of the model at rest, so there is nothing to compare. Every part needs the same name in both files.")
+            raise Unreadable(f"{name} shares fewer than two parts with the rest model, so nothing can be compared. Give every part the same name in both files.")
         moving = [pair for pair in combinations(both, 2) if not pose.still(pair, rest, least / 100)]
         if not moving and len(both) > 1:
             about.append((f"Nothing in {name} moved against anything else. A model with a skeleton is read as it stands, so save its poses with glopper tool poses --stills.", TROUBLE))

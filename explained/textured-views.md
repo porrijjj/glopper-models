@@ -46,7 +46,7 @@ Cut-out edges are drawn as a game draws them, on a light and on a dark backgroun
 
 A lighter level of a model only has to look right from far away. Say how many pixels tall the model is on the screen, and both levels are drawn exactly that small, side by side. Below, the same pixels are enlarged. Look at this sheet at its full size, or it shows less than there is.
 
-From far away a game swaps each picture for a smaller, softer copy, so it stays calm. A file can ask for no such copies. Then the sheet shows single dots picked from the large picture, just as the game would, and the words say that it flickers.
+From far away, a game swaps each texture for a smaller, softer copy so it stays calm. If a file turns those copies off, the sheet picks single dots from the full picture just as the game would, and notes that it flickers.
 
 ![The full mallet and a lighter level, 86 pixels tall, and the same pixels enlarged.](textured-pixels.png)
 

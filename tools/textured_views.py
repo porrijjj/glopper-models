@@ -25,8 +25,8 @@ earlier round, the full model beside a lighter level, or the clay. Give it once 
 --pixels draws the model exactly this many pixels tall, as a game shows it from far away, and below that the same pixels
 enlarged. Look at the sheet at its full size, because a shrunken sheet hides what this is for. Without --show it uses light
 from the left. With --show edges you see whether thin strands vanish.
-From afar, textures are drawn from smaller versions of their pictures (mipmaps), as engines do. Where the file asks for none,
-each pixel shows only one spot of the picture, which flickers in a game as the camera moves.
+From afar, textures use smaller copies (mipmaps), as engines do. Where the file disables them, each pixel samples one spot
+of the full image, which flickers in a game as the camera moves.
 
 Metal mirrors a simple room that is the same in every picture and stays with the viewer. Nothing casts a shadow.
 """
@@ -367,7 +367,7 @@ def material_said(m):
     said = [f"{' with '.join(MAPS[what] for what in some)} {m.maps[some[0]].texture.size[0]} × {m.maps[some[0]].texture.size[1]}" for some in by.values()]
     said += ["no maps, one plain color"] if not by else ["no color map"] if "color" not in m.maps else []
     said += [] if "rough" in m.maps or m.unlit else [f"roughness {m.rough:g} and metal {m.metal:g} all over"]
-    said += ["no smaller versions of its pictures from afar, so it flickers there"] * any(not one.smaller for one in m.maps.values())
+    said += ["no smaller texture copies from afar, so it flickers there"] * any(not one.smaller for one in m.maps.values())
     said += [{"OPAQUE": "solid", "MASK": f"cut out where opacity is under {m.cut:g}", "BLEND": "see-through"}[m.mode], *["two-sided"] * m.two_sided, *["ignores light"] * m.unlit]
     return f"{m.name}: {', '.join(said)}."
 
@@ -413,7 +413,7 @@ def true_size(cameras, size, parts, tall):
         meters, whole = np.ptp(up) / tall, np.multiply(size, camera.height / size[1])
         if whole.prod() > MOST * meters ** 2:  # as for a flat part from its edge, which has no height to go by
             raise Unreadable(f"At {tall} pixels tall from {camera.label}, the picture would be too large: the model is {length(np.ptp(up))} tall in that view, in a frame {length(whole[0])} wide. "
-                             "Choose another --angle, or fewer --pixels.")
+                             "Choose another --angle or fewer --pixels.")
         fits = [int(np.ceil(n / meters)) for n in whole]
         yield replace(camera, height=fits[1] * meters), tuple(fits)
 
