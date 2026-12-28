@@ -1,4 +1,4 @@
-Before anyone shapes clay, the reference pictures need to fit the subject and match the chosen reference set. When pictures show one design across several views, they must agree: if the front puts a scarf on the left and the back puts it on the right, no model can match both.
+Before anyone shapes clay, the reference pictures need to show what the user asked for and match the chosen reference set. When pictures show one design across several views, they must agree: if the front puts a scarf on the left and the back puts it on the right, no model can match both.
 
 ![The top set keeps the scarf tail on the left across every view, while the bottom set flips it to the other side.](ref-agree-and-flip.png)
 
@@ -10,10 +10,23 @@ Any source works: photos, drawings, existing models or generated images, plus we
 
 ## What to look for in generated or edited pictures
 
-- **User originals win:** compare every crop, generated view or edited view against any picture the user supplied, since crops must match the original and the user's original always wins.
+- **The user comes first:** read what they asked for, then compare every crop, generated view or edited view with any picture they supplied. Their words and pictures always win, even over a great picture from a famous game.
 - **Trace one-sided features across views:** follow an off-center scarf tail, raised flipper or patch from front to side to back to confirm it never swaps sides.
-- **Compare real subjects with real photos:** if the asset is a real animal, prop or tool, compare generated views against real photographs so invented anatomy or impossible joints do not slip in.
-- **Confirm sources and labels:** every picture should list where it came from, say whether it was generated, and separate mood-only inspiration from working views.
+- **Confirm sources and labels:** every picture should list where it came from, say whether it was generated, and mark its role: working views, real-world **Study** pictures, or mood-only inspiration.
+
+## Every part, from every side you will see
+
+Begin with the camera. A game that follows a hero from above shows the top of the head all day, so that side needs a real picture first.
+
+One picture of a whole character shows the front of its boots and nothing else about them. Cutting the boots out and enlarging them adds no new side. So each part gets pictures of a similar real thing: a boot from behind, a boot from below, the palm of a hand. A cartoon boot needs them too, since a real one shows how sole and seam go together. A mouth that speaks up close needs its teeth.
+
+The real thing has to match. Long straight hair says nothing about short curls, and a photo that turns into blurry squares when you enlarge it says nothing at all.
+
+The notes list every part in a small table with its pictures and what is still a guess. Go down the table and look for empty places. A small plain button is fine without a photo. A hand seen close with no palm anywhere is not.
+
+## Pictures of movement
+
+A model that bends or turns gets a few pictures of its most extreme movements, such as a cat at full stretch. They only give ideas. They do not say how far a joint goes, and it is fine when some joints are not shown.
 
 ## How a tidy set of pictures can still fool you
 

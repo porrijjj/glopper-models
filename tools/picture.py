@@ -5,6 +5,7 @@ Elevation is how far the camera is raised: 90 looks straight down.
 """
 import argparse
 import json
+import math
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -18,11 +19,14 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from PIL.PngImagePlugin import PngInfo
 
-from model import Unreadable, bounds, facing, read, spread, unit
+from model import Unreadable, at_rest, bounds, facing, read, spread, unit
 
 PAPER, INK, QUIET, TROUBLE = "#f5f5f3", "#1f2428", "#6b7278", "#d92d20"
 CLAY = np.array([186, 180, 172.0])
 LIGHT, OTHER_LIGHT = np.array([(-0.45, 0.6, 0.66), (0.45, 0.6, 0.66)])  # over the viewer's left shoulder, and over the right one
+INKED = np.array(ImageColor.getrgb(INK))  # the sides of the triangles
+LINE, CROWDED = 0.8, 16  # how far a line reaches from a side, and the size of triangle below which lines get fainter, in pixels before shrinking
+COLUMN = 800        # pixels, for a line of notes beside others
 SMOOTH = 2          # drawn this many times larger, then shrunk
 AT_ONCE = 250_000  # pixels worked on together, to limit memory
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
@@ -176,17 +180,17 @@ def draw(parts, camera, size, crop=None, paint=None):
     return draw_each(parts, camera, size, [(LIGHT, None)], crop, paint)[0]
 
 
-def draw_each(parts, camera, size, looks, crop=None, paint=None):
+def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False, hollows=True):
     """The same picture in several looks: a light, and nothing or a `wear` that lays other colors over the clay. From places on the clay and the
-    way it faces there, `wear` gives a color for each and how much of it shows."""
+    way it faces there, `wear` gives a color for each and how much of it shows. `triangles` draws the sides of every face. `hollows` darkens what the clay around it covers."""
     left, top, zoom, w, h = crop or (0, 0, 1, *size)
-    shows = [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts)) for view in shown((round(w), round(h)), (left, top, zoom), astuple(camera), size)]
+    shows = seen_in((round(w), round(h)), (left, top, zoom), camera, size, parts)
     w, h, zoom = round(w * SMOOTH), round(h * SMOOTH), zoom * SMOOTH
     near, face, spots = seen(parts, camera, size, (left, top), zoom, (w, h))
     hit, axes, before = np.flatnonzero(near > -np.inf), camera.axes(), 0
     (row, column), face = np.divmod(hit, w), face[hit]
     normal, flat, places, tint = np.ones((4, len(hit), 3))
-    back = np.zeros(len(hit), bool)
+    back, line = np.zeros(len(hit), bool), np.zeros((len(hit), 1))
     for number, part in enumerate(parts):
         mine = np.flatnonzero((face >= before) & (face < before + len(part.faces)))
         rows = face[mine] - before
@@ -194,23 +198,32 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None):
         double, longest = twice_area(*corners.transpose(1, 0, 2)), np.hypot(*(corners - corners[:, [1, 2, 0]])[..., :2].transpose(2, 0, 1)).max(1)
         slope, start = weights(corners, double, slice(None), row[mine])
         weight = slope * (column[mine] + 0.5)[:, None] + start
-        back[mine] = behind(corners, spots[number])
-        normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows]))
+        away = behind(corners, spots[number])
+        fine = away & part.fine_behind[rows]
+        back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
+        normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
         # A sliver thinner than a pixel can face anywhere without a bump to see, so it counts as facing the way it is shaded.
         sliver = np.abs(double) < SMOOTH * longest
-        flat[mine] = np.where(sliver[:, None], normal[mine], unit(facing(part.points, part.faces[rows])))
+        flat[mine] = np.where(sliver[:, None], normal[mine], unit(facing(part.points, part.faces[rows])) * side)
         if any(wear for _, wear in looks):
             places[mine] = np.einsum("ij,ijk->ik", weight, part.points[part.faces[rows]])
+        if triangles:  # how many pixels away the nearest side is
+            sides = np.hypot(*(corners[:, [1, 2, 0]] - corners[:, [2, 0, 1]])[..., :2].transpose(2, 0, 1))
+            off = (weight * np.abs(double)[:, None] / np.maximum(sides, 1e-9)).min(1)
+            line[mine, 0] = np.clip(LINE + 0.5 - off, 0, 1) * np.clip(np.sqrt(np.abs(double)) / CROWDED, 0.25, 1)
         if paint:
             tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
         before += len(part.faces)
     depth = (np.log(near[hit]) if camera.fov else near[hit]) * pixels_deep(camera, size, zoom / SMOOTH)
-    light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w))[:, None]) ** 2
+    light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w))[:, None]) ** 2 if hollows else 1
     pictures = []
     for light, wear in looks:
         over, much = wear(places, normal) if wear else (0, 0)
+        clay = np.where(back[:, None], (217, 45, 32), np.minimum(shade(normal @ axes, light) * tint, 255) * light_in * (1 - much) + over * much)
+        if triangles:  # paler, so the lines also show where it is dark
+            clay = (0.65 * clay + 0.35 * 255) * (1 - line) + INKED * line
         color = np.zeros((w * h, 4))
-        color[hit, :3] = np.where(back[:, None], (217, 45, 32), np.minimum(shade(normal @ axes, light) * tint, 255) * light_in * (1 - much) + over * much)
+        color[hit, :3] = clay
         color[hit, 3] = 255
         picture = Image.fromarray(color.reshape(h, w, 4).round().astype("u1"), "RGBA")
         pictures.append(picture.resize((round(w / SMOOTH), round(h / SMOOTH)), Image.Resampling.BOX))
@@ -293,6 +306,11 @@ def shown(size, crop, camera=None, whole=None):
     """What a picture shows, kept in its file so a pixel of it can be found on the model, or without a camera in the reference. `whole` is the size of
     the whole picture, or for a reference that was turned back from its mirror image, how wide it is."""
     return [(0, 0, *size, crop, camera, whole)]
+
+
+def seen_in(size, crop, camera, whole, parts):
+    """The same for a picture of the model, with the parts in it."""
+    return [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts)) for view in shown(size, crop, astuple(camera), whole)]
 
 
 def pixels_deep(camera, size, zoom):
@@ -492,6 +510,20 @@ def page(title, notes, rows):
     return sheet
 
 
+def columns(notes, wide):
+    """Lines of notes, to read down, side by side if they are many. A line that starts with spaces stays that far in where it is wrapped."""
+    lines = [note if isinstance(note, tuple) else (note, QUIET) for note in notes]
+    kind, side = font(15, "".join(text for text, _ in lines)), max(1, wide // COLUMN) if len(lines) > 8 else 1
+    each = wide // side
+    lines = [(16 * text.startswith(" "), piece, color) for text, color in lines for piece in wrapped(text.strip(), kind, each - 46)]
+    tall = math.ceil(len(lines) / side)
+    sheet = Image.new("RGB", (wide, 22 * tall), PAPER)
+    pen = ImageDraw.Draw(sheet)
+    for n, (inward, text, color) in enumerate(lines):
+        pen.text((n // tall * each + inward, 22 * (n % tall) + 16), text, color, kind, "ls")
+    return sheet
+
+
 def legend(names, paint):
     """Every name after a square of its color, side by side."""
     kind, places, x, y, wide = font(14, "".join(names)), [], 0, 0, 1402
@@ -569,8 +601,8 @@ def spare(out, *paths):
             raise Unreadable(f"--out would overwrite {path.name}. Choose a different output path.")
 
 
-def run(tool, ap):
-    """Run a tool that draws a picture, or several, each with what to add to the name of its file."""
+def run(tool, ap, moves=False):
+    """Run a tool that draws a picture, or several, each with what to add to the name of its file. `moves` is for one that says itself how a model moves."""
     def drawn(args):
         if args.out.suffix.lower() != ".png":
             raise Unreadable("Name the picture something.png.")
@@ -585,6 +617,6 @@ def run(tool, ap):
                 sheet.save(file, pnginfo=note)
             except OSError as e:
                 raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
-        print(words)
+        print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)
     start(drawn, ap)

@@ -1,0 +1,84 @@
+# Make or review a Game mesh
+
+Game mesh turns approved clay into the light mesh a game draws and moves: far fewer triangles, the same form, clean bends and stored smooth and sharp edges. It starts after whole-asset Refinement approval and ends with a **bare mesh in plain clay**. Final texture coordinates, baking and final card pictures wait for Materials, which may cut along existing edges and never moves a point.
+
+Any program and workflow is fine. An asset brought in with a finished mesh is not covered yet: tell the user and stop.
+
+**Flow:** Plan (`mesh-notes.md` and a clay copy) → Build over the clay copy → Pose to every limit and set edges → Inspect the export and hand in.
+
+## 1. Plan before building
+
+Keep `mesh-notes.md` beside the mesh for steps 1 to 5.
+
+1. **Say what the mesh has to do:** the closest camera distance and how much of the asset fills the frame (such as "0.7 m, head and chest fill the frame"), since reviewers weigh triangles against it, plus what the user wants it to do. Look at how a shipped game built a similar asset first ("See how real games build it" in `references.md`).
+2. **List what moves, and how far.** Do this before the budget, since it sets where loops and hidden overlap go. Give every joint its range in each direction from what the user wants it to do, how the body is built (a knee bends one way, a shoulder nearly every way) and what the design allows (such as armor or a tight sleeve). Say how each range is meant, since joint angle, direction from the body and final hand position give different numbers. Name multi-joint moves that push several joints to their limits together. Name what never moves; it needs no ranges. Where a part has to sit inside another (such as a leg in a boot collar), note which stays inside which, and over what stretch. Rigging uses this same list.
+
+   An opening mouth needs an inside; closing lids need an edge over a separate eyeball; turning parts need their own shape and room. A close-up eye is built in layers here: the iris sits behind a clear outer layer, with a narrow wet-line strip along the lid. Keep that outer layer as a separate shape, and show the eye once without it since it hides the iris in plain clay. None of this can be added later without rebuilding. A drawn or simple-shape face stays that way: add no lids or lips, and note how it blinks (such as another picture or a flattened eye).
+
+   The mesh keeps the clay's neutral pose ("Neutral pose" in `making.md`), so both share place, size and pose; clay in any other pose goes back to Blockout. A hand closing around what it holds is one of the posed models.
+3. **Set the triangle budget.** Without a project budget, choose a number and explain it: that distance, how many appear on screen together, engine limits and what similar shipped games spend. Published counts often omit equipment, platform or level of detail, so separate what is known from guesses. Count character and props separately, and watch the count of separate parts, which also costs even when sharing one material.
+4. **Fix the clay in a copy first.** Review every passed-on Refinement note (`glopper show`, under "Previous approved steps") and fix each form change in a clay copy (`glopper tool clay-brush` is for clay, never the mesh). Leave the approved clay untouched; otherwise baking puts the old form back onto the new mesh. A wrong big form returns to its own stage.
+5. **Decide what stays mesh and what gets baked.** Anything that changes an outline, gap, contact, shadow or movement at the closest distance stays mesh. Only surface relief can be baked. The bake list may be empty: hard surfaces often need no bake.
+
+## 2. Build over the clay copy
+
+6. **Build part by part.** Mix methods to suit each shape:
+
+   | Way | Good for | Watch for |
+   | --- | --- | --- |
+   | Re-run your build script with fewer steps | Hard surface with exact sizes | Clay fused or brushed afterwards |
+   | Rings along a limb, neck, tail or sleeve, pulled onto the clay | Tube-like forms, with loops right at bends | Where tubes meet, and deep folds |
+   | A finished mesh with good loops, pulled onto the clay (license must allow changing and shipping it) | Faces, hands, bodies | Its own look staying behind |
+   | Automatic thinning | Still or far objects; bodies too, if started from clean flow and finished by hand | Pinched bends, slits, closing small gaps |
+   | By hand in a 3D program | Everything | Time |
+
+   No automatic method makes a good face or joint alone. Never promise a talking face without trying it posed.
+7. **Spend points where they show.** Put them on outlines, curves, faces, hands and bends, and few on flat, hidden or far areas. When reducing, small round parts (bag corners, cords, feet, buttons) lose their roundness while hidden places (backs of eyes, folds at rings, a head under a cap) stay dense. Take points only from hidden faces so the visible outline of the same part stays round (a head thinned as a whole gets corners along the jaw). List every place that lost triangles in `mesh-notes.md`. Triangles are fine; nothing has to be four-sided. Help later stages in two ways: run edges where seams can hide (inner arms, under hair, behind straps, along sharp edges), since Materials can only cut there, and keep points in rows that can drop out one by one for cleaner far copies.
+8. **Put loops across every bend,** closer in the middle. Shoulders, hips and other limb joins tear first and need the most care. Twisting parts (such as a forearm when the hand turns) need loops along their whole length so twist spreads evenly. Give loops and room for the whole range from step 2. Skin that bends together is one surface; hard things (teeth, buckles, armor) stay separate so they do not bend like rubber.
+9. **Keep every gap reviews named, then turn the part again.** Fewer points cut corners and can jam parts; give hidden faces more room, never the visible curve.
+10. **Open the mesh only where no camera or pose looks inside.** Unseen surfaces can go, even a whole body under clothes that never come off, leaving only the visible parts; ask the user when the request leaves that open. Card rims and single-layer cloth are open by nature. Name every other opening in `mesh-notes.md`.
+
+## 3. Pose, set edges and inspect the export
+
+11. **Try every joint to its limits on the bare mesh,** in every direction and then in real multi-joint combinations. Cover the whole step-2 list; a walk or wave proves little. Use a throwaway skeleton, a script or the rough bend in `glopper tool turned-part`. Twist as well as bend, saving each pose as a plain still model with the same points in the same order, for comparing and for Rigging to turn a fix into a shape. Compare the triangle lists of the exported files, not only the counts, since an exporter can change the order even under a plain turn. Inspect from below and behind too, where hidden ends pull out first, and look in every pose for parts coming out through their neighbor, which a normal total overlap can hide (`glopper tool part-contacts MODEL.glb --posed POSES` lists places to look at). Save a mid-way step where a hand reaches into something tight. Turned part skips open parts, so turn those yourself; Part contacts closes small openings to measure them, but skips sheets that are open all around.
+
+    For every pose, list in `mesh-notes.md` each place plain bending got wrong and you reshaped by hand or script (such as a softer inner elbow, lifted hem or moved bag). Rigging rebuilds each one on the real skeleton.
+12. **Set smooth and sharp edges.** Round forms stay smooth and real edges sharp. Hand-set shading for a look (such as broad planes on a stylized face) is fine when `mesh-notes.md` names it. `glopper tool sharp-edges` sets them by angle, line or box.
+13. **Inspect the exported file, never only the working file.** Exporters change shading. Engines can too: in Unity, keep Normals on `Import` so it does not use `Calculate`. Keep existing texture coordinates for Materials.
+
+## Techniques
+
+- **Organic:** follow anatomy with loops and spend more on joints, face and hands, with loops around moving eyes and mouth. Short fur stays a smooth body until Materials; only manes, tail tips and long tufts need cards or solid clumps.
+- **Hard surface:** choose per edge between narrow rounded bevels where light catches and clean sharp breaks. Rigid parts need only round outlines, clean shading and their gaps.
+- **Cloth:** keep folds that change the outline. Keep the coat's full form even for simulation, which can use its own simpler mesh. Remove the body underneath only where no pose uncovers it.
+- **Cards:** note hair type (straight, wavy, curly, coiled) in `mesh-notes.md` first, since it sets card shape. Hair may take a large share of triangles; weigh cover, flow and outline here.
+  - **Rough strands first:** before placing many cards, try a simple throwaway strand or leaf picture with texture coordinates in a few spots (for hair: one curl, one temple and a patch of the nape). Bare strips hide which roots survive cut-out, which clumps merge and where tips float. Materials draws the final picture.
+  - **Shape:** draw each root-to-tip path once for both clay and cards. A straight strip with a curly picture still reads straight; big curls need cards rolled or wound along the curl, with short ones between and flat ones on the outline.
+  - **Layers:** build over the bare form in layers: full skin cover, flow, shape, then hairline and a few loose hairs. Thin strands vanish first when small, so the overall form must hold without them; inspect with loose hairs hidden so they do not mask bald spots.
+  - **Placement:** start every card in the skin or under another card, follow the flow and end in a tip. Leave the reference's air between clumps. Vary clump width, spacing and ends and break up the hairline; even bundles and clean edges give hair away up close.
+- **Solid hair or fur:** keep hollow clumps sunk into the scalp with round outer curves and tips; open their hidden ends.
+- **Multi-part:** build and hand in each part alone (`glopper set-part NAME PART --stages STAGE` adds this stage; repeat `--stages` for stages it already has). Where two parts share one skin (such as a neck), match their points and shading along the join; join and turn them together before handing in the whole.
+- **Static mesh:** no bend poses unless something turns; outline and shading decide.
+- **Skeletal mesh:** loops, posed models, mouth and lids are most of the work. When only rigid parts move, turning them and their gaps matter most.
+
+## 4. Before handoff
+
+Compare the mesh beside the clay copy in one frame (`glopper tool turnaround-sheet --earlier`), close, small and with triangles drawn. If you edited the clay copy, show approved clay, clay copy and mesh in three columns. Inspect the exported file with `glopper tool file-summary --stage mesh`; without the stage, openings count as faults. Run through the validations `glopper show` lists.
+
+Hand in one bare-mesh GLB with `glopper hand-in --stage mesh` (`--part PART` for a part), in one plain clay material (two-sided is fine). Attach the clay copy, posed models, the rough-strands version (if cards exist), `mesh-notes.md` and the working file with `--attachments`, and name in `--note` how each passed-on note was settled. Once all parts are approved, join and hand in the whole as in `making.md`.
+
+## Review a Game mesh
+
+Follow the look order (basics first), likeness fault line and finding format from `reviewing.md`, then inspect:
+
+1. **The mesh alone:** all around, small, and at its real size on screen, through a camera with perspective at the closest distance and framing in `mesh-notes.md`. Do outlines and curves stay round there? Flats that only a closer crop shows are no fault.
+2. **Beside the approved clay** in one frame, and beside the reference where a note asked for a change. Does a note explain every difference in the clay copy? Read the bake list before calling detail missing, and confirm each one really lies on the surface.
+3. **The triangles:** on outlines, across bends, on flat areas. Do they fit the budget and that distance? Never fail a mesh for count alone.
+4. **The stored edges,** lit from both sides: facets on round forms, dark smears beside flat faces, softened sharp edges. A streak that stays with `glopper tool turnaround-sheet --no-hollows` is in the mesh.
+5. **Every opening:** is it there on purpose, and can any camera or pose look in? In `glopper tool file-summary --stage mesh`, open edges are blue places to look at while other faults stay red.
+6. **The posed models:** compare the joint list with the user's request, look for missing directions or combinations and try those first (at least one in any case). Inspect every inner bend fold, look from below and behind for uncovered holes, and look for parts coming out through their neighbor (`glopper tool part-contacts --posed`). Does `mesh-notes.md` list every reshaped place for each pose?
+7. **Rigid parts:** turn them through their range (`glopper tool turned-part`) and measure every gap the last review named.
+8. **Cards,** bare and with rough strands, from behind, above and both sides, plus once with loose hairs hidden. Do curls live in card shape, and does the form hold without loose hairs? Watch for skin showing through, cut ends, repeating rows and cards standing off or crossing the flow.
+9. **Every passed-on note by name:** settled, half settled or still there.
+
+Fail when a fault shows in play or a cutscene, or when Materials or Rigging would have to move a point to fix it. A bad pose fails the stage too, since the pose is the evidence; when the mesh itself is good, say so and send back only the pose. Anything only a texture can show waits for Materials.

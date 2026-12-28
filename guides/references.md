@@ -1,10 +1,42 @@
 # Gather, match and review references
 
-Any source works: photos, drawings, existing models or generated images.
+Any source works: photos, drawings, existing models or generated images. Follow this order:
 
-## Choose the reference set
+1. **Read the user's request and the camera.**
+2. **Gather the Construction pictures the model is made from** and choose the **Reference set** tag.
+3. **Go through the parts one by one** for real **Study** pictures, shipped games, extreme movement and chosen guesses.
+4. **If any picture is generated or AI-edited, compare it with real pictures** and fix or narrow what fails.
+5. **Write `notes.md` and hand in everything together.**
 
-Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (required before Blockout approval) for the final **Construction** pictures that set the whole asset's proportions. One part with better pictures does not change it. If the set changes (such as loose photos turned into a turnaround, or a design picture for an invented creature), update the tag.
+## 1. The user's request and the camera
+
+The asset's description opens with the user's request (`start.md`). Gather for that request, never the reverse. When sources disagree, the first wins:
+
+1. **The user's words and pictures,** newest wish first; a user picture outranks any picture made from it.
+2. **What they evidently mean:** what the asset is for, and the game or style named.
+3. **The maker's written choices** in reference `notes.md`, generated pictures included.
+4. **Found references,** shipped games included.
+
+Set aside any found reference that pulls away from the request, or use it only where it helps (`notes.md` says which). Ask the user before Blockout when different readings lead to clearly different models; decide small things yourself and write them down.
+
+**Start with the camera.** Note which sides the player sees most and closest (such as the top of the head when the camera follows from above). Those sides need a real picture first.
+
+## 2. The pictures the model is made from
+
+### Picture uses
+
+Label every image's role:
+
+- **Construction:** primary views the model is shaped from and validated against.
+- **Study:** real things, for how they look, are built and move. Never sets the design, its proportions or how far a joint goes.
+- **Vibe:** style and mood only; never sets proportions.
+- **Generation:** inputs passed to an image generator.
+
+Save **Construction** and **Study** pictures as files, since web links can change unseen. Use links only for **Vibe**, footage and further looking: pass each to `glopper hand-in` as a plain address (such as `https://...`, never to `glopper live`) and note its purpose in `notes.md`.
+
+### Choose the Reference set
+
+Set one **Reference set** tag with `glopper set NAME --reference-set TAG` (required before Blockout approval) for the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the tag if the whole set changes (such as loose photos turned into a turnaround).
 
 | Reference set | Line up | Measure | Watch out for | Conflict winner |
 | --- | --- | --- | --- | --- |
@@ -14,58 +46,102 @@ Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (re
 | **Single view** (`single-view`) | Overlay (match camera first if angled) | Visible outline, landmarks, inner lines and curves | Unseen sides and guessed depth | That picture; chosen guesses |
 
 - **Turnaround views:** two or more straight views (front and side, front and back, or side and top) set matching sizes. On a generated sheet, trust a fault only when nearby angles agree.
-- **Unrelated views:** keep only traits that still hold when any one individual is left out; this catches shared traits and gross faults, never exact likeness. You can still use `glopper tool turnaround-sheet --marks` (or `glopper tool reference-overlay`, ignoring where the outline overlay lands) for side-by-side renders from matched cameras.
-- **Single view:** when the camera comes close to a part from unseen sides (such as a close face), written guesses are not enough. Settle front and side pictures before Blockout (any source works), plus a back view for hair or fur with notes on how locks or fur run (such as from crown to nape, around ears, or from a parting or growth line). They must match the user's picture, which still wins, and are reviewed like any chosen guess; the tag stays `single-view` unless the whole asset's Construction set becomes a turnaround. If a clay review finds such views missing, return to Reference and add them.
-- **Camera perspective:** nearer parts look larger. A slight turn adds body length to the outline so it looks wider, while a flat width turned away looks narrower. Note such limits beside each lead and allow for narrowing when sizing.
+- **Unrelated views:** keep only traits holding when any one individual is left out; this catches shared traits and gross faults, never exact likeness. `glopper tool turnaround-sheet --marks` (or `glopper tool reference-overlay`, ignoring outline fit) gives side-by-side renders from matched cameras.
+- **Single view:** most parts show one side only, so this set needs the most **Study** pictures. Where likeness depends on an unseen side (such as a close face), settle front and side views of the design before Blockout, plus a back view for hair or fur with flow notes. They stay chosen guesses and the tag stays `single-view` unless the whole asset's Construction set becomes a turnaround. If a clay review finds such views missing, return to Reference and add them.
+- **Camera perspective:** nearer parts look larger; a slight turn adds body length to the outline, while a flat width turned away looks narrower. Note this beside each lead and allow for it when sizing.
 
-## Gather images
+### Gather Construction views
 
-1. **Cover parts and joins.** Collect sharp views for each distinct part, showing joins, openings and fittings, plus a bare view without clothes, hair, fur or leaves when available. Prefer plain standing or resting side, front and back views over motion shots (moving or turned shots are fine when noted). Never refuse a supplied picture that is too small for how close the camera gets; tell the user and note what it settles and what is a guess.
-2. **Label each image's use:**
-   - **Vibe:** style and mood only; never sets proportions.
-   - **Generation:** inputs passed to an image generator.
-   - **Construction:** primary views the model is shaped from and validated against.
-   Save **Construction** pictures as files. Web links can change unseen, so use them only for **Vibe**, footage and further looking: pass each link to `glopper hand-in` as a plain address (such as `https://...`, never to `glopper live`) and name what it is for in `notes.md`.
-3. **Commit to one design, or group comparable individuals.**
-   - *Designed subjects* (including invented creatures): commit to one design before Blockout and put different designs in **Vibe**. Leave only small conflicts to `notes.md` while remaining views cover every requested feature (crop or replace bad views).
-   - *Natural subjects* (**Unrelated views**): group comparable individuals of similar age and frame (matching time, place or markings suggest one; when unsure, count them as one and say so; estimating age by eye is fine if noted). Name leads for big proportions first (for an animal: head size, body length, limbs or fins, torso depth, widths, tail; the same idea for a plant), then smaller features.
-4. **User originals win.** A user-supplied picture outranks every picture made from it. Note any odd or impossible detail (like a strap that swaps sides partway across, or a part ending in nothing) and say how to shape it.
-5. **Existing 3D models and scans.** Render needed views: exact if this design (to change an existing model, attach a copy; see "Changing an existing asset" in `making.md`), anatomy or structure only if another subject (using a sound licensed model as a starting base to reshape in Blockout is covered in `making.md`).
-6. **Track true sources.** Crops, mirrors, views cut from one sheet, and several shots of one individual each count as one source.
-7. **Write chosen guesses.** For unseen sides, depths or joins needed for the asset's volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow, sized against something visible (such as "nose sticks out half an eye width") and noting what mirrors the visible side. Chosen sizes must fit each other and the visible outline (never size an inner part thicker than what wraps it, or shift heights off the picture). To revise an approved guess later, update it in the reference `notes.md` first and hand in Reference again for review.
+- **Commit to one design, or group comparable individuals:**
+  - *Designed subjects* (invented creatures included): commit to one design before Blockout and put other designs in **Vibe**. Leave only small conflicts to `notes.md` while remaining views cover every requested feature (crop or replace bad views).
+  - *Natural subjects* (**Unrelated views**): group comparable individuals of similar age and frame (estimated by eye if noted). Matching time, place or markings suggest one individual; when unsure, count them as one and say so. Name leads for big proportions first (for an animal: head size, body length, limbs or fins, torso depth, widths, tail), then smaller features.
+- **Existing 3D models and scans:** render needed views (exact if this design, anatomy or structure only if another subject). `making.md` covers changing an existing model ("Changing an existing asset") and reshaping a licensed one in Blockout.
+- **User pictures and odd details:** never refuse a user's picture as too small; tell them, and note what it settles and what is a guess. Solve odd or impossible details, including in user pictures (such as a strap swapping sides partway across), and say how to shape them; any invented construction (such as a hidden seam) needs a real **Study** picture too.
+- **Track true sources:** crops, mirrors, views cut from one sheet, and multiple shots of one individual each count as one source.
 
-   Examples of what is easily left open: in a single view, a face's brow, nose, lips, chin and back of the head with hair; a body's chest, back, belly, seat and backs of clothes; or the back of a machine or animal. In unrelated views without straight front, back or top shots, widths are easily left open.
-8. **Hand in the images and reference `notes.md`.** In one `notes.md` beside the images, start with the role of every picture and the camera angle of every view reviewers compare against (reviewers look those up alone first; an angle estimated by eye is enough, and pictures or links used only for **Vibe**, footage or further looking need no angle), then give conflicts, leads, guesses, web link descriptions and written lengths (naming both endpoints so someone else can measure the same span). Run `glopper hand-in --stage reference`, passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info`. Extra pictures of one part (such as a hand) go here too, naming the part in `notes.md`; never give a part its own Reference stage, or its later steps would list only those pictures without the whole asset's proportion views.
+### Generating or editing images
 
-   To add or change a picture or `notes.md` later, hand in all Reference files again. Re-approving Reference marks every approved Blockout (and then Refinement) "Changed" for re-approval (`start.md`), so gather close pictures before Blockout where you can.
-
-## Generating images
-
-Use your own image tools if your current plan includes them; otherwise gather photos, drawings or models, or draw views in code, unless the user picks another generator.
+Use your own image tools when your plan includes them; otherwise gather photos, drawings or models, or draw views in code, unless the user picks another generator.
 
 - Request all needed angles in the first prompt so views stay consistent.
-- When editing an image, attach it directly and describe only the single change in one or two sentences; for retries, return to the original so errors do not compound.
-- **Use the subject's own left and right, never the picture's.** From the front, their left is on our right; from behind, on our left; facing our left shows their left side, and facing our right shows their right side. Use this when prompting and tracing one-sided features across views.
+- When editing an image, attach it and describe only the single change in one or two sentences; on retries, return to the original so errors do not compound.
+- **Use the subject's own left and right, never the picture's.** From the front, their left is on our right; from behind, on our left; facing our left shows their left side, and facing our right their right side. Use this for prompting and for tracing one-sided features.
+
+## 3. Go through the parts one by one
+
+1. **Walk every distinct part:** hands, boots, clothes, belt, bag, face and hair, or a machine's hinges, handles and wheels. List which sides, joins and close detail the **Construction** pictures actually show; a crop adds no new side.
+2. **Fill missing sides with Study pictures** of real things from there (hand back, palm and side; boot back, inside and sole). Include the inside of what opens or moves up close (upper teeth of a speaking mouth, rim of an eye). Stylized and invented subjects need them too: a real boot shows how sole, seam and cuff join while the design keeps its own shapes. Plain or hidden small parts do not need a photo each. Every **Study** picture must be:
+   - **The same sort of thing:** hair of the same length and curl, a coat of the same cut, well lit enough to read.
+   - **Sharp at the size you use it:** cut the detail out, enlarge it and inspect; if it breaks into blurry squares, find a better one.
+   - **Plain views first:** standing or resting from side, front and back, plus one without clothes, hair, fur or leaves when available; note moving or turned shots.
+3. **See how real games build it.** Inspect how a shipped game of the same style and camera distance handled that part: studio or artist talks and breakdowns, bare models, the game itself. Note clump, fold or panel scale, where each starts and ends, how they overlap, the air between them, and what is form or only painted. Real photos show how the thing works (such as how a haircut tapers toward the neck). A game never changes the user's request, and its design is never copied.
+4. **Show extreme movement.** For anything that bends or turns, add a few **Study** pictures of its most extreme movements (such as an animal at full stretch and drawn together). They give ideas for poses later, set no limits, and need not show every joint.
+5. **Write chosen guesses.** For unseen sides, depths or joins needed for volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow. Size it against something visible (such as "nose sticks out half an eye width"), note what mirrors the visible side, and name the supporting **Study** picture. A guess alone suffices only for what is simple or never seen. Chosen sizes must fit each other, the visible outline and, for hidden parts such as a row of teeth, the proportions in their **Study** picture (never size an inner part thicker than what wraps it, or shift heights off the picture).
+
+   Easily left open: depth of facial features and back of the head, chest, belly and seat of a body, and widths in unrelated views.
+
+## 4. When any picture is generated: compare with real ones
+
+A generated picture can look convincing and still be unbuildable. Do this for every generated or AI-edited picture the model is shaped from, and for generated surfaces in Materials.
+
+1. **Put each beside real pictures** of the same sort of thing, same side and same size, part by part (for invented subjects, pick the closest real thing per part, such as hide, horn or hinge). Save the pairs as clean pictures with no comments on them.
+2. **Say in plain words what looks off:**
+   - **Painted detail:** fine strands or lines everywhere, with no form a surface could follow.
+   - **Loose ends:** locks, folds or straps starting or ending nowhere, merging into each other, or swapping sides partway.
+   - **A repeating pattern:** the same curl, fold or plate repeated again and again.
+   - **Views that disagree:** different counts, sizes or flow of the same parts across views.
+3. **Measure sizes as well as looks.** Measure the outline against `notes.md` lengths (such as hair width) and record which wins where they differ.
+
+   Front and side views made from a user's angled picture (such as a close face) must reproduce that picture:
+   - The far eyebrow or eye must not show in the side view, or it is not a true side view.
+   - Match all three to the same eye-to-chin height.
+   - Measure eyes, nose tip, lips and chin from the midpoint between the ears: sideways in the front view (toward the side the face turns in the user's picture), and forward in the side view.
+   - At head turn *angle* (estimated by eye to start), each point lands at *sideways × cos(angle) + forward × sin(angle)*. Where the user's picture differs, it wins: correct width or depth in `notes.md`.
+4. **Fix, replace or narrow what fails.** A picture with such a fault, or looking worse or harder to build than real ones, is no **Construction** view for that part: fix it, replace it, or use it for mass only and write the rest as chosen guesses. A user-given picture stays regardless of faults.
+
+## 5. Write `notes.md` and hand in
+
+Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
+
+- First, every picture's role and the camera angle of every view reviewers compare against (estimated by eye is enough); reviewers read these alone first.
+- The pose each design picture shows. Every skeletal mesh is built in the "Neutral pose" of `making.md`: match a picture directly when it already shows that pose, and match only shape for any other pose.
+- A short part table so gaps show at a glance:
+
+  | Part | Construction pictures | Study pictures | Still a guess |
+  | --- | --- | --- | --- |
+  | Boots | `front.png`: front, outside | `boot-back.jpg`, `boot-sole.jpg` | Heel as high as the toe cap |
+
+- Conflicts, leads, each web link's purpose, and lengths naming both endpoints so anyone can measure the same span.
+- For each generated or AI-edited picture: what looked off, what you did, and what it may be used for, part by part (such as face widths, and hair mass only).
+
+Hand in everything together with `glopper hand-in --stage reference`: image files, plain web addresses, comparison pairs (if any), `--attachments notes.md`, and each image's tools and sources via `--file-info` ("unknown" is fine when nobody knows what made a user's picture). Record `generated-pictures-hold-up` with the pairs as evidence; without generated pictures, say so in one line.
+
+Single-part pictures go here too; never give a part its own Reference stage, or its later steps would list only those pictures without whole-asset proportion views. To add or change a picture or approved guess later, update `notes.md` first and hand in all Reference files again. Re-approving Reference marks approved Blockout (and then Refinement) "Changed" for re-approval (`start.md`), so gather close pictures before Blockout when you can.
 
 ## Review references
 
-Start with `--fresh` (`start.md`) and open all handed-in pictures before reading reference `notes.md` or running `glopper show` without `--fresh`, then confirm `references-agree` (`glopper validation references-agree`):
+Start with `--fresh` (`start.md`), read the user's request, and open all handed-in pictures before reading `notes.md` or running `glopper show` without `--fresh`. Confirm `references-agree` and `generated-pictures-hold-up` (`glopper validation ID`):
 
+- Do the pictures show what the user asked for (section 1)? A self-consistent set missing the request needs changes.
 - Does the **Reference set** tag fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
-- Are guesses chosen, believable, concrete enough to model from, and consistent with each other and the visible outline?
-- Inspect joins, openings and fittings up close: can a maker tell what connects to what, and how?
-- Compare every crop, generated or edited view against user originals (crops match, user wins), trace one-sided features by the subject's own left and right, and compare generated real subjects with real photos.
-- When front and side views were made from a user's angled picture (such as for a close-up face), confirm them together against that picture: take widths from the front view and depths from the side view, turn them to the angle of the user's picture, and compare. If the far eyebrow or eye shows in the side view, it is not a true side view. Front and side outlines also do not settle the shape between them, so hair and neck still need a look at the user's picture.
-- Do the tools and sources of each file (`glopper file PATH`) and reference `notes.md` (roles, camera angles, conflicts, leads, guesses) match the pictures? A wrong role or description, or a camera angle that is clearly off, is a fault, never a guess; setting a picture aside on purpose is fine unless too little remains.
+- Start with the sides seen most and closest, then walk the part table and open its pictures. A close side needs changes if unshown, or shown only by another sort of thing, too dark or too blurred at size. Is any distinct part missing? Can a maker tell at every join, opening and fitting what connects to what and how, invented ones included?
+- Are guesses chosen, believable, concrete enough to model from, and consistent with each other, the visible outline and, for hidden parts, their **Study** pictures?
+- Compare every crop, generated or edited view against user originals (crops match, user wins), tracing one-sided features by the subject's own left and right. Inspect hair and neck in an angled original too, since front and side outlines leave the shape between them open.
+- Run section 4 yourself, sizes included, before reading maker findings. Follow several locks, folds or straps from start to end, then locate them in the next view. A missing real comparison or unhandled fault needs changes, however good the whole looks.
+- Does a moving model have extreme-movement pictures? Never fail a set because one joint or pose is unshown.
+- Do each file's tools and sources (`glopper file PATH`) and `notes.md` match the pictures, roles and camera angles included? Setting a picture aside on purpose is fine unless too little remains.
 
-Require changes when a fault would make a maker model the wrong shape or invent one; put minor slips in review text. For each fault, record picture, place, error, clay impact, whether reference `notes.md` covers it, and smallest fix. After a revision, inspect new pictures first, then read earlier reviews and confirm every named fault is gone.
+**Require changes** when any fault (including a wrong role or camera angle) would cause a maker to model the wrong shape or invent one. For each, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
+
+**Approve with notes** when a slip would not. Write its correction in the review: the next maker reads it under "Previous approved steps" and follows it. `notes.md` is corrected whenever Reference is next handed in, with no new round for the slip alone.
 
 ## Landmarks and matching
 
-1. **Trace landmarks and inner lines.** Name firm points (such as nose tip, eye corners, paw tip, trunk fork or handle corner) and inner lines (jaw, brow, eye socket and slant, cheek, nose bridge, lips, nostril wings, ear, hairline, rib cage, paw pad, bark fork or casing seam). Landmarks can all fit while the forms and lines between them fail.
-2. **Match the camera.** For any angled picture (or side-by-side renders under **Unrelated views**), match the camera with `glopper tool reference-overlay` (run `--help` for the marks file format and steps) or any other camera matching.
-   - **Add `"directions"` whenever the picture has straight edges:** use the edges of boxes, buildings, furniture or machines along two or three directions. They find the camera angle without relying on the clay, and work even before any clay exists. Left-to-right pairs on a face or animal (such as both eyes) run along one direction only, so they cannot find a camera and add little to points.
-   - **Turned parts:** when one part turns on its own (such as a head), mark only points on that part so the match fits that part cleanly, and leave doubtful features out.
-   - **Traced inner lines:** pass traced inner lines over the matched clay to inspect interior forms. If every traced line shifts the same way, the camera, fit or pose is wrong, not the clay. Under **Unrelated views**, lines from another individual will not land on correct clay: use them for curves, never placement, and compare widths at the same distance between two firm points (such as the eyes) with `glopper tool shape-comparison`.
-   - **What a match does and does not show:** a matched camera says nothing about the forms, and a fault in the clay pulls a point-only camera toward itself, hiding part of the error. When points and direction lines disagree (or no single camera fits), inspect the marks first (under **Unrelated views**, another individual will not fit cleanly); if the marks are right, a part is posed, the clay differs from the picture, or the picture was not drawn from one true camera. When the tool warns that the camera is unreliable, fix the marks before relying on the overlay. The same marks file works directly in `glopper tool turnaround-sheet`, `glopper tool picture-on-clay` and `glopper tool depth-map`, and in `glopper tool shape-comparison` once you add `"base"` to the file and pass `--yaw` (listing a multi-view picture once per view works in turnaround sheet, reference overlay and picture on clay, while depth map, shape comparison, zooming in on one view, or tracing its inner lines need one marks file per view).
+1. **Trace landmarks and inner lines.** Name firm points (nose tip, eye corners, paw tip, handle corner) and inner lines (jaw, brow, eye socket and slant, cheek, nose bridge, lips, nostril wings, ear, hairline, rib cage, casing seam). Landmarks can all fit while the forms between them fail.
+2. **Match the camera.** For any angled picture (or side-by-side renders under **Unrelated views**), match the camera with `glopper tool reference-overlay` (`--help` shows marks format and steps) or another camera match.
+   - **Add `"directions"` whenever the picture has straight edges:** box, building, furniture or machine edges along two or three directions find the camera angle before clay exists. Left-to-right pairs on a face or animal (such as both eyes) run along one direction only and add little to points.
+   - **Turned parts:** when one part turns alone (such as a head), mark only points on that part and omit doubtful features.
+   - **Traced inner lines:** lay them over matched clay to inspect interior forms. If every line shifts together, the camera, fit or pose is wrong, not the clay. Under **Unrelated views**, use another individual's lines for curves, never placement, and compare widths at the same span between two firm points (such as the eyes) with `glopper tool shape-comparison`.
+   - **What a match shows and misses:** a matched camera proves nothing about forms, and a clay fault pulls a point-only camera toward itself, hiding part of the error. When points and direction lines disagree, no single camera fits, or the tool warns the camera is unreliable, fix the marks first (under **Unrelated views**, another individual will not fit cleanly). If marks are right, a part is posed, the clay differs from the picture, or the picture was not drawn from one true camera.
+   - **One marks file for several tools:** it also works in `glopper tool turnaround-sheet`, `glopper tool picture-on-clay` and `glopper tool depth-map`, and in `glopper tool shape-comparison` once you add `"base"` and pass `--yaw`. Tools say when one view needs its own marks file.
 3. **Pose is not shape.** When a photo's pose differs from the model's, fit and compare part by part or on a posed copy. Never bend the neutral model to match a photo. Numbers show where to inspect; visual likeness governs.

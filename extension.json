@@ -3,7 +3,7 @@
   "id": "models",
   "name": "Models",
   "version": "0.1.0",
-  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, or reviewing a 3D model handoff.",
+  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model handoff.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
   "guide": "guides/start.md",
   "asset_types": [
@@ -28,8 +28,8 @@
     {
       "id": "reference",
       "name": "Reference",
-      "goal": "Gather the reference images that govern the asset's shape, with well-separated sides and close views of distinct parts whenever available. Any source works, including photos, drawings, existing models or generated images, plus web links for mood, footage or further looking.",
-      "done": "The Reference set tag matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction images are saved files (links are for mood, footage or further looking), user-supplied originals outrank generated or edited views, every image records its tools and sources, and anything unseen is written down as a chosen guess.",
+      "goal": "Gather the reference images that show what the user asked for and govern the asset's shape, with well-separated sides and close views of every distinct part from all the sides the camera sees. Any source works, including photos, drawings, existing models or generated images, plus web links for mood, footage or further looking.",
+      "done": "The set shows what the user asked for; the user's words and pictures outrank everything made or found. The Reference set tag matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction and study images are saved files (links are for mood, footage or further looking), every image records its tools and sources, and every generated or edited view was compared with real pictures and holds up. Each distinct part the camera comes close to has pictures of its sides and close detail (with real things standing in where the design's own pictures leave gaps), and anything still open is written down as a chosen guess. A model that moves has a few pictures of extreme movement, which set no limits.",
       "holds": "several",
       "links": true
     },
@@ -37,7 +37,7 @@
       "id": "blockout",
       "name": "Blockout",
       "goal": "Match the silhouette and distribution of volume through the turn.",
-      "done": "Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures, decoration or fine surface detail; forms that carry likeness at the closest camera distance belong in Blockout.",
+      "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures or decoration. Only the big shapes that set outline and volume, what something fits against and the features of a close face belong here; treads, wrinkles, single locks and other smaller forms wait for Refinement.",
       "holds": "one",
       "requires": ["reference-set"]
     },
@@ -45,35 +45,35 @@
       "id": "refine",
       "name": "Refinement",
       "goal": "Shape medium and small forms, plane breaks and surface relief on the approved Blockout volumes.",
-      "done": "Medium and small forms that show at the closest camera distance are present, run the right way and match the reference over the approved Blockout. The approved outline, proportions, contacts and expression are kept, apart from changes the Blockout review notes asked for. Every shape remains a closed surface in one neutral, opaque clay, what waits for Materials is written down, and what to bake is decided at Game mesh.",
+      "done": "Medium and small forms that show at the closest camera distance are present, run the right way and match the reference over the approved Blockout. The approved outline, proportions, contacts, expression and, on a skeletal mesh, neutral pose are kept, apart from changes the Blockout review notes asked for. Every shape remains a closed surface in one neutral, opaque clay, what waits for Materials is written down, and what to bake is decided at Game mesh.",
       "holds": "one"
     },
     {
       "id": "mesh",
       "name": "Game mesh",
-      "goal": "Build the playable geometry.",
-      "done": "Bare LOD0 preserves the approved form and fits its geometry budget through required poses. Test deformation before unwrapping. Check required UV islands for distortion, overlap and padding.",
+      "goal": "Make the light mesh a game draws and moves, matching the approved clay.",
+      "done": "The bare mesh keeps the approved form, contacts, gaps and, on a skeletal mesh, neutral pose, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up when posed, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
       "holds": "one"
     },
     {
       "id": "surface",
       "name": "Materials",
-      "goal": "Match surface detail and light response.",
-      "done": "UVs, maps and shading hold up under moving light and at target distance.",
+      "goal": "Give every surface its color, fine detail and shine, matching the reference in any light.",
+      "done": "The model looks like the reference in color and surface at the closest and the usual camera distance, and every surface acts like what it is as the light moves. Textures lie on it without unplanned stretch, jumps in sharpness, mirrored letters or visible seams, and everything on the bake list shows the right way round. The approved mesh keeps its shape and every point, apart from cuts along its edges. One file holds the mesh and its maps, every note passed forward is settled, and a short note says how to set it up in an engine.",
       "holds": "one"
     },
     {
       "id": "rig",
       "name": "Rigging",
-      "goal": "Control movement and deformation.",
-      "done": "Bind, limits, attachments and deformation pass through extreme poses and transitions.",
+      "goal": "Give the model a skeleton that moves it well through the whole range of every joint.",
+      "done": "In poses that together cover the range of every joint, alone and combined, the body keeps its form, hard parts stay whole and nothing comes through. The ranges come from what the user wants it to do and how the body is built. One file holds the approved model at rest, unchanged, with its skeleton, weights and attachment points, every note passed forward is settled, and a short note says what the file cannot carry.",
       "holds": "one"
     },
     {
       "id": "lod",
       "name": "LODs",
-      "goal": "Manage cost across camera distances.",
-      "done": "Required tiers meet budgets and preserve readability, motion and coverage through switches.",
+      "goal": "Make lighter copies of the finished model for when it is small on screen.",
+      "done": "Each level is clearly lighter than the one before and takes over at a stated size on screen without a visible jump, at rest and in extreme poses. All levels share the maps, the origin, the size and the bones of the full model, and a short note lists triangles, swap sizes and what was left out.",
       "holds": "several"
     }
   ],
@@ -138,6 +138,12 @@
       "types": ["static-mesh", "skeletal-mesh"]
     },
     {
+      "id": "baked",
+      "name": "Baked detail",
+      "about": "Fine relief of the clay is baked into the textures as bumps. Set it once the bake list names something, so Materials asks for a result on the bake, and leave it away when nothing is baked.",
+      "types": ["static-mesh", "skeletal-mesh"]
+    },
+    {
       "id": "multi-part",
       "name": "Multi-part",
       "about": "The asset has parts that are made and reviewed separately and must fit together.",
@@ -148,7 +154,7 @@
     {
       "id": "references-agree",
       "name": "References fit and agree",
-      "proves": "The reference set matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), traced for one-sided features by the subject's own left and right, and compared against real photos for real subjects.",
+      "proves": "The reference set shows what the user asked for, matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), and traced for one-sided features by the subject's own left and right. Every side the player sees close is shown by the design's own pictures or by a clear picture of a matching real thing, including the inside of what opens there and any invented construction.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],
@@ -161,11 +167,39 @@
       ]
     },
     {
+      "id": "generated-pictures-hold-up",
+      "name": "Generated pictures hold up against real ones",
+      "proves": "Every generated or AI-edited picture the model is shaped from stands beside real pictures of the same sort of thing, from the same side and at the same size, part by part, and its outline is measured against the written lengths. What looks off is said in plain words, with what was done about it (fixed, replaced or used for the mass only) and what each picture may be used for. What stays looks no worse or harder to build than the real ones, while the design stays what the user asked for. If no picture is generated or edited, the result says so in one line.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["reference"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/generated-pictures-hold-up.md", "name": "How it works" },
+        { "path": "explained/generated-boot.png", "name": "A real boot, one that holds up and one that does not" }
+      ]
+    },
+    {
+      "id": "neutral-pose",
+      "name": "Neutral pose",
+      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it, or the design's own picture shows a clean rest pose made for modeling. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
+      "types": ["skeletal-mesh"],
+      "stages": ["blockout", "mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/neutral-pose.md", "name": "How it works" },
+        { "path": "explained/pose-neutral-and-copied.png", "name": "Neutral vs posed like the picture" }
+      ]
+    },
+    {
       "id": "looks-like-reference",
       "name": "Looks like the reference",
-      "proves": "The model matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view.",
+      "proves": "The model shows what the user asked for and matches its reference set in proportions, landmarks, curves, and the forms and relief visible at the closest camera distance: directly across matching views for turnaround or angled references, within shared relative proportions and curves for unrelated natural views, or matching the given view with believable depth and hidden sides for a single view. In a Blockout, only the big shapes belong; smaller forms that wait for Refinement are a fault. In a Game mesh, only relief on its bake list may be missing. In Materials, color, pattern and surface match too, once the light in the pictures is left out.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh", "surface"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -180,7 +214,7 @@
       "name": "Holds volume through turn",
       "proves": "The volume and sculpted forms read right all around and from a raised angle.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -208,9 +242,9 @@
     {
       "id": "plain-clay",
       "name": "Plain clay",
-      "proves": "The entire model uses one neutral, opaque clay material with no textures or painted color.",
+      "proves": "The entire model uses one neutral, opaque clay material with no textures or painted color. A two-sided setting is fine.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
       "required": true,
       "evidence": true,
@@ -222,9 +256,9 @@
     {
       "id": "fits-neighbors",
       "name": "Fits neighboring parts",
-      "proves": "Contacts and gaps where parts meet match the reference.",
+      "proves": "Contacts and gaps where parts meet match the reference. In Materials, color, sharpness and wear also run on across every join, unless the reference shows a change there.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh", "surface"],
       "tags": ["multi-part"],
       "on": ["whole"],
       "required": true,
@@ -233,6 +267,126 @@
         { "path": "explained/fits-neighbors.md", "name": "How it works" },
         { "path": "explained/neighbors-good-and-bad.png", "name": "Clean vs poor fit" },
         { "path": "explained/neighbors-slice.png", "name": "Gap and buried overlap" }
+      ]
+    },
+    {
+      "id": "clean-mesh",
+      "name": "Clean mesh",
+      "proves": "In the exported file, no flipped, doubled or crossing faces show, nothing is left over, and every open edge is there on purpose: the rim of a card or a single layer of cloth, or an opening no camera or pose looks into. Its stored shading is smooth on round forms and sharp on real edges in light from both sides, unless the mesh notes name another look on purpose.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/clean-mesh.md", "name": "How it works" },
+        { "path": "explained/clean-good-and-bad.png", "name": "Clean vs faulty mesh" },
+        { "path": "explained/clean-hidden-opening.png", "name": "Opening under the scarf" }
+      ]
+    },
+    {
+      "id": "triangles-where-they-count",
+      "name": "Triangles where they count",
+      "proves": "Outlines and curves stay round at the closest camera distance, flat and hidden areas carry few triangles, and the total fits the project's budget, or the number the maker chose and explained.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/triangles-where-they-count.md", "name": "How it works" },
+        { "path": "explained/triangles-good-and-even.png", "name": "On curves vs spread evenly" }
+      ]
+    },
+    {
+      "id": "bends-and-moves",
+      "name": "Bends and moves",
+      "proves": "Every joint reaches the end of its stated range in each direction, alone and together with others, in the handed-in poses and in those the reviewer adds for the gaps. Whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns does so without jamming, cutting into a neighbor or uncovering a hole. In Rigging, this holds on the real skeleton. If nothing bends or turns, the result says so.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh", "rig"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/bends-and-moves.md", "name": "How it works" },
+        { "path": "explained/bends-good-and-pinched.png", "name": "Loops vs no loops" },
+        { "path": "explained/bends-opening-shows.png", "name": "A pose uncovers a hole" }
+      ]
+    },
+    {
+      "id": "texture-fits-surface",
+      "name": "Texture fits the surface",
+      "proves": "On the exported model, the textures lie without stretch, sudden jumps in sharpness, mirrored letters or marks, or seams that show at the closest camera distance, unless the material notes say it is there on purpose. If every part has a plain color and no texture, the result says so.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/texture-fits-surface.md", "name": "How it works" },
+        { "path": "explained/layout-good-and-bad.png", "name": "Even vs stretched and blurry" },
+        { "path": "explained/layout-checkerboard.png", "name": "The same two in squares" }
+      ]
+    },
+    {
+      "id": "baked-detail-matches-clay",
+      "name": "Baked detail matches the clay",
+      "proves": "Everything on the bake list shows in the bare bumps where the clay copy has it, as large and as strong, and stands out or sinks in the right way in light from both sides. No spot is missed, and nothing from a neighboring part has landed on it.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface"],
+      "tags": ["baked"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/baked-detail-matches-clay.md", "name": "How it works" },
+        { "path": "explained/bake-good-and-missed.png", "name": "Clay, good bake, missed spots" },
+        { "path": "explained/bake-turned-over.png", "name": "Bumps pushed in, shown in two lights" }
+      ]
+    },
+    {
+      "id": "materials-hold-in-every-light",
+      "name": "Materials hold in every light",
+      "proves": "As the light moves around the model, every surface acts like what it is, with its own roughness and with metal only where there is metal. No cast shadow, highlight or light from one side is painted into the color, and hair and other cut-out edges keep their cover on light and on dark, close and small. A painted or flat look named in the material notes is weighed as that look.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface"],
+      "on": ["whole", "part"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/materials-hold-in-every-light.md", "name": "How it works" },
+        { "path": "explained/light-good-and-plastic.png", "name": "Own surfaces vs all plastic" },
+        { "path": "explained/light-painted-in.png", "name": "A shadow that stays" }
+      ]
+    },
+    {
+      "id": "skeleton-is-ready",
+      "name": "Skeleton is ready",
+      "proves": "The exported file rests exactly like the approved model. Every pivot sits where the real joint turns, every point follows a bone, and hard parts follow only one. There is one root, bones have plain names or the project's own, asked-for chains and attachment points are there, and the rig note gives each joint's range and everything else the file cannot carry.",
+      "types": ["skeletal-mesh"],
+      "stages": ["rig"],
+      "on": ["whole"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/skeleton-is-ready.md", "name": "How it works" },
+        { "path": "explained/skeleton-good-and-wrong-pivot.png", "name": "Pivot in the shoulder and too far out" },
+        { "path": "explained/skeleton-left-behind.png", "name": "Points without a bone stay behind" }
+      ]
+    },
+    {
+      "id": "levels-hold-at-their-distance",
+      "name": "Levels hold at their distance",
+      "proves": "At the size on screen where they swap, each level looks like the one before it: the same outline, the same dark and bright spots, hair and cut-out edges as thick, and in the same extreme pose nothing tears. Every level is clearly lighter than the one before.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["lod"],
+      "on": ["whole"],
+      "required": true,
+      "evidence": true,
+      "files": [
+        { "path": "explained/levels-hold-at-their-distance.md", "name": "How it works" },
+        { "path": "explained/levels-getting-smaller.png", "name": "Lighter copies as it gets smaller" },
+        { "path": "explained/levels-good-and-jumping.png", "name": "A good and a bad copy at swap size" }
       ]
     }
   ],
@@ -270,25 +424,61 @@
     {
       "id": "turnaround-sheet",
       "name": "Turnaround sheet",
-      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red and optional per-part colors. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
+      "use": "Renders the model from all sides, top, bottom, added angles or a close-up region at one scale (with shaded hollows and two-sided lighting on large close-ups), with silhouettes beneath, flipped faces in red, optional per-part colors and, for a game mesh, its triangles drawn over the surface. With --no-hollows, only the mesh's own shading shows. It can also place earlier rounds or an original model side by side in one shared frame, and set reference pictures beside the clay. Use it to inspect overall volume, symmetry, detail spots, face direction, poke-throughs, and before-and-after changes against earlier rounds and the reference.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --angle YAW ELEVATION --out turnaround.png",
       "files": [
         { "path": "explained/turnaround-sheet.md", "name": "How it works" },
         { "path": "explained/turnaround-penguin.png", "name": "Full turnaround sheet" },
         { "path": "explained/turnaround-flipped-closeup.png", "name": "Flipped faces in red" },
+        { "path": "explained/turnaround-triangles.png", "name": "Triangles over the surface" },
+        { "path": "explained/turnaround-two-sided.png", "name": "One-sided, two-sided and flipped" },
+        { "path": "explained/turnaround-no-hollows.png", "name": "Shading with and without darkened hollows" },
         { "path": "explained/turnaround-two-lights.png", "name": "Close-up lit from left and right" },
         { "path": "explained/turnaround-reference.png", "name": "Reference beside earlier and newest rounds" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/turnaround_sheet.py"]
     },
     {
+      "id": "textured-views",
+      "name": "Textured views",
+      "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard with stretch and sharpness as colors, bare bumps on gray clay, and cut-out edges on light and dark. It also puts other versions beside it, large or at their true size in pixels, and lists the maps and how sharp they are. Use it to inspect a layout before baking, look at finished maps, find bumps the wrong way round or light painted into the color, and compare a lighter level with the one before; it only shows, leaving the verdict to the reviewer.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["surface", "lod"],
+      "args": "MODEL.glb --out views.png",
+      "files": [
+        { "path": "explained/textured-views.md", "name": "How it works" },
+        { "path": "explained/textured-lights.png", "name": "Right and wrong bumps in two lights" },
+        { "path": "explained/textured-maps.png", "name": "Each map alone" },
+        { "path": "explained/textured-layout.png", "name": "Checkerboard, stretch and sharpness" },
+        { "path": "explained/textured-edges.png", "name": "Hair cards on light and dark" },
+        { "path": "explained/textured-pixels.png", "name": "Two levels at their true size" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/textured_views.py"]
+    },
+    {
+      "id": "poses",
+      "name": "Poses",
+      "use": "Bends a rigged model into poses you describe in a small file and draws them at one scale, with close-ups where the surface stretches, gets thin or passes through itself. It also turns single joints all the way to their limits over the rest pose, maps which directions no pose or clip has shown yet, suggests poses for the gaps, and saves every pose as a plain model other tools can open. Use it while binding a model to its skeleton, to hand in a rig, or with a throwaway skeleton to see whether a game mesh bends well; it only shows, leaving the verdict to the reviewer.",
+      "types": ["skeletal-mesh"],
+      "stages": ["mesh", "rig"],
+      "args": "MODEL.glb --poses poses.json --out poses.png",
+      "files": [
+        { "path": "explained/poses.md", "name": "How it works" },
+        { "path": "explained/poses-sheet.png", "name": "Two poses with close-ups" },
+        { "path": "explained/poses-wrong-joint.png", "name": "A patch on the wrong joint" },
+        { "path": "explained/poses-limits.png", "name": "One joint to its limits" },
+        { "path": "explained/poses-coverage.png", "name": "What the poses have shown so far" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/poses.py"]
+    },
+    {
       "id": "reference-overlay",
       "name": "Reference overlay",
       "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. Use it to find a picture's camera for any tool, to compare outlines and inner lines on one exact design, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out match.png",
       "files": [
         { "path": "explained/reference-overlay.md", "name": "How it works" },
@@ -302,7 +492,7 @@
       "name": "Picture on clay",
       "use": "Lays one or more reference pictures onto the clay from their own cameras (using the same marks file or manual camera as Reference overlay) and turns the clay, showing bare clay beside the colored clay at every angle; only clay the picture can see gets color. Use it only after inspecting bare clay, to separate missing color from wrong shape when gray clay makes a face or form feel off; it never confirms a shape, because a picture's shadows and lines can hide wrong clay. Choose Reference overlay to compare outlines and inner lines, or Depth map to look for interior volume faults.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out picture-on-clay.png",
       "files": [
         { "path": "explained/picture-on-clay.md", "name": "How it works" },
@@ -316,7 +506,7 @@
       "name": "Shape comparison",
       "use": "Aligns the model and one or more reference pictures on two chosen points (sharing the same marks file and sheet-pixel points as Reference overlay), compares distances relative to that span, and circles where the model's outline curves differently from every picture. Use it as a hint when pictures show different individuals or do not match one exact design, or when a curve looks off and Reference overlay does not show it; to find a picture's camera first, use Reference overlay.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --yaw 90 --out shape.png",
       "files": [
         { "path": "explained/shape-comparison.md", "name": "How it works" },
@@ -331,7 +521,7 @@
       "name": "Depth map",
       "use": "Compares depth guessed from one reference picture with the model's depth from the same camera (accepting the same --marks camera match or manual angles as Reference overlay), coloring where large and small forms stick out or sink in too far relative to nearby clay. Use it as a hint to spot interior volume faults an outline misses, then inspect them by eye from another angle.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "tags": ["turnaround-views", "angled-views", "single-view"],
       "args": "MODEL.glb --reference PICTURE --yaw 0 --depth DEPTH_PICTURE --out depth-front.png",
       "files": [
@@ -347,7 +537,7 @@
       "name": "Cross sections",
       "use": "Slices through the model at chosen planes and draws each cut at one scale with one color per part. Use it to inspect wall thickness, hidden overlaps and gaps between neighboring parts.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --out sections.png",
       "files": [
         { "path": "explained/cross-sections.md", "name": "How it works" },
@@ -361,7 +551,7 @@
       "name": "Join parts",
       "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "tags": ["multi-part"],
       "args": "PART.glb OTHER.glb --out WHOLE.glb",
       "files": [
@@ -373,14 +563,15 @@
     {
       "id": "part-contacts",
       "name": "Part contacts",
-      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
+      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. With --posed, it compares the model with poses of it and shows what changed: hidden ends that show, parts that come out through others, contacts that are lost and overlaps that are new or deeper. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh", "rig", "lod"],
       "args": "MODEL.glb --out contacts.png",
       "files": [
         { "path": "explained/part-contacts.md", "name": "How it works" },
         { "path": "explained/contacts-penguin.png", "name": "Contacts up close and cut open" },
-        { "path": "explained/contacts-colors.png", "name": "One color per part" }
+        { "path": "explained/contacts-colors.png", "name": "One color per part" },
+        { "path": "explained/contacts-poses.png", "name": "Changes from rest to a pose" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/part_contacts.py"]
     },
@@ -389,7 +580,7 @@
       "name": "Turned part",
       "use": "Turns named parts around a pin and shows them at rest and turned, with close-ups and slices where free clay cuts a neighbor or a buried flat end pulls out, giving the first angle (exact when parts are apart at rest), how deep and where. Use it before rigging to find how far a joint can go and whether a part jams, cuts a neighbor or opens a gap; it can also draw a rough bend on one continuous surface (such as an arm or neck) only to look at, measuring nothing. It never changes the model and leaves the verdict to the reviewer; for contacts at rest, use Part contacts.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --turn PART --pin PIN --by DEGREES --out turned.png",
       "files": [
         { "path": "explained/turned-part.md", "name": "How it works" },
@@ -400,16 +591,31 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/turned_part.py"]
     },
     {
+      "id": "sharp-edges",
+      "name": "Smooth and sharp edges",
+      "use": "Sets which edges of a model look smooth and which look sharp, by angle and by lines or boxes you name, and saves the result in a new file without moving a point. Edges already set in the file stay as they are unless you ask to replace them, and the tool reports what changed. Use it on a game mesh once its shape is right, then inspect the new file in light from both sides.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "args": "MODEL.glb --angle DEGREES --out NEW.glb",
+      "files": [
+        { "path": "explained/sharp-edges.md", "name": "How it works" },
+        { "path": "explained/edges-chest.png", "name": "Smooth all over, by angle and by hand" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/sharp_edges.py"]
+    },
+    {
       "id": "file-summary",
       "name": "File summary",
-      "use": "Reads the model file to report dimensions, triangle count, parts, surface closure, crossing faces, shading normals and clay material, marking problem spots in red on a render. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count.",
+      "use": "Reads the model file to report dimensions, triangle count, surface closure, crossing faces, shading normals and materials, marking problem spots in red on a render, and lists every part with its middle and size so you can aim a close-up directly. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. From Game mesh on, name the stage with --stage: openings are then places to look at while other faults stay red, and from Materials on it lists every material with its maps and what is missing. It also names a skeleton, clips and shapes wherever the file has them, and flags what is broken about them.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine"],
+      "stages": ["blockout", "refine", "mesh", "surface", "rig", "lod"],
       "args": "MODEL.glb --out summary.png",
       "files": [
         { "path": "explained/file-summary.md", "name": "How it works" },
         { "path": "explained/summary-clean.png", "name": "Clean summary" },
-        { "path": "explained/summary-faulty.png", "name": "Faulty summary" }
+        { "path": "explained/summary-faulty.png", "name": "Faulty summary" },
+        { "path": "explained/summary-game-mesh.png", "name": "Openings of a game mesh" },
+        { "path": "explained/summary-materials.png", "name": "Materials and missing maps" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/file_summary.py"]
     }

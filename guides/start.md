@@ -2,7 +2,7 @@
 
 3D game assets go through stages with independent reviews and visual evidence.
 
-**Current coverage:** Only **Reference**, **Blockout** and **Refinement** are covered so far. Later stages (Game mesh through LODs) have no guides or tools yet; tell the user and stop if asked to run them.
+**Current coverage:** **Reference**, **Blockout**, **Refinement**, **Game mesh**, **Materials**, **Rigging** and the optional **LODs**. Models does not make animations; tell the user if asked for one.
 
 ## Pick your guide
 
@@ -11,11 +11,16 @@ Read only the guide for your current task:
 - **Gathering, matching or reviewing references:** [references.md](references.md)
 - **Making a Blockout or changing an existing model:** [making.md](making.md)
 - **Making a Refinement after Blockout approval:** [refining.md](refining.md)
+- **Making or reviewing a Game mesh after Refinement approval:** [game-mesh.md](game-mesh.md)
+- **Making or reviewing Materials after Game mesh approval:** [materials.md](materials.md)
+- **Making or reviewing Rigging after Materials approval:** [rigging.md](rigging.md)
+- **Making or reviewing LODs, lighter copies for far away:** [lods.md](lods.md)
 - **Reviewing a Blockout or Refinement handoff:** [reviewing.md](reviewing.md)
 
 ## Work on a stage
 
-- **Create the asset once:** `glopper add asset "Name" --asset-type TYPE --folder FOLDER --description "..."` (`glopper choices asset-type`). Put in the description what the asset is for and how close the camera comes in play and cutscenes (ask the user if unknown).
+- **Create the asset once:** `glopper add asset "Name" --asset-type TYPE --folder FOLDER --description "..."` (`glopper choices asset-type`). The description opens with the user's request in their own words, with no real names or other personal details. Then add what the asset is for and how close the camera comes in play and cutscenes (ask the user if unknown).
+- **Add later wishes and corrections to the description too,** in the user's words (`glopper set NAME --description "..."` replaces the whole text, so repeat what stays). Reviewers do not see comments at first. A new wish leaves approved steps approved, so work out which ones it touches and hand those in again.
 - **Set tags:** pass `--reference-set TAG` (required before Blockout approval) and optional `--tags TAG` (techniques and `multi-part`) on `glopper add asset` or `glopper set NAME` (`glopper choices reference-set`, `glopper choices tags`). `--tags` replaces every tag outside **Reference set**, so repeat it for every tag to keep (such as `--tags organic --tags cloth --tags multi-part`). Tags pick rules and suggested tools (suggestions, never bans).
 - **Inspect and use tools:** `glopper show NAME` lists open steps, required validations, fitting tools and previous approved steps; `glopper show NAME --stage reference` lists all reference pictures (add `--fresh` while reviewing). Run `glopper validation ID`, `glopper tools ID` or `glopper tool ID --help` for details. Tools are optional aids; stage rules, required validations and independent review are mandatory.
 - **Live files and hand-in:** while you work, put one file with `glopper live` (the newest export of the part, or of the whole; for Reference, your local image files) so it shows on the page. On `glopper hand-in`, always pass `--stage STAGE`, and `--part PART` for a single part (without `--part`, files count as the whole asset). List all files of the step every time, since they replace the earlier ones.
@@ -26,4 +31,6 @@ Read only the guide for your current task:
 
 ## Review a stage
 
-Never review files you made, gathered, edited or helped shape. Start with `glopper show NAME --stage STAGE --fresh` (add `--part PART` for a part), which hides maker notes, results, comments and earlier reviews; run it without `--fresh` only after your own look. Read earlier reviews with `glopper find --tab NAME/activity --kind review`. Weigh how each recorded result was done and whether it holds; run a validation yourself only where you doubt the result or none is recorded. Save what you find with `glopper result` and your verdict with `glopper review` for the revision you looked at (`glopper help result`, `glopper help review`). Your guide gives the look order and fault line.
+Never review files you made, gathered, edited or helped shape. Start with `glopper show NAME --stage STAGE --fresh` (add `--part PART` for a part), which hides maker notes, results, comments and earlier reviews; run it without `--fresh` only after your own look. **Read the user's request at the top of the description before anything else.** Work that matches its references but misses the request fails; say in one plain sentence what was asked and what is there. `references.md` says what wins when things disagree. Read earlier reviews with `glopper find --tab NAME/activity --kind review`. Weigh how each recorded result was done and whether it holds; run a validation yourself only where you doubt the result or none is recorded. Save what you find with `glopper result` and your verdict with `glopper review` for the revision you looked at (`glopper help result`, `glopper help review`). Your guide gives the look order and fault line.
+
+**After a revision,** look first at everything that changed, in the files and notes, including places that lost something; looking only at the fixes misses new faults. Then go through every earlier finding: gone, half fixed or still there. Look at the rest again only where a change touches it.

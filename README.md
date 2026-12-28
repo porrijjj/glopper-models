@@ -2,7 +2,7 @@
 
 An extension of [Glopper](https://github.com/porrijjj/glopper) for making and changing 3D game assets.
 
-**First version: plain clay sculpts only, not finished game models yet.** It covers **Reference**, **Blockout** and **Refinement**, from gathering pictures to a finished sculpt in plain clay, with [guides](guides/start.md), validations and tools (including tools to shape, brush and crease plain clay). All three stages have been tried on several assets. **Game mesh**, **Materials**, **Rigging** and **LODs** are planned stages with no guides or tools yet.
+**Not finished game models yet.** It covers **Reference**, **Blockout**, **Refinement**, **Game mesh**, **Materials**, **Rigging** and **LODs**, from gathering pictures to a light game mesh with textures, a skeleton and lighter copies for far away, with [guides](guides/start.md), validations and tools (including tools to shape, brush and crease plain clay). The first three stages have been tried on several assets; Game mesh has had its first trials, and the later ones have not been tried yet. Making the animations is not part of it.
 
 It works without any other 3D program or paid service. The tools are suggestions, and an agent may make a model with any program.
 
@@ -15,7 +15,7 @@ glopper init
 glopper install https://github.com/porrijjj/glopper-models
 ~~~
 
-Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need: about 60 MB on Windows, or about 85 MB if Python 3.12 to 3.14 is not installed yet. Glopper shows updates in Settings. Run `glopper guide models` for an agent, or `glopper open` to see the project's page.
+Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need: about 70 MB on Windows, or about 95 MB if Python 3.12 to 3.14 is not installed yet. Glopper shows updates in Settings. Run `glopper guide models` for an agent, or `glopper open` to see the project's page.
 
 Only tried on Windows so far. The tools should install on Linux and Macs, though nobody has tried them there yet. Macs with Apple chips need macOS 14 or newer, or installation stops. Estimating a depth map does not work on Macs with an Intel processor.
 
