@@ -1,6 +1,6 @@
 # Review a Blockout or Refinement
 
-Follow this order so earlier text does not pull your eye: clay alone, reference pictures beside clay, **reference notes** (`notes.md` beside references), then **maker's handoff notes** last.
+Follow this order so earlier text does not pull your eye: the user's request (`start.md`), clay alone, reference pictures beside clay, **reference notes** (`notes.md` beside references), then **maker's handoff notes** last.
 
 ## How to inspect
 

@@ -2,6 +2,17 @@
 
 Any source works: photos, drawings, existing models or generated images.
 
+## Start from what the user wants
+
+The asset's description opens with the user's request (`start.md`). Gather for that request, never the other way around. When things disagree, the first of these wins:
+
+1. **The user's words and pictures,** the newest wish first. A picture they gave outranks every picture made from it.
+2. **What they evidently mean:** what the asset is for, and the game or style they name.
+3. **The maker's written choices** in reference `notes.md`, generated pictures included.
+4. **Found references,** shipped games included.
+
+A found reference that pulls the design away from the request is set aside, or used only for what it is good for; `notes.md` says which. When the request is unclear and different readings lead to clearly different models, ask the user before Blockout. Choose small things yourself and write them down.
+
 ## Choose the reference set
 
 Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (required before Blockout approval) for the final **Construction** pictures that set the whole asset's proportions. One part with better pictures does not change it. If the set changes (such as loose photos turned into a turnaround, or a design picture for an invented creature), update the tag.
@@ -25,51 +36,61 @@ Choose one **Reference set** tag with `glopper set NAME --reference-set TAG` (re
    - **Vibe:** style and mood only; never sets proportions.
    - **Generation:** inputs passed to an image generator.
    - **Construction:** primary views the model is shaped from and validated against.
-   Save **Construction** pictures as files. Web links can change unseen, so use them only for **Vibe**, footage and further looking: pass each link to `glopper hand-in` as a plain address (such as `https://...`, never to `glopper live`) and name what it is for in `notes.md`.
+   - **Study:** real things to learn from: how they look, how they are built and how they move. Never sets the design, its proportions or how far a joint goes.
+   Save **Construction** and **Study** pictures as files. Web links can change unseen, so use them only for **Vibe**, footage and further looking: pass each link to `glopper hand-in` as a plain address (such as `https://...`, never to `glopper live`) and name what it is for in `notes.md`.
 3. **Commit to one design, or group comparable individuals.**
    - *Designed subjects* (including invented creatures): commit to one design before Blockout and put different designs in **Vibe**. Leave only small conflicts to `notes.md` while remaining views cover every requested feature (crop or replace bad views).
    - *Natural subjects* (**Unrelated views**): group comparable individuals of similar age and frame (matching time, place or markings suggest one; when unsure, count them as one and say so; estimating age by eye is fine if noted). Name leads for big proportions first (for an animal: head size, body length, limbs or fins, torso depth, widths, tail; the same idea for a plant), then smaller features.
-4. **User originals win.** A user-supplied picture outranks every picture made from it. Note any odd or impossible detail (like a strap that swaps sides partway across, or a part ending in nothing) and say how to shape it.
+4. **Note odd or impossible details,** also in the user's pictures (like a strap that swaps sides partway across, or a part ending in nothing), and say how to shape them.
 5. **Existing 3D models and scans.** Render needed views: exact if this design (to change an existing model, attach a copy; see "Changing an existing asset" in `making.md`), anatomy or structure only if another subject (using a sound licensed model as a starting base to reshape in Blockout is covered in `making.md`).
 6. **Track true sources.** Crops, mirrors, views cut from one sheet, and several shots of one individual each count as one source.
-7. **Write chosen guesses.** For unseen sides, depths or joins needed for the asset's volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow, sized against something visible (such as "nose sticks out half an eye width") and noting what mirrors the visible side. Chosen sizes must fit each other and the visible outline (never size an inner part thicker than what wraps it, or shift heights off the picture). To revise an approved guess later, update it in the reference `notes.md` first and hand in Reference again for review.
+7. **Show it moving.** For anything that bends or turns, add a few **Study** pictures of its most extreme movements, such as an animal at full stretch and drawn together, or a machine with every arm out. They give ideas for poses in later stages and show what such a movement looks like. They set no limits, and nobody has to show every joint.
+8. **Write chosen guesses.** For unseen sides, depths or joins needed for the asset's volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow, sized against something visible (such as "nose sticks out half an eye width") and noting what mirrors the visible side. Chosen sizes must fit each other and the visible outline (never size an inner part thicker than what wraps it, or shift heights off the picture). To revise an approved guess later, update it in the reference `notes.md` first and hand in Reference again for review.
 
    Examples of what is easily left open: in a single view, a face's brow, nose, lips, chin and back of the head with hair; a body's chest, back, belly, seat and backs of clothes; or the back of a machine or animal. In unrelated views without straight front, back or top shots, widths are easily left open.
-8. **Hand in the images and reference `notes.md`.** In one `notes.md` beside the images, start with the role of every picture and the camera angle of every view reviewers compare against (reviewers look those up alone first; an angle estimated by eye is enough, and pictures or links used only for **Vibe**, footage or further looking need no angle), then give conflicts, leads, guesses, web link descriptions and written lengths (naming both endpoints so someone else can measure the same span). Run `glopper hand-in --stage reference`, passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info`. Extra pictures of one part (such as a hand) go here too, naming the part in `notes.md`; never give a part its own Reference stage, or its later steps would list only those pictures without the whole asset's proportion views.
+9. **Hand in the images and reference `notes.md`.** In one `notes.md` beside the images, start with the role of every picture and the camera angle of every view reviewers compare against (reviewers look those up alone first; an angle estimated by eye is enough, and pictures or links used only for **Vibe**, footage or further looking need no angle), then give conflicts, leads, guesses, web link descriptions and written lengths (naming both endpoints so someone else can measure the same span). Run `glopper hand-in --stage reference`, passing the image files, any plain web addresses, `--attachments notes.md`, and the tools and sources of each image with `--file-info`. Extra pictures of one part (such as a hand) go here too, naming the part in `notes.md`; never give a part its own Reference stage, or its later steps would list only those pictures without the whole asset's proportion views.
 
    To add or change a picture or `notes.md` later, hand in all Reference files again. Re-approving Reference marks every approved Blockout (and then Refinement) "Changed" for re-approval (`start.md`), so gather close pictures before Blockout where you can.
 
-## See how real games build it
+## Hold generated pictures against real things
 
-Before choosing or generating a picture of hair, fur, cloth or faces, look at how a shipped game of the same style and camera distance handled that part and its surface detail. Good sources are talks and breakdowns by its studio or artists, pictures of its bare models, and the game itself. Link them as **Vibe** or further looking and never copy the design. See how large the clumps or folds are, where each one starts and ends, how they overlap, how much air lies between them, and what is form and what is only painted.
+A generated picture can look convincing and still show something that does not exist or that nobody can build. This goes for every generated or AI-edited picture the model is shaped from, whatever it shows, and for generated surfaces in Materials too.
 
-Then hold any generated picture of that part against it. A picture can look rich and still show something nobody can build:
+1. **Gather real sources before you generate:** photos from life, bare game models, sculpts, scans. Take more than one kind where they exist, and cover the angle you generate: a back view needs real back views. For something invented, take the closest real thing for each of its parts, such as hide, horn or hinge; for a surface, the same material.
+2. **See how real games build it.** Look at how a shipped game of the same style and camera distance handled that part. Good sources are talks and breakdowns by its studio or artists, pictures of its bare models, and the game itself. See how large the clumps, folds or panels are, where each one starts and ends, how they overlap, how much air lies between them, and what is form and what is only painted. A game shows how something can be built and how good it can look. It never changes what the user asked for, and its design is never copied.
+3. **Put them side by side** at the same size and fix or replace the generated picture until it holds up. Hand the real ones in with it as **Study**, and write in `notes.md` for each generated picture which ones it was held against and what was taken from them.
 
-- **Painted strands:** fine lines everywhere, with no clumps a surface could follow.
-- **Loose locks:** they begin or end nowhere, merge into each other, or change sides on the way.
-- **A repeating pattern:** the same curl, fold or tuft again and again.
-- **Views that disagree:** different numbers, sizes or flow of clumps from each side.
+Look for these faults in every view:
 
-Such a picture is no **Construction** view of that part. Make or find another, or use it for the mass only and write the flow and the clumps down as chosen guesses.
+- **Painted detail:** fine strands or lines everywhere, with no form a surface could follow.
+- **Loose ends:** locks, folds or straps begin or end nowhere, merge into each other, or change sides on the way.
+- **A repeating pattern:** the same curl, fold or plate again and again.
+- **Parts that cannot work:** a joint with nothing to turn on, or a strap that holds nothing.
+- **Views that disagree:** different numbers, sizes or flow of the same parts from each side.
+
+A picture with such a fault, or one that looks worse or harder to build than the real ones, is no **Construction** view of that part. Make or find another, or use it for the mass only and write the rest down as chosen guesses. A picture the user gave stays, whatever its faults; say in `notes.md` how to shape them.
 
 ## Generating images
 
 Use your own image tools if your current plan includes them; otherwise gather photos, drawings or models, or draw views in code, unless the user picks another generator.
 
+- Have the real sources ready first ("Hold generated pictures against real things").
 - Request all needed angles in the first prompt so views stay consistent.
 - When editing an image, attach it directly and describe only the single change in one or two sentences; for retries, return to the original so errors do not compound.
 - **Use the subject's own left and right, never the picture's.** From the front, their left is on our right; from behind, on our left; facing our left shows their left side, and facing our right shows their right side. Use this when prompting and tracing one-sided features across views.
 
 ## Review references
 
-Start with `--fresh` (`start.md`) and open all handed-in pictures before reading reference `notes.md` or running `glopper show` without `--fresh`, then confirm `references-agree` (`glopper validation references-agree`):
+Start with `--fresh` (`start.md`), read the user's request, and open all handed-in pictures before reading reference `notes.md` or running `glopper show` without `--fresh`, then confirm `references-agree` (`glopper validation references-agree`):
 
+- Do the pictures show what the user asked for ("Start from what the user wants")? A set that agrees with itself but misses the request needs changes.
 - Does the **Reference set** tag fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
 - Are guesses chosen, believable, concrete enough to model from, and consistent with each other and the visible outline?
 - Inspect joins, openings and fittings up close: can a maker tell what connects to what, and how?
-- Compare every crop, generated or edited view against user originals (crops match, user wins), trace one-sided features by the subject's own left and right, and compare generated real subjects with real photos.
+- Compare every crop, generated or edited view against user originals (crops match, user wins), and trace one-sided features by the subject's own left and right.
 - When front and side views were made from a user's angled picture (such as for a close-up face), confirm them together against that picture: take widths from the front view and depths from the side view, turn them to the angle of the user's picture, and compare. If the far eyebrow or eye shows in the side view, it is not a true side view. Front and side outlines also do not settle the shape between them, so hair and neck still need a look at the user's picture.
-- Look at hair, fur, cloth and faces up close in every view, and hold them against a shipped game of the same style ("See how real games build it"). Follow a few locks or folds from start to end, then find the same ones in the next view. Painted strands, loose locks, a repeating pattern or views that disagree need changes, however good the whole looks.
+- Put every generated or AI-edited picture beside its real sources at the same size, and say where it departs from what is real. Follow a few locks, folds or straps from start to end, then find the same ones in the next view. No real sources beside it, or one of the faults under "Hold generated pictures against real things", needs changes, however good the whole looks.
+- Does a model that moves have pictures of extreme movement? Ask for some when there are none at all; never fail a set because one joint or pose is not shown.
 - Do the tools and sources of each file (`glopper file PATH`) and reference `notes.md` (roles, camera angles, conflicts, leads, guesses) match the pictures? A wrong role or description, or a camera angle that is clearly off, is a fault, never a guess; setting a picture aside on purpose is fine unless too little remains.
 
 Require changes when a fault would make a maker model the wrong shape or invent one; put minor slips in review text. For each fault, record picture, place, error, clay impact, whether reference `notes.md` covers it, and smallest fix. After a revision, inspect new pictures first, then read earlier reviews and confirm every named fault is gone.
