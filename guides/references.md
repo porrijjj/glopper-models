@@ -76,7 +76,7 @@ Use your own image tools when your plan includes them; otherwise gather photos, 
    - **Plain views first:** standing or resting from side, front and back, plus one without clothes, hair, fur or leaves when available; note moving or turned shots.
 3. **See how real games build it.** Inspect how a shipped game of the same style and camera distance handled that part: studio or artist talks and breakdowns, bare models, the game itself. Note clump, fold or panel scale, where each starts and ends, how they overlap, the air between them, and what is form or only painted. Real photos show how the thing works (such as how a haircut tapers toward the neck). A game never changes the user's request, and its design is never copied.
 4. **Show extreme movement.** For anything that bends or turns, add a few **Study** pictures of its most extreme movements (such as an animal at full stretch and drawn together). They give ideas for poses later, set no limits, and need not show every joint.
-5. **Write chosen guesses.** For unseen sides, depths or joins needed for volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow. Size it against something visible (such as "nose sticks out half an eye width"), note what mirrors the visible side, and name the supporting **Study** picture. A guess alone suffices only for what is simple or never seen. Chosen sizes must fit each other and the visible outline (never size an inner part thicker than what wraps it, or shift heights off the picture).
+5. **Write chosen guesses.** For unseen sides, depths or joins needed for volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow. Size it against something visible (such as "nose sticks out half an eye width"), note what mirrors the visible side, and name the supporting **Study** picture. A guess alone suffices only for what is simple or never seen. Chosen sizes must fit each other, the visible outline and, for hidden parts such as a row of teeth, the proportions in their **Study** picture (never size an inner part thicker than what wraps it, or shift heights off the picture).
 
    Easily left open: depth of facial features and back of the head, chest, belly and seat of a body, and widths in unrelated views.
 
@@ -101,7 +101,7 @@ A generated picture can look convincing and still be unbuildable. Do this for ev
 
 ## 5. Write `notes.md` and hand in
 
-Discarded drafts stay out. Write one `notes.md` beside the images with:
+Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
 
 - First, every picture's role and the camera angle of every view reviewers compare against (estimated by eye is enough); reviewers read these alone first.
 - A short part table so gaps show at a glance:
@@ -124,13 +124,15 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 - Do the pictures show what the user asked for (section 1)? A self-consistent set missing the request needs changes.
 - Does the **Reference set** tag fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
 - Start with the sides seen most and closest, then walk the part table and open its pictures. A close side needs changes if unshown, or shown only by another sort of thing, too dark or too blurred at size. Is any distinct part missing? Can a maker tell at every join, opening and fitting what connects to what and how, invented ones included?
-- Are guesses chosen, believable, concrete enough to model from, and consistent with each other and the visible outline?
+- Are guesses chosen, believable, concrete enough to model from, and consistent with each other, the visible outline and, for hidden parts, their **Study** pictures?
 - Compare every crop, generated or edited view against user originals (crops match, user wins), tracing one-sided features by the subject's own left and right. Inspect hair and neck in an angled original too, since front and side outlines leave the shape between them open.
 - Run section 4 yourself, sizes included, before reading maker findings. Follow several locks, folds or straps from start to end, then locate them in the next view. A missing real comparison or unhandled fault needs changes, however good the whole looks.
 - Does a moving model have extreme-movement pictures? Never fail a set because one joint or pose is unshown.
-- Do each file's tools and sources (`glopper file PATH`) and `notes.md` match the pictures? A wrong role, description or clearly off camera angle is a fault, never a guess; setting a picture aside on purpose is fine unless too little remains.
+- Do each file's tools and sources (`glopper file PATH`) and `notes.md` match the pictures, roles and camera angles included? Setting a picture aside on purpose is fine unless too little remains.
 
-Require changes when a fault would cause a maker to model the wrong shape or invent one; minor slips go in review text. For each fault, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix. After a revision, inspect new pictures first, then confirm every earlier fault is gone.
+**Require changes** when a fault, a wrong role or camera angle included, would cause a maker to model the wrong shape or invent one. For each, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
+
+**Approve with notes** when a slip would not. Write its correction in the review: the next maker reads it under "Previous approved steps" and follows it. `notes.md` is corrected whenever Reference is next handed in, with no new round for the slip alone.
 
 ## Landmarks and matching
 
