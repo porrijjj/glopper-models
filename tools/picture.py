@@ -180,7 +180,7 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None):
     """The same picture in several looks: a light, and nothing or a `wear` that lays other colors over the clay. From places on the clay and the
     way it faces there, `wear` gives a color for each and how much of it shows."""
     left, top, zoom, w, h = crop or (0, 0, 1, *size)
-    shows = [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts)) for view in shown((round(w), round(h)), (left, top, zoom), astuple(camera), size)]
+    shows = seen_in((round(w), round(h)), (left, top, zoom), camera, size, parts)
     w, h, zoom = round(w * SMOOTH), round(h * SMOOTH), zoom * SMOOTH
     near, face, spots = seen(parts, camera, size, (left, top), zoom, (w, h))
     hit, axes, before = np.flatnonzero(near > -np.inf), camera.axes(), 0
@@ -293,6 +293,11 @@ def shown(size, crop, camera=None, whole=None):
     """What a picture shows, kept in its file so a pixel of it can be found on the model, or without a camera in the reference. `whole` is the size of
     the whole picture, or for a reference that was turned back from its mirror image, how wide it is."""
     return [(0, 0, *size, crop, camera, whole)]
+
+
+def seen_in(size, crop, camera, whole, parts):
+    """The same for a picture of the model, with the parts in it."""
+    return [(*view, [p.path for p in parts], any(len(parts) < p.among for p in parts)) for view in shown(size, crop, astuple(camera), whole)]
 
 
 def pixels_deep(camera, size, zoom):
