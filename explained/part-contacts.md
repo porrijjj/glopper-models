@@ -18,6 +18,22 @@ Think of holding a magnifying glass up to the tightest spot where two parts meet
 3. **What is unlike the rest between every two parts:** closest to touching first. Contacts float near, touch, overlap or sit wholly inside; what only a few of them do comes first as a whole (such as one buried rivet of sixteen), and of what many do, the narrowest and widest gap and the shallowest and deepest overlap come first, along with any few that stand clearly apart. Any pair where one part comes out on the other side of another (such as a knee through cloth or a pin through a plate) comes first too; each pair is shown once where the two parts meet, and the printed text gives where it comes out.
 4. **All other pairs between the same parts:** nothing is left out; the rest (such as the remaining locks of hair on one head) come after that, drawn small and many to a page with pairs of the same parts doing the same thing side by side so an odd one stands out, and the page says which pages hold them and how many float near, touch, overlap or sit wholly inside. To see one pair large, look at only those two parts.
 
+## What changes when the model moves
+
+A contact that is right at rest can break in a pose. Save each pose as a still model with the same part names, and give all of them to the tool at once. It compares each one with the model at rest and lists only what changed, each pair once, with the pose where it is worst:
+
+1. **Hidden ends that show:** an end that sits inside other parts at rest and can be seen in a pose, like the top of a leg that comes out from under a coat.
+2. **Parts that come out through others:** what lies under a part at rest is in front of it in a pose, like a shin that bulges through the front of a boot. How deep the two overlap can stay the same, so the depth alone would not show it.
+3. **Lost contacts:** parts that touch or overlap at rest and stand apart in a pose, like a button that floats off a folded coat.
+4. **Parts that vanish inside another:** like a button that sinks into the coat.
+5. **Overlaps that are new or deeper:** elbows, knees and loose cloth do this on purpose, so these come last.
+
+![A leg end that shows below a coat, a shin that comes out through a boot, a button that floats off the coat and one that sinks into it, each drawn and cut open at rest and in the pose.](contacts-poses.png)
+
+Each one is drawn at rest and in its worst pose, from the same side and cut at the same place. Parts that move together are left out, and so is any change smaller than a thousandth of the model. The tool gives no score: a sleeve should slide into a coat, and a button should not.
+
+For the first two, the pose must keep the same triangles. The order of its points does not matter, and if the triangles differ, the page says so. Small openings are closed with a flat lid for measuring, while an open sheet, like a cape with one layer, cannot be measured. A rounded end that comes out is not found, so look at each pose from low angles too.
+
 ## Good for hidden gaps and subtle collisions
 
 Outside views easily hide a tiny floating gap behind a collar or two parts quietly sinking into each other. Part contacts finds hidden gaps and overlaps that no outside angle shows.

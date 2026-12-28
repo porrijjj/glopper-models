@@ -399,14 +399,15 @@
     {
       "id": "part-contacts",
       "name": "Part contacts",
-      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
+      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. With --posed, it compares the model with poses of it and shows what changed: hidden ends that show, parts that come out through others, contacts that are lost and overlaps that are new or deeper. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["blockout", "refine", "mesh"],
+      "stages": ["blockout", "refine", "mesh", "rig", "lod"],
       "args": "MODEL.glb --out contacts.png",
       "files": [
         { "path": "explained/part-contacts.md", "name": "How it works" },
         { "path": "explained/contacts-penguin.png", "name": "Contacts up close and cut open" },
-        { "path": "explained/contacts-colors.png", "name": "One color per part" }
+        { "path": "explained/contacts-colors.png", "name": "One color per part" },
+        { "path": "explained/contacts-poses.png", "name": "Changes from rest to a pose" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/part_contacts.py"]
     },
