@@ -57,7 +57,7 @@ End `rig-notes.md` with what the file cannot carry, for whoever animates the mod
 
 ## Before handoff
 
-Put the model back in its rest pose and look at the exported file, never only at the working file. Compare it with the approved Materials in one frame: the shape in clay (`glopper tool turnaround-sheet --earlier`), where nothing may have moved, and the materials with `glopper tool textured-views --earlier`. `glopper tool file-summary --stage rig` names broken weights; move the root in `glopper tool poses` to see that everything follows. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage rig`. Attach the posed models, `rig-notes.md` and the working file or script with `--attachments`. Name in `--note` how each passed-on note was settled.
+Put the model back in its rest pose and look at the exported file, never only at the working file. Compare it with approved Materials in one frame: shape in clay (`glopper tool turnaround-sheet --earlier`) so nothing moved, and materials with `glopper tool textured-views --earlier`. `glopper tool file-summary --stage rig` flags broken weights; move the root in `glopper tool poses` to confirm everything follows. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage rig`. Attach the posed models, `rig-notes.md` and the working file or script with `--attachments`. Name in `--note` how each passed-on note was settled.
 
 ## Review Rigging
 
