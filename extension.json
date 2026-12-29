@@ -1,11 +1,21 @@
 {
-  "format": 4,
+  "format": 5,
   "id": "models",
   "name": "Models",
-  "version": "0.1.0",
-  "about": "Make, revise or review 3D game assets through staged handoffs and visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model handoff.",
+  "version": "0.2.0",
+  "about": "Make, revise or review 3D game assets in stages, with visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model.",
   "needs": [{ "id": "glopper", "version": "0.0.0" }],
-  "guide": "guides/start.md",
+  "guides": [
+    { "id": "start", "name": "3D models", "about": "When you start any 3D model task: how to set up the asset, attach files, validate and review. Read this first.", "file": "guides/start.md" },
+    { "id": "references", "name": "References", "about": "When you gather, match or review references for a 3D model.", "file": "guides/references.md" },
+    { "id": "making", "name": "Make a Blockout", "about": "When you make a Blockout for a 3D model, or change an existing model.", "file": "guides/making.md" },
+    { "id": "refining", "name": "Make a Refinement", "about": "When you make a Refinement for a 3D model, after Blockout is Done.", "file": "guides/refining.md" },
+    { "id": "game-mesh", "name": "Game mesh", "about": "When you make or review a Game mesh for a 3D model, after Refinement is Done.", "file": "guides/game-mesh.md" },
+    { "id": "materials", "name": "Materials", "about": "When you make or review Materials for a 3D model, after Game mesh is Done.", "file": "guides/materials.md" },
+    { "id": "rigging", "name": "Rigging", "about": "When you make or review Rigging for a 3D model, after Materials is Done.", "file": "guides/rigging.md" },
+    { "id": "lods", "name": "LODs", "about": "When you make or review LODs, lighter copies of a 3D model for far away.", "file": "guides/lods.md" },
+    { "id": "reviewing", "name": "Review Blockout or Refinement", "about": "When you review someone else's Blockout or Refinement of a 3D model.", "file": "guides/reviewing.md" }
+  ],
   "types": [
     {
       "id": "static-mesh",
@@ -115,7 +125,7 @@
     {
       "id": "body",
       "name": "Body",
-      "about": "Pick what kind of body the asset has, before Blockout approval. It decides which body-based tools are offered.",
+      "about": "Pick what kind of body the asset has before Blockout can be Done. It decides which body-based tools are offered.",
       "types": { "asset": "saved" },
       "kind": "choice",
       "filter": { "asset-type": ["models/static-mesh", "models/skeletal-mesh"] },
@@ -163,12 +173,12 @@
         {
           "id": "hair-and-fur",
           "name": "Hair and fur",
-          "about": "Hair, fur or a mane shaped as its own mass with clumps (not leaves, feathers or painted-on fur). Pair with Cards as well when that mass will become flat cards later."
+          "about": "Hair, fur or a mane shaped as its own mass, with clumps when it stays solid (not leaves, feathers or painted-on fur). Pair with Cards when that mass will be replaced by flat cards in Game mesh."
         },
         {
           "id": "cards",
           "name": "Cards",
-          "about": "Hair, fur or leaves that will become flat cards in the game mesh, so Blockout shapes the bare form first and then the solid outer volume the cards must fill, and Refinement gives that volume its main locks, clumps and gaps. Hair or leaves that stay solid shapes, such as sculpted clumps or a stylized hairdo, do not need this tag."
+          "about": "Hair, fur, a mane or leaves that will become flat cards in Game mesh. In Blockout, shape the bare form first and then the solid outer volume the cards will fill: for hair, fur or a mane, only overall shape, thickness and hairline (no clumps, flow or Refinement); for leaves, shape clumps with gaps and refine their main groups. Hair or leaves that stay solid do not need this tag."
         },
         {
           "id": "baked",
@@ -265,6 +275,21 @@
       ]
     },
     {
+      "id": "whole-outline-compared",
+      "name": "Whole outline compared",
+      "proves": "Every stretch of the outline, from the front or back and from a side, was compared with an outline traced on an approved reference picture, or marked unseen with a reason for the reviewer. It checks only coverage, never how well the model matches.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "on": ["whole"],
+      "method": "automatic",
+      "tools": ["reference-overlay"],
+      "required": true,
+      "evidence": false,
+      "files": [
+        { "path": "explained/whole-outline-compared.md", "name": "How it works" }
+      ]
+    },
+    {
       "id": "closed-surface",
       "name": "Closed surface",
       "proves": "Every shape is a closed surface, including thin sheets, with no holes, folded faces, flipped faces or surfaces passing through themselves. Separate shapes may overlap.",
@@ -274,7 +299,7 @@
       "method": "automatic",
       "tools": ["file-summary"],
       "required": true,
-      "evidence": true,
+      "evidence": false,
       "files": [
         { "path": "explained/closed-surface.md", "name": "How it works" },
         { "path": "explained/closed-good-and-broken.png", "name": "Closed vs broken surface" },
@@ -288,10 +313,10 @@
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "on": ["whole", "part"],
-      "method": "assisted",
+      "method": "automatic",
       "tools": ["file-summary"],
       "required": true,
-      "evidence": true,
+      "evidence": false,
       "files": [
         { "path": "explained/plain-clay.md", "name": "How it works" },
         { "path": "explained/clay-plain-and-painted.png", "name": "Plain vs painted clay" }
@@ -313,6 +338,23 @@
         { "path": "explained/fits-neighbors.md", "name": "How it works" },
         { "path": "explained/neighbors-good-and-bad.png", "name": "Clean vs poor fit" },
         { "path": "explained/neighbors-slice.png", "name": "Gap and buried overlap" }
+      ]
+    },
+    {
+      "id": "newest-parts",
+      "name": "Holds the newest parts",
+      "proves": "The whole holds every part exactly as last approved at this stage, in the same place and with the same shading.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine", "mesh"],
+      "filter": { "tags": "models/multi-part" },
+      "on": ["whole"],
+      "method": "automatic",
+      "tools": ["join-parts"],
+      "required": true,
+      "evidence": false,
+      "files": [
+        { "path": "explained/newest-parts.md", "name": "How it works" },
+        { "path": "explained/join-penguin.png", "name": "Separate parts and the joined file" }
       ]
     },
     {
@@ -351,7 +393,7 @@
     {
       "id": "bends-and-moves",
       "name": "Bends and moves",
-      "proves": "Every joint reaches the end of its stated range in each direction, alone and together with others, in the handed-in poses and in those the reviewer adds for the gaps. Whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns does so without jamming, cutting into a neighbor or uncovering a hole. In Rigging, this holds on the real skeleton. If nothing bends or turns, the result says so.",
+      "proves": "Every joint reaches the end of its stated range in each direction, alone and together with others, in the maker's poses and in those the reviewer adds for the gaps. Whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns does so without jamming, cutting into a neighbor or uncovering a hole. In Rigging, this holds on the real skeleton. If nothing bends or turns, the result says so.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "on": ["whole", "part"],
@@ -420,7 +462,7 @@
     {
       "id": "skeleton-is-ready",
       "name": "Skeleton is ready",
-      "proves": "The exported file rests exactly like the approved model. Every pivot sits where the real joint turns, every point follows a bone, and hard parts follow only one. There is one root, bones have plain names or the project's own, asked-for chains and attachment points are there, and the rig note gives each joint's range and everything else the file cannot carry.",
+      "proves": "At rest, the materials look as approved. Every pivot sits where the real joint turns, and hard parts follow only one bone. Bones have plain names or the project's own, any requested chains and attachment points are there, and the rig note gives each joint's range and everything else the file cannot carry.",
       "types": ["skeletal-mesh"],
       "stages": ["rig"],
       "on": ["whole"],
@@ -430,7 +472,22 @@
       "evidence": true,
       "files": [
         { "path": "explained/skeleton-is-ready.md", "name": "How it works" },
-        { "path": "explained/skeleton-good-and-wrong-pivot.png", "name": "Pivot in the shoulder and too far out" },
+        { "path": "explained/skeleton-good-and-wrong-pivot.png", "name": "Pivot in the shoulder and too far out" }
+      ]
+    },
+    {
+      "id": "skeleton-holds-model",
+      "name": "Skeleton holds the model",
+      "proves": "At rest, the exported file has exactly the shape and shading of the approved model. There is one root bone, and every point follows a bone, with weights that add up.",
+      "types": ["skeletal-mesh"],
+      "stages": ["rig"],
+      "on": ["whole"],
+      "method": "automatic",
+      "tools": ["file-summary"],
+      "required": true,
+      "evidence": false,
+      "files": [
+        { "path": "explained/skeleton-holds-model.md", "name": "How it works" },
         { "path": "explained/skeleton-left-behind.png", "name": "Points without a bone stay behind" }
       ]
     },
@@ -449,6 +506,22 @@
         { "path": "explained/levels-hold-at-their-distance.md", "name": "How it works" },
         { "path": "explained/levels-getting-smaller.png", "name": "Lighter copies as it gets smaller" },
         { "path": "explained/levels-good-and-jumping.png", "name": "A good and a bad copy at swap size" }
+      ]
+    },
+    {
+      "id": "levels-get-lighter",
+      "name": "Levels get lighter",
+      "proves": "The first level has exactly the shape and shading of the approved model, and every level after it has fewer triangles than the one before.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["lod"],
+      "on": ["whole"],
+      "method": "automatic",
+      "tools": ["file-summary"],
+      "required": true,
+      "evidence": false,
+      "files": [
+        { "path": "explained/levels-get-lighter.md", "name": "How it works" },
+        { "path": "explained/levels-getting-smaller.png", "name": "Lighter copies as it gets smaller" }
       ]
     }
   ],
@@ -583,7 +656,7 @@
     {
       "id": "poses",
       "name": "Poses",
-      "use": "Bends a rigged model into poses you describe in a small file and draws them at one scale, with close-ups where the surface stretches, gets thin or passes through itself. It also turns single joints all the way to their limits over the rest pose, maps which directions no pose or clip has shown yet, suggests poses for the gaps, and saves every pose as a plain model other tools can open. Use it while binding a model to its skeleton, to hand in a rig, or with a throwaway skeleton to see whether a game mesh bends well; it only shows, leaving the verdict to the reviewer.",
+      "use": "Bends a rigged model into poses you describe in a small file and draws them at one scale, with close-ups where the surface stretches, gets thin or passes through itself. It also turns single joints all the way to their limits over the rest pose, maps which directions no pose or clip has shown yet, suggests poses for the gaps, and saves every pose as a plain model other tools can open. Use it while binding a model to its skeleton, to show a rig for review, or with a throwaway skeleton to see whether a game mesh bends well; it only shows, leaving the verdict to the reviewer.",
       "types": ["skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "args": "MODEL.glb --poses poses.json --out poses.png",
@@ -609,7 +682,8 @@
         { "path": "explained/overlay-moves.png", "name": "Moves in millimeters" },
         { "path": "explained/overlay-two-spots.png", "name": "Whole fit vs two spots" }
       ],
-      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/reference_overlay.py"]
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/reference_overlay.py"],
+      "validate": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/decide.py"]
     },
     {
       "id": "picture-on-clay",
@@ -673,7 +747,7 @@
     {
       "id": "join-parts",
       "name": "Join parts",
-      "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to hand in the whole multi-part asset in one file. With --only, it does the reverse: extracts selected parts from one file (such as a fitted person's head) into their own file.",
+      "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to attach the whole multi-part asset as one file. With --only, it does the reverse: extracts selected parts from one file (such as a fitted person's head) into their own file.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "filter": { "tags": "models/multi-part" },
@@ -682,7 +756,8 @@
         { "path": "explained/join-parts.md", "name": "How it works" },
         { "path": "explained/join-penguin.png", "name": "Separate parts and the joined file" }
       ],
-      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/join_parts.py"]
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/join_parts.py"],
+      "validate": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/decide.py"]
     },
     {
       "id": "part-contacts",
@@ -730,7 +805,7 @@
     {
       "id": "file-summary",
       "name": "File summary",
-      "use": "Reads the model file to report dimensions, triangle count, surface closure, crossing faces, shading normals and materials, marking problem spots in red on a render, and lists every part with its middle and size so you can aim a close-up directly. Use it before handoff to confirm closed surfaces, clean shading, plain clay and triangle count. From Game mesh on, name the stage with --stage: openings are then places to look at while other faults stay red, and from Materials on it lists every material with its maps and what is missing. It also names a skeleton, clips and shapes wherever the file has them, and flags what is broken about them.",
+      "use": "Reads the model file to report dimensions, triangle count, surface closure, crossing faces, shading normals and materials, marking problem spots in red on a render, and lists every part with its middle and size so you can aim a close-up directly. Use it before a review to confirm closed surfaces, clean shading, plain clay and triangle count. From Game mesh on, name the stage with --stage: openings are then places to look at while other faults stay red, and from Materials on it lists every material with its maps and what is missing. It also names a skeleton, clips and shapes wherever the file has them, and flags what is broken about them.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh", "surface", "rig", "lod"],
       "args": "MODEL.glb --out summary.png",
@@ -741,7 +816,8 @@
         { "path": "explained/summary-game-mesh.png", "name": "Openings of a game mesh" },
         { "path": "explained/summary-materials.png", "name": "Materials and missing maps" }
       ],
-      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/file_summary.py"]
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/file_summary.py"],
+      "validate": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/decide.py"]
     }
   ],
   "prepare": [{ "run": ["uv", "sync", "--project", "./tools", "--locked"], "lock": "tools/uv.lock" }],

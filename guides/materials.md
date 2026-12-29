@@ -2,7 +2,7 @@
 
 Materials gives the approved Game mesh its color, fine detail and shine. It starts with the bare mesh, the clay copy and the bake list in `mesh-notes.md`, and ends with **one GLB that holds the mesh and its maps**. It may cut the mesh along edges it already has, but never moves a point. When the reference needs another edge, other cards or more shape, the mesh goes back to Game mesh.
 
-Any program and any way of working is fine, and so is painting with a script.
+Read `start.md` (`glopper guide models/start`) first. Any program and any way of working is fine, and so is painting with a script.
 
 ## Plan before painting
 
@@ -39,11 +39,11 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 - **Metal:** a surface is metal or it is not. Values between belong only where rust, dust or paint meet it. Its look comes from roughness and what it mirrors, so look at it with something to mirror.
 - **Wood:** the grain follows how it was cut and shows as rings on its ends.
 - **Hard surface:** cut along sharp edges. Parts of a set can share strips of trims and edges. Many copies in one scene share one material.
-- **Hair cards:** draw the final strand picture first, in place of the rough one the cards were fitted with in Game mesh: strands of several widths with gaps between them, darker at the root. Keep the clumps where the rough one had them. Then lay it on the cards. Cut-out edges are cheap and sort well; keep see-through ones for loose hairs, lashes and brows. Draw strands thicker than looks right up close, since thin ones vanish when small, and look at them on light and on dark (`--show edges`).
+- **Hair cards:** draw the final strand picture first, replacing the rough one the cards were fitted with in Game mesh: strands of several widths with gaps between them, darker at the root. Keep the clumps where the rough one had them, then lay it on the cards. Cut-out edges are cheap and sort well; keep see-through ones for loose hairs, lashes and brows. Draw strands thicker than looks right up close, since thin ones vanish when small, and inspect them on light and on dark (`--show edges`). Paint the skin under the hair roots dark, or it shows through the cards.
 - **Coats:** paint short fur on the smooth body. Stripes and spots follow the body, not the map.
 - **Painted:** give each part its own brightness, lighter toward the face than toward the feet. Painted shade is wanted; light from one side is not, since the asset turns.
 - **Flat with lines:** usually no bumps. Lines stay sharp when they run straight along the map; stretching an island for that is on purpose. Say in `material-notes.md` how the engine should shade it.
-- **Multi-part:** use one recipe, one sharpness and consistent wear across all parts, and inspect every join. Hand each part in on its own (`glopper set-part NAME PART --stages STAGE`, repeating every stage it already has), then the whole.
+- **Multi-part:** use one recipe, one sharpness and consistent wear across all parts, and inspect every join. Attach and ask for a review of each part on its own (`glopper set-part NAME PART --stages STAGE`, repeating every stage it already has), then the whole.
 
 ## Where agents are weak today
 
@@ -58,9 +58,9 @@ Put a few lines at the end of `material-notes.md` for whoever brings the model i
 - **What the file cannot carry the way a game needs it:** skin that light shines through, eyes, hair shading, real strands, fine detail repeated over a larger map, and flat shading with lines. Name the parts that need an engine material and which map feeds it.
 - **Edge types:** which surfaces are cut out, see-through or two-sided, and why.
 
-## Before handoff
+## Before the review
 
-Look at the exported file, never only at the working file. Compare it with the approved Game mesh in one frame (`glopper tool turnaround-sheet --earlier`): the shape and the triangle count have to be the same. `glopper tool file-summary --stage surface` flags missing maps or texture coordinates. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage surface` (`--part PART` for a part), with its maps inside as PNG or JPEG and one material per surface type. Attach the maps as separate pictures, `material-notes.md` and the working files or scripts with `--attachments`. Name in `--note` how each passed-on note was settled.
+Look at the exported file, never only at the working file. Compare it with the approved Game mesh in one frame (`glopper tool turnaround-sheet --earlier`): shape and triangle count must stay the same. `glopper tool file-summary --stage surface` flags missing maps or texture coordinates. Go through the validations `glopper show` lists. Attach one GLB with its maps inside as PNG or JPEG and one material per surface type, plus `--supporting` for the separate map images, `material-notes.md` and the working files or scripts. Say in your note how each passed-on note was settled.
 
 ## Review Materials
 
@@ -70,7 +70,7 @@ Keep the order and the way to write findings from `reviewing.md`. `glopper tool 
 2. **In moving light,** from the left, the right, behind and below. Does each surface act like what it is? What looks like plastic, and which shadow stays when the light moves?
 3. **Each map alone.** Light in the color, an empty map and a roughness that never changes show only here.
 4. **The checkerboard:** stretch, jumps in size, mirrored letters. Ask of each whether the notes name it.
-5. **The bare bumps beside the clay copy** in light from both sides, through the bake list by name. If bumps came from the clay and the tag `baked` is missing, ask the maker to set it before you approve.
+5. **The bare bumps beside the clay copy** in light from both sides, through the bake list by name. If bumps were baked from the clay and the tag `baked` is missing, no bake validation is asked for—have the maker set `baked` before you set Done.
 6. **The seams and joins** up close, then from far away, where colors can bleed across.
 7. **Hair and other cut-out edges:** from the front and behind, on light and on dark, and small.
 8. **The shape beside the approved Game mesh.** Any moved point sends the asset back.

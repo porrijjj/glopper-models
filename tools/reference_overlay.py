@@ -65,6 +65,14 @@ Traced lines (compare outlines and inner forms):
   or clay far off, are skipped and flagged. Trace the whole edge in every picture (e.g. hair from the side too); untraced
   clay edges are reported. Inner lines are measured only when matched by name in "lines" beside "points".
 
+  The validation whole-outline-compared reads this file too: attach it with --supporting along with every sheet or
+  "model" file it names, marking the approved Reference pictures themselves (front or back, and a side). Give each
+  picture 4 or more points on the clay—including tips of the shape—plus "angle": [yaw, elevation] when fewer than 8
+  points are marked, and its whole "outline" (optional on a transparent background). Put anything no picture shows under
+  "unseen": a stretch in a picture (up to 20% of one side), such as [{"from": "hip", "to": "knee", "why": "behind the
+  coat"}] between two of its points, or one whole side beside "pictures", such as {"side": "every picture is from the
+  front"} (both sides cannot be unseen).
+
 Direction lines (find the angle without relying on the clay):
 
   Under "directions" in a picture, list straight edges that run along the model's own directions, each given as two

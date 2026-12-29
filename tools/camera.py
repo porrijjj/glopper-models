@@ -33,15 +33,19 @@ def open_marks(path, twice=False):
     marks = opened(path)
     if not isinstance(marks, dict) or not isinstance(marks.setdefault("points", {}), dict) or not isinstance(marks.get("pictures"), list) or not marks["pictures"]:
         raise Unreadable('The marks file needs a "pictures" list with one or more pictures, and "points" on the model unless it only uses "directions".')
-    known("The marks file", marks, ["points", "model", "off", "base", "pairs", "outline", "lines", "pictures"])
+    known("The marks file", marks, ["points", "model", "off", "base", "pairs", "outline", "lines", "unseen", "pictures"])
     if not isinstance(marks.get("model", ""), str):
         raise Unreadable('"model" in the marks file must be a GLB file path.')
+    unseen = marks.get("unseen", {})
+    if not isinstance(unseen, dict) or not all(isinstance(why, str) and why.strip() for why in unseen.values()):
+        raise Unreadable('"unseen" beside "pictures" must name "front" or "side" with a non-empty reason, such as {"side": "every picture is from the front"}.')
+    known('"unseen" beside "pictures"', unseen, ["front", "side"])
     files = set()
     for i, given in enumerate(marks["pictures"], 1):
         if not isinstance(given, dict) or not isinstance(given.get("file"), str) or not ("points" in given or "directions" in given) or not isinstance(given.setdefault("points", {}), dict):
             raise Unreadable(f'Picture {i} needs a "file" name and its "points" or "directions".')
         name, file = Path(given["file"]).name, (path.parent / given["file"]).resolve()
-        known(name, given, ["file", "angle", "points", "directions", "outline", "mirror", "off", "lines", "trust"])
+        known(name, given, ["file", "angle", "points", "directions", "outline", "mirror", "off", "lines", "trust", "unseen"])
         known(f'"points" of {name}', given["points"], list(marks["points"]))
         if not isinstance(given.get("mirror", False), bool):
             raise Unreadable(f'{name}: "mirror" must be true or false.')
@@ -53,6 +57,9 @@ def open_marks(path, twice=False):
         if not isinstance(ways, dict) or not all(isinstance(lines, list) and all(isinstance(line, list) and len(line) == 2 for line in lines) for lines in ways.values()):
             raise Unreadable(f'"directions" of {name} needs a list of lines for each direction, and two pixels for each line.')
         known(f'"directions" of {name}', ways, WAYS)
+        stretches = given.get("unseen", [])
+        if not isinstance(stretches, list) or not all(isinstance(one, dict) and set(one) == {"from", "to", "why"} and {one["from"], one["to"]} <= set(given["points"]) and isinstance(one["why"], str) and one["why"].strip() for one in stretches):
+            raise Unreadable(f'"unseen" of {name} must list stretches with "from" and "to" (two of its points) and a non-empty "why", such as [{{"from": "hip", "to": "knee", "why": "behind the coat"}}].')
         if file in files and not twice:
             raise Unreadable(TWICE.format(path.name, name))
         files.add(file)

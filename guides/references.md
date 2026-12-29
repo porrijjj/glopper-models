@@ -1,12 +1,12 @@
 # Gather, match and review references
 
-Any source works: photos, drawings, existing models or generated images. Follow this order:
+Read `start.md` (`glopper guide models/start`) first. Any source works: photos, drawings, existing models or generated images. Follow this order:
 
 1. **Read the user's request and the camera.**
 2. **Gather the Construction pictures the model is made from** and choose the **Reference set**.
 3. **Go through the parts one by one** for real **Study** pictures, shipped games, extreme movement and chosen guesses.
 4. **If any picture is generated or AI-edited, compare it with real pictures** and fix or narrow what fails.
-5. **Write `notes.md` and hand in everything together.**
+5. **Write `notes.md`, attach everything and ask for a review.**
 
 ## 1. The user's request and the camera
 
@@ -32,11 +32,11 @@ Label every image's role:
 - **Vibe:** style and mood only; never sets proportions.
 - **Generation:** inputs passed to an image generator.
 
-Save **Construction** and **Study** pictures as files, since web links can change unseen. Use links only for **Vibe**, footage and further looking: pass each to `glopper hand-in` as a plain address (such as `https://...`, never to `glopper live`) and note its purpose in `notes.md`.
+Save **Construction** and **Study** pictures as files, since web links can change without notice. Use links only for **Vibe**, footage and further looking: attach each link as a plain address (such as `https://...`) and note its purpose in `notes.md`.
 
 ### Choose the Reference set
 
-Pick one **Reference set** with `glopper set NAME --models/reference-set CHOICE` (required before Blockout approval) to match the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the choice if the whole set changes (such as loose photos turned into a turnaround).
+Pick one **Reference set** with `glopper set NAME --models/reference-set CHOICE` (required before Blockout can be Done) to match the final **Construction** pictures governing whole-asset proportions. One part with better pictures does not change it; update the choice if the whole set changes (such as loose photos turned into a turnaround).
 
 | Reference set | Line up | Measure | Watch out for | Conflict winner |
 | --- | --- | --- | --- | --- |
@@ -99,11 +99,11 @@ A generated picture can look convincing and still be unbuildable. Do this for ev
    - At head turn *angle* (a guess by eye, only to start), each point lands at *sideways × cos(angle) + forward × sin(angle)*. Where the user's picture differs, it wins: correct width or depth in `notes.md`.
 4. **Fix, replace or narrow what fails.** A picture with such a fault, or looking worse or harder to build than real ones, is no **Construction** view for that part: fix it, replace it, or use it for mass only and write the rest as chosen guesses. A user-given picture stays regardless of faults.
 
-## 5. Write `notes.md` and hand in
+## 5. Write `notes.md` and ask for a review
 
-Discarded drafts stay out. Turn every picture upright (a photo on its side can pass for a view from above, and its locks then run the wrong way), and confirm that each angle you write down is the one the picture shows. Write one `notes.md` beside the images with:
+Remove discarded drafts with `glopper detach`. Turn every picture upright (a photo on its side can pass for a top view, sending locks the wrong way), and confirm each camera angle you write down matches the picture. Write one `notes.md` beside the images with:
 
-- First, list each picture's role and camera angle for every view reviewers compare against (reviewers read these alone first). A guess by eye is fine if labeled as one; marks find the true angle later.
+- First, each picture's role and camera angle for every view reviewers compare against (reviewers read these alone first). A guess by eye is fine if labeled as one; marks find the true angle later.
 - The pose each design picture shows. Every skeletal mesh is built in the "Neutral pose" of `making.md`: match a picture directly when it already shows that pose, and match only shape for any other pose.
 - A short part table so gaps show at a glance:
 
@@ -114,13 +114,13 @@ Discarded drafts stay out. Turn every picture upright (a photo on its side can p
 - Conflicts, leads, each web link's purpose, and lengths naming both endpoints so anyone can measure the same span.
 - For each generated or AI-edited picture: what looked off, what you did, and what it may be used for, part by part (such as face widths, and hair mass only).
 
-Hand in everything together with `glopper hand-in --stage reference`: image files, plain web addresses, comparison pairs (if any), `--attachments notes.md`, and each image's tools and sources via `--file-info` ("unknown" is fine when nobody knows what made a user's picture). Record `generated-pictures-hold-up` with the pairs as evidence; without generated pictures, say so in one line.
+Attach image files, plain web addresses, comparison pairs (if any) and `--supporting notes.md`. Record each image's tools and sources with `--file-info` when attaching it ("unknown" is fine when nobody knows what made a user's picture). Record `generated-pictures-hold-up` with the pairs as evidence; without generated pictures, state that in one line.
 
-Single-part pictures go here too; never give a part its own Reference stage, or its later steps would list only those pictures without whole-asset proportion views. To add or change a picture or approved guess later, update `notes.md` first and hand in all Reference files again. Re-approving Reference marks approved Blockout (and then Refinement) "Changed" for re-approval (`start.md`), so gather close pictures before Blockout when you can.
+Any later change to a picture or to `notes.md` marks every Done Blockout (and then Refinement) as Changed (`start.md`), so gather close pictures before Blockout when you can. Keep only whole-asset notes in `notes.md`; put single-part notes in that part's own Reference stage and passing remarks in a comment. To add pictures for one part later while leaving other parts Done (except parts inside it), give that part its own Reference stage (`glopper guide making`) with its own notes file, then run `glopper plan NAME blockout --part PART --after reference` so the part's Blockout still lists the whole asset's pictures.
 
 ## Review references
 
-Start with `--fresh` (`start.md`), read the user's request, and open all handed-in pictures before reading `notes.md` or running `glopper show` without `--fresh`. Confirm `references-agree` and `generated-pictures-hold-up` (`glopper validation ID`):
+Start with `--fresh` (`start.md`), read the user's request, and open all attached pictures before reading `notes.md` or running `glopper show` without `--fresh`. Confirm `references-agree` and `generated-pictures-hold-up` (`glopper validation ID`):
 
 - Do the pictures show what the user asked for (section 1)? A self-consistent set missing the request needs changes.
 - Does the chosen **Reference set** fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
@@ -132,9 +132,9 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 - Does a moving model have extreme-movement pictures? Never fail a set because one joint or pose is unshown.
 - Do each file's tools and sources (`glopper file PATH`) and `notes.md` match the pictures, roles and camera angles included? Setting a picture aside on purpose is fine unless too little remains.
 
-**Require changes** when any fault (including a wrong role or camera angle) would cause a maker to model the wrong shape or invent one. For each, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
+**Set Needs changes** when any fault (including a wrong role or camera angle) would lead a maker to model the wrong shape or invent one. For each fault, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
 
-**Approve with notes** when a slip would not. Write its correction in the review: the next maker reads it under "Previous completed steps" and follows it. `notes.md` is corrected whenever Reference is next handed in, with no new round for the slip alone.
+**Set Done with notes** when a slip would not cause a wrong shape. Write its correction in your note: the next maker reads it under "Previous completed steps" and follows it. Correct `notes.md` whenever Reference next changes, with no new round for the slip alone.
 
 ## Landmarks and matching
 

@@ -37,7 +37,8 @@ from textures import MAPS, surfaces
 VIEWS = [(30, 20), (210, 20), (120, -20), (300, 60)]
 NEUTRAL = 0.1    # how far apart red, green and blue can look, from 0 to 1
 SAME = 1 / 255   # colors closer than this look the same
-LOOKS_PLAIN = {"KHR_materials_unlit"}
+LOOKS_PLAIN = {"KHR_materials_unlit", "KHR_materials_ior", "KHR_materials_specular", "KHR_materials_emissive_strength"}  # what some programs write for plain gray too
+FINISH = 0.05    # how far apart roughness or metal of one clay can be
 CROSSING, MISFIT, OPEN = "pair of crossing faces", "face with wrong normals", "open edge"
 LOOK = "#2b63b8"  # places to look at that are no fault
 RINGED = 20      # openings in the pictures
@@ -47,8 +48,8 @@ LEAN = 25        # degrees. Every way to smooth or crease that we tried stays un
 
 def looks(parts):
     """Why the clay is not plain, and the colors it uses."""
-    found = [f"{p.title} has painted color" for p in parts if p.painted]
-    colors = []
+    found = [f"{p.title} has painted color" for p in parts if paint(p)]
+    colors, finishes = [], []
     for material in (m for p in parts for m in p.materials):
         base = (material or {}).get("pbrMetallicRoughness", {})
         color = on_screen(np.array(base.get("baseColorFactor", [1, 1, 1])[:3]))
@@ -57,18 +58,29 @@ def looks(parts):
         if material is None:
             continue
         name = material.get("name") or "Unnamed material"
+        finishes.append((base.get("roughnessFactor", 1), base.get("metallicFactor", 1)))
         if textured(material):
             found.append(f"{name} uses a texture")
         if np.ptp(color) > NEUTRAL:
             found.append(f"{name} is not a neutral color")
         if material.get("alphaMode", "OPAQUE") != "OPAQUE":
             found.append(f"{name} is transparent")
-        if base.get("metallicFactor", 1) > 0.5:
+        if base.get("metallicFactor", 1) > FINISH:
             found.append(f"{name} is metallic")
         if any(material.get("emissiveFactor", [])):
             found.append(f"{name} glows")
         found += [f"{name} uses {e}" for e in sorted(set(material.get("extensions", {})) - LOOKS_PLAIN)]
+    found += [f"{len(colors)} different colors"] * (len(colors) > 1)
+    found += ["one part is shinier than another"] * bool(finishes and np.ptp(finishes, 0).max() > FINISH)
     return list(dict.fromkeys(found)), colors
+
+
+def paint(part):
+    """Whether its points have color. Some programs store white for every point, which shows nothing."""
+    if not part.painted:
+        return False
+    stored = [part.corner_values(k, name)[..., :3] for k, (surface, _) in enumerate(part.surfaces) for name in surface["attributes"] if name.startswith("COLOR_")]
+    return any((np.abs(color - 1) > SAME).any() for color in stored)
 
 
 def on_screen(color):
@@ -220,8 +232,7 @@ def file_summary(args, parts):
     if stage in TEXTURED:
         about, missing, whole = made_of(parts)
     else:
-        plain, colors = looks(parts)
-        plain += [f"{len(colors)} different colors"] * (len(colors) > 1)
+        plain, _ = looks(parts)
 
     facts = [f"{wide} wide, {tall} tall, {deep} deep. {sum(len(p.faces) for p in parts):,} triangles{f' in {len(parts)} parts' * (len(parts) > 1)}."]
     if faulty:

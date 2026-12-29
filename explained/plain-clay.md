@@ -9,9 +9,13 @@ In plain clay, no color, texture or shine hides the form, so light and shadow fo
 ## Subtle materials that still slip past a quick glance
 
 - **Two slightly different grays:** separate parts exported with slightly mismatched gray tones look close until you put them side by side.
-- **Soft gloss or sheen:** a slightly shiny finish adds bright highlights that make rounded clay look sharper or deeper than it really is.
-- **Faint tint or subtle paint:** a slight tint or faint brushed color can look neutral under bright light.
+- **One shinier part:** it catches highlights that the clay beside it does not, and so looks sharper or deeper than it is.
+- **Subtle paint:** faint brushed color can look neutral under bright light.
 
-A two-sided setting is no fault: cards and thin cloth in a Game mesh need it, and it adds no color.
+File summary reads all of this from the file—along with textures, metal, glow and transparency—and sets the result automatically.
 
-The file summary catches paint, textures, metal, glow, transparency and mixed colors automatically. Because the other tool pictures always draw clay in the same matte gray, a glossy finish or a faint tint only shows in a viewer using the file's own finish. The page's 3D view starts on its own "Clay" surface, which hides gloss and tint. Set "Rendering" to "Materials" to see the file's own finish; the view remembers your last choice.
+## What is no fault
+
+- **A two-sided setting:** cards and thin cloth in a Game mesh need it, and it adds no color.
+- **A faint warm or cool gray,** or an even gloss, as long as the whole model has the same. The tools draw all clay in the same matte gray anyway.
+- **No material at all:** then every program shows its own plain one.
