@@ -1,6 +1,6 @@
 # Make or review LODs
 
-LODs are lighter copies of the finished model that a game swaps in as it gets smaller on screen. Level 0 is the approved model. The stage is optional: `glopper plan NAME lod` adds it to an asset. It comes last, after Rigging, or after Materials for a static mesh.
+Read `start.md` (`glopper guide models/start`) first. LODs are lighter copies of the finished model that a game swaps in as it gets smaller on screen. Level 0 is the approved model. The stage is optional: `glopper plan NAME lod` adds it to an asset. It comes last, after Rigging, or after Materials for a static mesh.
 
 **Leave it out** when the game's engine makes good levels by itself, when the model is always seen close, or when it is light already. Unreal, Godot and newer versions of Unity can make levels on import, but do it badly at times for skeletons, face shapes and see-through surfaces. Then make only the levels the engine does badly.
 
@@ -15,9 +15,9 @@ Any program and any way of working is fine. Keep a `lod-notes.md` for what these
 5. **Thin hair on its own:** fewer cards first, then a solid shape.
 6. **Look at each level beside the one before, at the size where they swap** and not enlarged (`glopper tool textured-views LEVEL1.glb --earlier LEVEL0.glb --pixels HEIGHT`). Then put both in the same extreme poses from Rigging, if the model moves.
 
-## Before handoff
+## Before the review
 
-Hand in one GLB per level with `glopper hand-in --stage lod`, level 0 first, named `NAME_LOD0.glb`, `NAME_LOD1.glb` and so on, all with the same origin and size. Attach `lod-notes.md` (triangles, swap size and what was left out for each level), the posed models and the working files with `--attachments`.
+Attach all levels in one `glopper attach` command, level 0 first (`NAME_LOD0.glb`, `NAME_LOD1.glb` and so on), all sharing the same origin and size. Pass `--supporting` for `lod-notes.md` (triangles, swap size and what was left out per level), the posed models and the working files. Run `glopper validate NAME` (`levels-get-lighter` confirms level 0 is the approved model and each next level has fewer triangles, though it cannot see whether a swap jumps).
 
 ## Review LODs
 

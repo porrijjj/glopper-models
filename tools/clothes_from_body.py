@@ -41,7 +41,7 @@ Kinds:
 
 Keys:
   room      Distance from what lies under it (default 0.008 on skin, 0.005 on cloth, 0.018 cape; 0.03 to 0.05 is loose), or [height, room] rows.
-  size      [height, width] or [height, width, depth] rows from a picture; body form stays between rows. The report lists any size that came out larger than asked.
+  size      [height, width] or [height, width, depth] rows from a picture; body form stays between rows. The report lists the sizes that came out clearly larger than asked, worst first.
   hang      Height where cloth starts hanging straight down (default: below waist or belt).
   flare     How much farther out the cloth goes per meter down (0.3 suits a tunic).
   waves     Fold count around a hanging hem, or [count, height].
@@ -60,10 +60,11 @@ Keys:
   outlines  Outer-edge pixels per marks picture, as in glopper tool hair-mass, to measure misses.
   solid     Top-level list of non-skin parts in BODY.glb. Clothes stay clear of them.
 
-Output: what touches or crosses and where, closest gap to skin and lower layers, share hidden, and outline miss in millimeters.
+Output: what touches or crosses and where, closest gap to skin and lower layers, share hidden, sizes clearly larger than asked, and outline miss in millimeters.
 
-Limits: no buckles, buttons, pockets, collars or hoods (glopper tool clay-from-shapes), no wrinkles or stitches (Refinement), and no cloth
-resting on the ground or furniture. Cannot fix wrong body proportions.
+Limits: no plain buckles or hoods (add with glopper tool clay-from-shapes in Blockout); no buttons, small pockets, collars or wrinkles (wait for
+Refinement—add shapes with glopper tool clay-from-shapes there); no stitches (Materials); and no cloth resting on the ground or furniture.
+Cannot fix wrong body proportions.
 """
 from hold_back import THREADS  # before NumPy
 

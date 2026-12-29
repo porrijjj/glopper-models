@@ -2,9 +2,9 @@
 
 Game mesh turns approved clay into the light mesh a game draws and moves: far fewer triangles, the same form, clean bends and stored smooth and sharp edges. It starts after whole-asset Refinement approval and ends with a **bare mesh in plain clay**. Final texture coordinates, baking and final card pictures wait for Materials, which may cut along existing edges and never moves a point.
 
-Any program and workflow is fine. An asset brought in with a finished mesh is not covered yet: tell the user and stop.
+Read `start.md` (`glopper guide models/start`) first. Any program and workflow is fine. An asset brought in with a finished mesh is not covered yet: tell the user and stop.
 
-**Flow:** Plan (`mesh-notes.md` and a clay copy) → Build over the clay copy → Set edges and pose to every limit → Inspect the export and hand in.
+**Flow:** Plan (`mesh-notes.md` and a clay copy) → Build over the clay copy → Set edges and pose to every limit → Inspect the export and ask for a review.
 
 ## 1. Plan before building
 
@@ -53,19 +53,19 @@ Keep `mesh-notes.md` beside the mesh for steps 1 to 5.
 - **Cloth:** keep folds that change the outline. Keep the coat's full form even for simulation, which can use its own simpler mesh. Remove the body underneath only where no pose uncovers it.
 - **Cards:** note hair type (straight, wavy, curly, coiled) in `mesh-notes.md` first, since it sets card shape. Hair may take a large share of triangles; weigh cover, flow and outline here.
   - **Rough strands first:** before placing many cards, try a simple throwaway strand or leaf picture with texture coordinates in a few spots (for hair: one curl, one temple and a patch of the nape). Bare strips hide which roots survive cut-out, which clumps merge and where tips float. Materials draws the final picture.
-  - **Shape:** draw each root-to-tip path once for both clay and cards. A straight strip with a curly picture still reads straight; big curls need cards rolled or wound along the curl, with short ones between and flat ones on the outline.
+  - **Shape:** draw each root-to-tip path from the pictures, because clay for hair cards carries no flow. A straight strip with a curly picture still reads straight. On short wavy hair, cards bent sideways along the wave read better than cards rolled along the curl, which looked braided. A curl that leaves the outline needs a card on edge.
   - **Layers:** build over the bare form in layers: full skin cover, flow, shape, then hairline and a few loose hairs. Thin strands vanish first when small, so the overall form must hold without them; inspect with loose hairs hidden so they do not mask bald spots.
   - **Placement:** start every card in the skin or under another card, follow the flow and end in a tip. Leave the reference's air between clumps. Vary clump width, spacing and ends and break up the hairline; even bundles and clean edges give hair away up close.
 - **Solid hair or fur:** keep hollow clumps sunk into the scalp with round outer curves and tips; open their hidden ends.
-- **Multi-part:** build and hand in each part alone (`glopper set-part NAME PART --stages STAGE` adds this stage; repeat `--stages` for stages it already has). Where two parts share one skin (such as a neck), match their points and shading along the join; join and turn them together before handing in the whole.
+- **Multi-part:** build each part alone and ask for its review. Add this stage with `glopper set-part NAME PART --stages STAGE`, repeating every stage the part already has (the option replaces the list). For a part without a Refinement (such as hair that becomes cards), also run `glopper plan NAME mesh --part PART --after refine` so its Game mesh waits for the whole asset's Refinement and the refined head. Where two parts share one skin (such as a neck), match their points and shading along the join; join and turn them together before attaching the whole.
 - **Static mesh:** no bend poses unless something turns; outline and shading decide.
 - **Skeletal mesh:** loops, posed models, mouth and lids are most of the work. When only rigid parts move, turning them and their gaps matter most.
 
-## 4. Before handoff
+## 4. Before the review
 
-Compare the mesh beside the clay copy in one frame (`glopper tool turnaround-sheet --earlier`), close, small and with triangles drawn. If you edited the clay copy, show approved clay, clay copy and mesh in three columns. Inspect the exported file with `glopper tool file-summary --stage mesh`; without the stage, openings count as faults. Run through the validations `glopper show` lists.
+Compare the mesh beside the clay copy in one frame (`glopper tool turnaround-sheet --earlier`), close, small and with triangles drawn. If you edited the clay copy, show approved clay, clay copy and mesh in three columns. Inspect the exported file with `glopper tool file-summary --stage mesh` (without the stage, openings count as faults), then run `glopper validate NAME` and check the remaining validations `glopper show` lists.
 
-Hand in one bare-mesh GLB with `glopper hand-in --stage mesh` (`--part PART` for a part), in one plain clay material (two-sided is fine). Attach the clay copy, posed models, the rough-strands version (if cards exist), `mesh-notes.md` and the working file with `--attachments`, and name in `--note` how each passed-on note was settled. Once all parts are approved, join and hand in the whole as in `making.md`.
+Attach one bare-mesh GLB in one plain clay material (two-sided is fine), plus `--supporting` for the clay copy, posed models, rough-strands version (if cards exist), `mesh-notes.md` and the working file. Say in your note how each passed-on note was settled. Once every part is Done, join them, attach the whole and ask for its review (`making.md`).
 
 ## Review a Game mesh
 

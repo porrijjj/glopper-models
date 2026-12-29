@@ -12,7 +12,7 @@ When a model holds its volume through the turn, its curves flow smoothly from fr
 
 - **Look between the main sides:** inspect the angled turns between front and side, where a plump belly or rounded head is easiest to flatten or turn boxy.
 - **Trace one continuous edge:** follow a collar, brow or rim all the way around, and watch where a neck or flipper first appears behind it.
-- **Look from above and pick a surprise angle:** tilt up to see the top, then choose one fresh angle of your own after the model is handed in.
+- **Look from above and pick a surprise angle:** tilt up to see the top, then pick a fresh angle the maker did not show.
 
 ## How a clean outline can still fool you
 

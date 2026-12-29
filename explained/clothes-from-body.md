@@ -19,8 +19,9 @@ Start a shirt with two numbers: the height of its hem and how far its sleeves go
 
 - **What touches or crosses,** where, and how deep.
 - **How close** each garment comes to the skin and the layers under it, and how much of it is hidden.
+- **Sizes clearly larger than asked:** the three worst heights or sleeve places that came out wider or deeper than requested and how many more there are, plus the smallest size that fits when what lies underneath needs more room.
 - **How far it misses** an outline you traced, in millimeters.
 
 ## When to use another way
 
-Buckles, buttons, collars and hoods are shapes of their own: add them with Clay from shapes. Small wrinkles and stitches belong in Refinement. A sculpting or cloth-simulation app works just as well for clothes, and better when cloth rests on the ground or furniture.
+Plain buckles and hoods are shapes of their own you can add in Blockout with Clay from shapes. Buttons, collars and small wrinkles wait for Refinement (add buttons and collars with Clay from shapes there), and stitching waits for Materials. A sculpting or cloth-simulation app works just as well for clothes, and better when cloth rests on the ground or furniture.

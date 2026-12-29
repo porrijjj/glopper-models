@@ -2,7 +2,7 @@
 
 Rigging puts bones inside the approved model and decides how much each bone moves every point. It starts with the model from Materials, for a skeletal mesh only, and ends with **one GLB in the approved neutral pose** ("Neutral pose" in `making.md`) that holds the model, its skeleton and its weights, ready for whoever animates it. It never moves a point at rest. A joint that cannot bend well with good weights goes back to Game mesh.
 
-Rig the whole asset at once; its parts need no step of their own here. Any program and any way of working is fine, and so is a script.
+Read `start.md` (`glopper guide models/start`) first. Rig the whole asset at once; its parts need no step of their own here. Any program and any way of working is fine, and so is a script.
 
 ## Plan before rigging
 
@@ -55,9 +55,9 @@ End `rig-notes.md` with what the file cannot carry, for whoever animates the mod
 - **Attachment points:** what each one is for.
 - **More than four bones for a point,** if any.
 
-## Before handoff
+## Before the review
 
-Put the model back in its rest pose and look at the exported file, never only at the working file. Compare it with approved Materials in one frame: shape in clay (`glopper tool turnaround-sheet --earlier`) so nothing moved, and materials with `glopper tool textured-views --earlier`. `glopper tool file-summary --stage rig` flags broken weights; move the root in `glopper tool poses` to confirm everything follows. Go through the validations `glopper show` lists. Hand in one GLB with `glopper hand-in --stage rig`. Attach the posed models, `rig-notes.md` and the working file or script with `--attachments`. Name in `--note` how each passed-on note was settled.
+Put the model back in its rest pose and inspect the exported file, never only the working file. Compare it with approved Materials in one frame: shape in clay (`glopper tool turnaround-sheet --earlier`) so nothing moved, and materials with `glopper tool textured-views --earlier`. Run `glopper validate NAME` to check rest shape and shading against the approved model, one root bone, broken weights and points without a bone, then check the remaining validations `glopper show` lists. Attach one GLB, plus `--supporting` for the posed models, `rig-notes.md` and the working file or script. Say in your note how each passed-on note was settled.
 
 ## Review Rigging
 
@@ -66,9 +66,9 @@ Keep the order and the way to write findings from `reviewing.md`. Then add:
 1. **The rest pose beside the approved model** in one frame, in clay and with textures (`glopper tool textured-views --earlier`). Has anything moved or lost its material?
 2. **The gaps first.** Hold the ranges against the user's request and the body: is one missing or too small? Then which directions and combinations does no posed model show? Pose those yourself (`glopper tool poses`).
 3. **The posed models beside the rest pose,** from several sides, also from below and behind. Look first where arms and legs meet the body, then at elbows, knees and wrists, then at clothes over skin. Does the body keep its thickness, and does the pose read like real movement?
-4. **At least two poses nobody handed in,** one with everything moving at once.
+4. **At least two poses the maker did not show,** one with everything moving at once.
 5. **Hard parts and what rests on something:** turned to the end of their range, do they stay whole, on their pivot and in place?
-6. **Skeleton and note:** one root, plain names, pivots, points without a bone (`glopper tool file-summary --stage rig` names them), attachment points, chains, and whether the note tells what the file cannot.
+6. **Skeleton and note:** plain names, pivots, attachment points, chains, and whether the note tells what the file cannot (`glopper validate NAME` already checked rest shape, one root bone, weights and loose points).
 7. **Every passed-on note by name:** settled, half settled or still there.
 
 Fail when a fault shows anywhere inside the ranges. Never fail a rig for its number of bones, for a pose beyond its ranges, or because the poses differ from the movement pictures. Say whether pivot, weights or a missing helper bone causes the fault, or name the stage it goes back to.

@@ -13,6 +13,6 @@ Separate shapes are allowed to overlap each other cleanly. Only a single surface
 
 ![A closed scarf tail has visible edge thickness on the left, while the paper-thin sheet on the right leaves an open border.](closed-thin-sheet-closeup.png)
 
-## Flaws your eyes alone can miss
+## The tool decides
 
-A tiny pinhole or a face folded flat onto its neighbor can look completely smooth from outside. An entire hidden patch can also face inward out of sight. Pairing your own eyes with surface summaries and slice views catches these leaks before handoff.
+A tiny pinhole or a face folded flat onto its neighbor can look completely smooth from outside. An entire hidden patch can also face inward out of sight. File summary finds every one of them and sets the result automatically. When it fails, a picture shows where.

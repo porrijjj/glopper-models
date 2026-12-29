@@ -18,7 +18,7 @@ tool reference-overlay).
 
   3. Fit the whole figure at once so the neck stays joined:
      glopper tool fit-to-marks woman.glb --marks marks.json --solid "Eye L" "Eye R" --out fitted.glb --show fit.png
-  4. Extract parts for separate hand-ins from the fitted figure:
+  4. Extract parts from the fitted figure to review each alone:
      glopper tool join-parts fitted.glb --only Head "Eye L" "Eye R" --out Head.glb
 
 Keep the step-1 file unchanged (marks track from it). The same marks file works on both the fitted figure and each

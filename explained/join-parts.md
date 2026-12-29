@@ -10,7 +10,11 @@ Think of placing finished toy parts together in one box without shifting or resh
 
 ## Taking parts out again
 
-It works in reverse too. Pass one file and name the parts you want with `--only` to save just those as their own file—like lifting one toy out of the box. For example, a person is fitted as a whole, while the head is handed in alone. The source file stays untouched, the saved part keeps its position, name and shading, and marks from the whole person keep working on it.
+It works in reverse too. Pass one file and name the parts you want with `--only` to save just those as their own file—like lifting one toy out of the box. For example, a person is fitted as a whole, while the head is reviewed alone. The source file stays untouched, the saved part keeps its position, name and shading, and marks from the whole person keep working on it.
+
+## Is the joined file still the newest?
+
+When a part changes later, the joined file does not update on its own. This tool also compares the joined file with the latest approved parts and decides **Holds the newest parts** automatically.
 
 ## What joining does not tell you
 
