@@ -181,6 +181,11 @@ def in_front(part, xyz, camera, size):
     if not lost.any():
         return xyz, part.faces, None
     count, q = lost[part.faces].sum(1), (part.points - camera.center) @ camera.axes()
+    # One seen exactly from its edge covers nothing: the camera lies in its plane.
+    corners = q[part.faces] - [0, 0, camera.away]
+    way = np.cross(corners[:, 1] - corners[:, 0], corners[:, 2] - corners[:, 0])
+    flat = np.abs((way * corners[:, 0]).sum(1)) <= 1e-9 * np.linalg.norm(way, axis=1) * np.linalg.norm(corners, axis=2).max(1)
+    count[flat & (count > 0)] = 3
     whole = np.flatnonzero(count == 0)
     spots, faces, whose = [xyz], [part.faces[whole]], [whole]
     for some in (1, 2):
@@ -269,7 +274,7 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
             away, reach = behind(corners, thin), np.flatnonzero(np.isnan(corners[..., 2]).any(1))
             if len(reach):
                 weight[reach], apart, away[reach] = reaching_behind(part.points[part.faces[rows[reach]]], camera, size, (left, top, zoom), column[mine[reach]], row[mine[reach]])
-                double[reach] = np.inf  # large, as near as it is
+                double[reach] = 1e18  # large, as near as it is
             fine = away & part.fine_behind[rows]
             back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
             normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
