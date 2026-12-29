@@ -517,10 +517,16 @@ def nearest(places, spots, cell=None, most=np.inf):
 
 class Grid:
     def __init__(self, low, high, grain):
-        self.grain, self.first = grain, (np.floor(np.asarray(low) / grain).astype(int) - 3) // COARSE * COARSE
-        self.size = np.ceil(np.asarray(high) / grain).astype(int) + 4 - self.first
-        if (count := self.size.prod(dtype=float)) > POINTS:
-            raise Unreadable(f'Raise "grain" to at least {grain * (count / POINTS) ** (1 / 3):.2g} m: the hair volume is too large for this grain.')
+        low, high = np.asarray(low), np.asarray(high)
+        # In decimals, before any count: with a tiny grain a count is too large for a whole number.
+        fits = lambda g: np.prod(np.cbrt(high - low + 8 * g)) / POINTS ** (1 / 3)
+        if (least := fits(grain)) > grain:
+            for _ in range(20):
+                least = fits(least)
+            step = 10.0 ** (np.floor(np.log10(least)) - 1)
+            raise Unreadable(f'Raise "grain" to at least {(np.floor(least / step) + 1) * step:.2g} m: the hair volume is too large for this grain.')
+        self.grain, self.first = grain, (np.floor(low / grain).astype(int) - 3) // COARSE * COARSE
+        self.size = np.ceil(high / grain).astype(int) + 4 - self.first
 
     def coarser(self):
         """A grid over the same places with one point for every `COARSE` along each side."""
@@ -754,6 +760,8 @@ class Eyes:
                 every = np.concatenate([p.points for p in parts])
                 xyz = camera.project(every, size, clay=True)
                 off = np.nan_to_num(np.linalg.norm(xyz[:, :2] - pixel, axis=1), nan=np.inf)
+                if not np.isfinite(off).any():
+                    raise Unreadable(f'{what}: {view} cannot place it, as {thing} lies behind the camera of that picture. Use another picture or a named view (such as "front" or "left").')
                 near = np.flatnonzero(off < off.min() * 1.02 + 1e-3 * self.size * size[1] / camera.height)
                 near = near[xyz[near, 2].argmax()]
                 away = off.min() * camera.height / size[1]
@@ -1249,7 +1257,7 @@ def hair_mass(args):
     points, faces, loose = shell(mass, level, free)
     hair = Part("Hair", points, faces)
     notes = report([] if args.draft else against, hair, skin_, mass) + notes + loose
-    save(args.out, pack({"Hair": (points, faces)}))
+    save(args.out, pack({"Hair": (points, faces)}), args.model)
     head = f"{args.out.name}: {'draft of ' * args.draft}one closed mass" + f" with {many(len(clumps), 'clump')}" * bool(clumps) + f" ({drawn} of them yours)" * bool(laid and drawn) + f"{' and' if clumps else ' with'} {many(len(free), 'free piece')}" * bool(free) \
         + f", {many(len(faces), 'triangle')}, {length(np.median(mass.over), 2)} thick in the middle"
     if args.show:

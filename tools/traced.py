@@ -7,7 +7,7 @@ import numpy as np
 from build_clay import curve
 from camera import places_of
 from model import Unreadable, unit
-from picture import seen, spots_of
+from picture import in_front, seen, spots_of
 
 REACH, CLOSE = 0.15, 0.05    # how far from an outline the clay's edge is looked for: of the outline's own size, and at least of the span of the marks
 JUMP = 0.05                  # of the span of the marks: how far behind it the next clay has to lie, for an edge in front of other clay to count
@@ -156,7 +156,7 @@ def across(line, other):
 
 def untraced(parts, camera, size, misses):
     """The pixels where the clay ends against the background inside the picture, and which of them have none of these outlines near them."""
-    spots = np.concatenate(spots_of(parts, camera, size))[:, :2]
+    spots = np.concatenate([in_front(part, xyz, camera, size)[0] for part, xyz in zip(parts, spots_of(parts, camera, size))])[:, :2]
     low, high = np.nanmin(spots, 0).clip(0, np.array(size) - 1), np.nanmax(spots, 0).clip(1, size)
     depth = Depth(parts, camera, size, low, np.maximum(high, low + 1), 400)
     there = np.isfinite(depth.near)

@@ -10,7 +10,7 @@ from PIL import Image
 
 from build_clay import known, numbers, opened
 from model import Unreadable, bounds, listed, many, on_face, read, told_apart
-from picture import SIDES, Camera, length, spots_of
+from picture import SIDES, Camera, in_front, length, spots_of
 from soft_clay import cast
 
 WAYS = ["right to left", "bottom to top", "back to front"]  # of the model, along x, y and z
@@ -235,7 +235,7 @@ def without(absent):
 
 def seen_at(parts, camera, size, pixels):
     """The places on the clay that a camera sees at these pixels. NaN where there is no clay."""
-    corners = np.concatenate([xyz[p.faces] for p, xyz in zip(parts, spots_of(parts, camera, size))])
+    corners = np.concatenate([spots[faces] for spots, faces, _ in (in_front(p, xyz, camera, size) for p, xyz in zip(parts, spots_of(parts, camera, size)))])
     a, b, c = corners[..., :2].transpose(1, 0, 2)
     reach = (np.minimum(np.minimum(a, b), c) <= np.max(pixels, 0)) & (np.maximum(np.maximum(a, b), c) >= np.min(pixels, 0))
     corners = corners[reach[:, 0] & reach[:, 1]]

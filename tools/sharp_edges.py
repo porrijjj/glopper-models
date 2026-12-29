@@ -284,7 +284,7 @@ def sharp_edges(args):
             start += len(rows)
             if touched[number][some].any():
                 rewritten(doc, data, surface, held[number][some], rows)
-    save(args.out, tidied(doc, data))
+    save(args.out, tidied(doc, data), args.model)
     if quiet:
         words.append(f"No edge looks different in {listed(quiet)}.")
     along = [p.title for p in file.parts if doc["nodes"][p.node]["mesh"] in changed and p.node not in [mesh.part.node for mesh in meshes]]

@@ -12,7 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import astuple, dataclass
 from functools import lru_cache
-from itertools import pairwise, product
+from itertools import combinations, pairwise, product
 from pathlib import Path
 
 import numpy as np
@@ -29,6 +29,7 @@ INKED = np.array(ImageColor.getrgb(INK))  # the sides of the triangles
 LINE, CROWDED = 0.8, 16  # how far a line reaches from a side, and the size of triangle below which lines get fainter, in pixels before shrinking
 COLUMN = 800        # pixels, for a line of notes beside others
 SMOOTH = 2          # drawn this many times larger, then shrunk
+NEAREST = 0.98      # how much of the way to the camera clay can lie and still be seen
 AT_ONCE, FACES, ROWS = 50_000, 2_000, 64  # pixels, faces and rows of pixels worked on together. Windows clears new memory for every array over half a megabyte
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
 WAYS, STEPS = 6, 6   # how many ways each pixel looks for that clay, and how often along each
@@ -72,13 +73,16 @@ class Camera:
         """Pixels across, pixels down, and closeness, which is larger for nearer points. `clay` can lie behind the camera, where it is not seen, so it
         gets NaN there."""
         q = (points - np.asarray(self.center)) @ self.axes()
-        near = np.ones(len(q))
         if self.fov:
-            if (past := q[:, 2] > 0.98 * self.away).any():
+            if (past := q[:, 2] > NEAREST * self.away).any():
                 if not clay:
                     raise Unreadable(INSIDE)
                 q[past] = np.nan
-            near = 1 / (1 - q[:, 2] / self.away)
+        return self.flat(q, size)
+
+    def flat(self, q, size):
+        """The same for places given as right, up and toward the camera, from the point in the middle."""
+        near = 1 / (1 - q[:, 2] / self.away) if self.fov else np.ones(len(q))
         k = size[1] / self.height
         return np.column_stack([size[0] / 2 + q[:, 0] * near * k, size[1] / 2 - q[:, 1] * near * k, near if self.fov else q[:, 2]])
 
@@ -114,7 +118,7 @@ def fragments(xyz, faces, size, back):
 
     Works along each face's own rows, so a long thin face costs no more than the pixels it fills.
     """
-    # Most faces of fine clay lie outside the picture, or between two rows or columns of pixels, and cover none. Nor do those that reach behind the camera.
+    # Most faces of fine clay lie outside the picture, or between two rows or columns of pixels, and cover none. `in_front` cuts those that reach behind the camera.
     use, flat = np.isfinite(xyz[:, 2])[faces].all(1), edge_on(xyz)
     for line in np.ceil(np.clip(np.nan_to_num(xyz[:, :2].T) - 0.5, -1, np.reshape(size, (2, 1)))).astype("i4"):
         a, b, c = line[faces.T]
@@ -170,17 +174,41 @@ def spots_of(parts, camera, size):
     return spots
 
 
+def in_front(part, xyz, camera, size):
+    """The faces of a part without what reaches behind the camera: where their corners fall, their rows in that, and which face of the part each is a piece
+    of. `xyz` has where the part's own points fall, which come first."""
+    lost = np.isnan(xyz[:, 2])
+    if not lost.any():
+        return xyz, part.faces, None
+    count, q = lost[part.faces].sum(1), (part.points - camera.center) @ camera.axes()
+    whole = np.flatnonzero(count == 0)
+    spots, faces, whose = [xyz], [part.faces[whole]], [whole]
+    for some in (1, 2):
+        mine = np.flatnonzero(count == some)
+        alone = (lost[part.faces[mine]] == (some == 1)).argmax(1)  # the corner with both others on the far side of the cut
+        a, b, c = part.faces[mine[:, None], (alone[:, None] + np.arange(3)) % 3].T
+        ends = []
+        for other in (b, c):
+            t = np.clip((NEAREST * camera.away - q[a, 2]) / (q[other, 2] - q[a, 2]), 0, 1)[:, None]
+            ends.append(np.arange(len(mine)) + sum(map(len, spots)))
+            spots.append(camera.flat(q[a] * (1 - t) + q[other] * t, size))
+        faces += [np.stack([ends[0], b, c], 1), np.stack([ends[0], c, ends[1]], 1)] if some == 1 else [np.stack([a, *ends], 1)]
+        whose += [mine] * (3 - some)
+    return np.concatenate(spots), np.concatenate(faces), np.concatenate(whose)
+
+
 def seen(parts, camera, size, corner, zoom, shape):
     """What the camera sees at every pixel of an area `zoom` times larger that starts at `corner`: how close it is, -inf where there is nothing, and
     the number of the face, counted through all parts. Also gives where the points of every part fall."""
     near, face, before, spots = np.full(shape[0] * shape[1], -np.inf), np.zeros(shape[0] * shape[1], int), 0, []
     for part, xyz in zip(parts, spots_of(parts, camera, size)):
+        xyz, faces, whose = in_front(part, xyz, camera, size)
         xyz[:, :2] = (xyz[:, :2] - corner) * zoom
-        spots.append(xyz)
+        spots.append(xyz[:len(part.points)])
         # Along an outline the face turned away is as near as the one in front, which must win.
-        for f, pixel, depth in fragments(xyz, part.faces, shape, 1e-6 * camera.height):
+        for f, pixel, depth in fragments(xyz, faces, shape, 1e-6 * camera.height):
             top = depth >= near[pixel]
-            f, pixel, depth = f[top], pixel[top], depth[top]
+            f, pixel, depth = f[top] if whose is None else whose[f[top]], pixel[top], depth[top]
             np.maximum.at(near, pixel, depth)
             top = depth == near[pixel]
             face[pixel[top]] = before + f[top]
@@ -196,6 +224,18 @@ def edge_on(xyz):
 def behind(corners, flat):
     """Which of these faces are seen from behind. `flat` comes from `edge_on`."""
     return twice_area(*corners.transpose(1, 0, 2)) > flat
+
+
+def reaching_behind(corners, camera, size, crop, x, y):
+    """For faces that reach behind the camera, each at one pixel of a `crop`: the weights of its corners there, how many pixels away its sides are, and
+    whether it is seen from behind. `corners` are places on the model."""
+    left, top, zoom = crop
+    q, k = (corners - camera.center) @ camera.axes(), size[1] / camera.height
+    w = 1 - q[..., 2] / camera.away  # less than zero behind the camera, where a place in the picture would lie on the wrong side of it
+    flat = np.stack([((size[0] / 2 - left) * w + q[..., 0] * k) * zoom, ((size[1] / 2 - top) * w - q[..., 1] * k) * zoom, w], -1)
+    slope = np.linalg.inv(flat)
+    share = np.einsum("ij,ijk->ik", np.stack([x + 0.5, y + 0.5, np.ones(len(x))], 1), slope)
+    return share / share.sum(1, keepdims=True), share / np.linalg.norm(slope[:, :2], axis=1), np.linalg.det(flat) > 0
 
 
 def draw(parts, camera, size, crop=None, paint=None):
@@ -226,7 +266,10 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
             double, longest = twice_area(*corners.transpose(1, 0, 2)), np.hypot(*(corners - corners[:, [1, 2, 0]])[..., :2].transpose(2, 0, 1)).max(1)
             slope, start = weights(corners, double, slice(None), row[mine])
             weight = slope * (column[mine] + 0.5)[:, None] + start
-            away = behind(corners, thin)
+            away, reach = behind(corners, thin), np.flatnonzero(np.isnan(corners[..., 2]).any(1))
+            if len(reach):
+                weight[reach], apart, away[reach] = reaching_behind(part.points[part.faces[rows[reach]]], camera, size, (left, top, zoom), column[mine[reach]], row[mine[reach]])
+                double[reach] = np.inf  # large, as near as it is
             fine = away & part.fine_behind[rows]
             back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
             normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
@@ -237,7 +280,10 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
                 places[mine] = np.einsum("ij,ijk->ik", weight, part.points[part.faces[rows]])
             if triangles:  # how many pixels away the nearest side is
                 sides = np.hypot(*(corners[:, [1, 2, 0]] - corners[:, [2, 0, 1]])[..., :2].transpose(2, 0, 1))
-                off = (weight * np.abs(double)[:, None] / np.maximum(sides, 1e-9)).min(1)
+                off = weight * np.abs(double)[:, None] / np.maximum(sides, 1e-9)
+                if len(reach):
+                    off[reach] = apart
+                off = off.min(1)
                 line[mine, 0] = np.clip(LINE + 0.5 - off, 0, 1) * np.clip(np.sqrt(np.abs(double)) / CROWDED, 0.25, 1)
             if paint:
                 tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
@@ -631,14 +677,21 @@ def start(tool, ap, saves=("out", "show")):
 def spare(args, saves, wanted):
     """Never save over a file the tool reads. `wanted` has the paths to save to, each with its option."""
     if wanted := {option: out for option, out in wanted.items() if out.exists()}:
+        for (one, out), (other, path) in combinations(wanted.items(), 2):
+            if one_file(path, out):
+                raise Unreadable(f"--{one} and --{other} are the same file. Choose a different output path for one.")
         for path in read_by([value for option, value in vars(args).items() if option not in saves]):
             for option, out in wanted.items():
-                try:
-                    same = path.samefile(out)
-                except (OSError, ValueError):  # there is no such file, or it is no path at all
-                    continue
-                if same:
+                if one_file(path, out):
                     raise Unreadable(f"--{option} would overwrite {path.name}. Choose a different output path.")
+
+
+def one_file(a, b):
+    """Whether two paths lead to one file that is there."""
+    try:
+        return a.samefile(b)
+    except (OSError, ValueError):  # there is no such file, or it is no path at all
+        return False
 
 
 def read_by(given, folder=None):
@@ -652,7 +705,10 @@ def read_by(given, folder=None):
         yield given
         try:
             with given.open("rb") as file:
-                if file.read(100).removeprefix(b"\xef\xbb\xbf").lstrip()[:1] in (b"{", b"["):
+                file.seek(3 if file.read(3) == b"\xef\xbb\xbf" else 0)
+                while (first := file.read(1)).isspace():
+                    pass
+                if first in (b"{", b"["):
                     file.seek(0)
                     yield from read_by(json.loads(file.read()), given.parent)
         except (OSError, ValueError, RecursionError):  # the tool says what is wrong with it
