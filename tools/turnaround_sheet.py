@@ -43,6 +43,8 @@ Reference pictures beside the clay (--marks):
   Photos of other animals or designs work too: there the marks only give place, size and angle, and a difference from the
   clay is no fault by itself. Look for what all the photos share.
 """
+import hold_back  # noqa: F401, before NumPy
+
 from dataclasses import replace
 from pathlib import Path
 

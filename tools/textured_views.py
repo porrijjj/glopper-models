@@ -30,6 +30,8 @@ of the full image, which flickers in a game as the camera moves.
 
 Metal mirrors a simple room that is the same in every picture and stays with the viewer. Nothing casts a shadow.
 """
+from hold_back import THREADS  # before NumPy
+
 from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -430,7 +432,7 @@ def draw_views(jobs, looks):
             pictures.append(seen[kind].picture(look))
             pictures[-1].info["views"] = seen_in(size, (0, 0, 1), camera, size, list({id(s.part): s.part for s in found}.values()))
         return pictures
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(THREADS) as pool:
         return list(pool.map(drawn, jobs))
 
 

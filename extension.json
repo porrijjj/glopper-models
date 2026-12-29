@@ -41,7 +41,7 @@
       "goal": "Match the silhouette and distribution of volume through the turn.",
       "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures or decoration. Only the big shapes that set outline and volume, what something fits against and the features of a close face belong here; treads, wrinkles, single locks and other smaller forms wait for Refinement.",
       "holds": "one",
-      "requires": ["models/reference-set"]
+      "requires": ["models/reference-set", "models/body"]
     },
     {
       "id": "refine",
@@ -111,6 +111,33 @@
           "about": "Only one view of the subject, so that view is compared directly while depth and hidden sides are recorded as chosen guesses a modeler can shape. Choose Turnaround views, Angled views or Unrelated views whenever two or more views set the whole asset's proportions."
         }
       ]
+    },
+    {
+      "id": "body",
+      "name": "Body",
+      "about": "Pick what kind of body the asset has, before Blockout approval. It decides which body-based tools are offered.",
+      "types": { "asset": "saved" },
+      "kind": "choice",
+      "filter": { "asset-type": ["models/static-mesh", "models/skeletal-mesh"] },
+      "details_only": true,
+      "after": "models/reference-set",
+      "choices": [
+        {
+          "id": "humanoid",
+          "name": "Humanoid",
+          "about": "A human-like body standing on two legs with two arms, including stylized characters and robots with a human build (offers Base person for realistic adults and Clothes from body). Choose Other body for animals or creatures with any other build, or No body for props, plants and buildings."
+        },
+        {
+          "id": "other-body",
+          "name": "Other body",
+          "about": "An animal, creature or figure with any other body, such as four legs, wings, fins or a tail. Choose Humanoid if it stands on two legs with two arms (including stylized characters and humanoid robots), or No body for props, plants and buildings."
+        },
+        {
+          "id": "no-body",
+          "name": "No body",
+          "about": "Things without a body, such as props, weapons, vehicles, plants, trees and buildings. Choose Humanoid for a two-legged, two-armed figure, or Other body for an animal or creature with any other body."
+        }
+      ]
     }
   ],
   "choices": [
@@ -132,6 +159,11 @@
           "id": "cloth",
           "name": "Cloth",
           "about": "Thin closed sheets that drape, hang or fold over a surface underneath, requiring even wall thickness and clearance so nothing pokes through."
+        },
+        {
+          "id": "hair-and-fur",
+          "name": "Hair and fur",
+          "about": "Hair, fur or a mane shaped as its own mass with clumps (not leaves, feathers or painted-on fur). Pair with Cards as well when that mass will become flat cards later."
         },
         {
           "id": "cards",
@@ -180,7 +212,7 @@
       "evidence": true,
       "files": [
         { "path": "explained/generated-pictures-hold-up.md", "name": "How it works" },
-        { "path": "explained/generated-boot.png", "name": "A real boot, one that holds up and one that does not" }
+        { "path": "explained/generated-beside-photo.jpg", "name": "A real guitar beside a generated one" }
       ]
     },
     {
@@ -438,9 +470,10 @@
     {
       "id": "base-person",
       "name": "Base person",
-      "use": "Writes a realistic adult woman or man in plain clay at any adult height in neutral pose (8 closed parts), with a pre-filled marks file naming 94 points, 9 lines and 12 joints. Use it to start a person in Blockout, then mark your pictures and fit the clay with Fit to marks. Includes two average builds; hair, clothes and stylized shapes are up to you.",
+      "use": "Writes a realistic adult woman or man in plain clay at any adult height in neutral pose (8 closed parts), with a pre-filled marks file naming 94 points, 13 lines and 12 joints. Use it to start a person in Blockout, then mark your pictures and fit the clay with Fit to marks. Includes two average builds; hair, clothes and stylized shapes are up to you.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout"],
+      "filter": { "models/body": "humanoid" },
       "args": "woman --height 1.72 --marks marks.json --out woman.glb",
       "files": [
         { "path": "explained/base-person.md", "name": "How it works" },
@@ -454,10 +487,10 @@
     {
       "id": "hair-mass",
       "name": "Hair mass",
-      "use": "Grows hair, fur or a mane as one closed mass on a finished head or body, fits it to traced picture outlines, and carves large clumps along lines you draw. Use it in Blockout once the skull is right; it reports misses in millimeters, but cannot fix a skull or make single locks, curls or plaits.",
+      "use": "Grows hair, fur or a mane as one closed mass on a finished head or body, fits it to traced outlines, and lays large clumps along the flow you set (draw only what differs). Use it in Blockout once the skull is right; it reports misses in millimeters, but cannot fix a skull or make single locks, curls or plaits.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout"],
-      "filter": { "tags": "models/organic" },
+      "filter": { "tags": "models/hair-and-fur" },
       "args": "HEAD.glb HAIR.json --marks marks.json --out HAIR.glb --show hair.png",
       "files": [
         { "path": "explained/hair-mass.md", "name": "How it works" },
@@ -472,7 +505,7 @@
       "use": "Makes shirts, trousers, skirts, dresses, capes and belts on a finished body from a few heights, widths and fold lines, each a closed thin sheet clear of the skin and layers below. Use it in Blockout once the body is in its neutral pose; it reports any spots that touch or cross, but makes no buckles, collars, hoods or wrinkles.",
       "types": ["skeletal-mesh", "static-mesh"],
       "stages": ["blockout"],
-      "filter": { "tags": "models/cloth" },
+      "filter": { "models/body": "humanoid" },
       "args": "BODY.glb CLOTHES.json --marks marks.json --out CLOTHES.glb --show clothes.png",
       "files": [
         { "path": "explained/clothes-from-body.md", "name": "How it works" },

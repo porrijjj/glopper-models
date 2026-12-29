@@ -100,6 +100,8 @@ Manual camera (without --marks): pass --reference and --yaw (plus --elevation, -
 evenly to the subject's height or width (never stretched); pass --box LEFT TOP RIGHT BOTTOM when the background is
 not transparent, or pass --spot twice to align two firm points when one mis-sized part skews the fit.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import argparse
 import warnings
 from collections import Counter
@@ -194,11 +196,14 @@ def edges(cut):
 
 
 def settle(camera, size, error):
-    """Move and scale the camera until nothing is off. `error` gives how many times too large the model is, and the pixels it is off by."""
+    """Move and scale the camera until nothing is off. `error` gives how many times too large the model is, the pixel its middle is on, and the one it
+    should be on."""
     for _ in range(60):  # perspective changes a little each time it moves
-        grow, move = error(camera)
-        if abs(grow - 1) < 1e-5 and np.abs(move).max() < 0.01:
+        grow, middle, there = error(camera)
+        if abs(grow - 1) < 1e-5 and np.abs(middle - there).max() < 0.01:
             return camera
+        # Scaling moves what is far from the middle of the picture. Without counting that, a small head at its edge swings back and forth for good.
+        move = middle - np.divide(size, 2) - grow * (there - np.divide(size, 2))
         center = np.asarray(camera.center) + camera.axes()[:, :2] @ (move * [1, -1]) * camera.height / size[1]
         camera = replace(camera, center=tuple(center), height=camera.height * grow)
     raise Unreadable("The model could not be fitted. Use a smaller field of view.")
@@ -220,7 +225,7 @@ def fit(points, camera, box, size, seen=True):
         long = (ends[1] - ends[0])[side]
         if not long > 0:
             raise Unreadable("The model is flat from this angle.")
-        return long / want[side], ((ends - box) * seen).sum(0) / seen.sum(0)
+        return long / want[side], *((some * seen).sum(0) / seen.sum(0) for some in (ends, box))
     camera = settle(camera, size, error)
     return camera, np.subtract(*extent(points, camera, size)[::-1]) / want, side
 
@@ -244,7 +249,7 @@ def fit_spots(spots, camera, size, soft=None):
             raise Unreadable("From this angle the places marked lie almost behind each other, so they cannot say how large the subject is. Check the angle, or mark places that lie apart in the picture.")
         if (got * apart).sum() <= 0:
             raise Unreadable("The spots appear reversed on the model. Confirm their order and the camera angle.")
-        return (got ** 2).sum() / (got * apart).sum(), middle - there
+        return (got ** 2).sum() / (got * apart).sum(), middle, there
     camera = settle(camera, size, error)
     return camera, np.linalg.norm(camera.project(places, size)[:, :2] - want, axis=1).max()
 

@@ -8,8 +8,11 @@ AT_ONCE = 500_000  # pairs worked on together, to limit memory
 SKEW = np.linalg.qr([[0.71, 0.33, 0.19], [-0.24, 0.83, 0.41], [0.13, -0.47, 0.92]])[0]  # so rays never run along an edge
 
 
-def surface(part):
-    """Trouble spots on one part as {what: points in space, or both ends of each edge or line}, and which shape each whole face belongs to."""
+def surface(part, shape=None):
+    """Trouble spots on one part as {what: points in space, or both ends of each edge or line}, and which shape each whole face belongs to.
+
+    With the `shape` of every face, these are only some faces of a part, and only folds and crossings between them count.
+    """
     points, faces = part.welded
     unit = facing(points, faces)
     size = np.linalg.norm(unit, axis=1)
@@ -40,11 +43,11 @@ def surface(part):
 
     # Faces that meet along an edge make one shape. A shape whose volume is negative is inside out, unless it hollows out another.
     beside = np.stack([loose[:-1], loose[1:]], 1)[edge[loose[:-1]] == edge[loose[1:]]]
-    shape = joined(len(faces), np.concatenate([pairs, beside]) // 3)
+    some, shape = shape is not None, joined(len(faces), np.concatenate([pairs, beside]) // 3) if shape is None else shape[part.whole]
     a, b, c = (points - points.mean(0))[faces].transpose(1, 0, 2)
     volume = np.bincount(shape, (a * np.cross(b, c)).sum(1), len(faces))
     volume[np.abs(volume) <= exact * np.bincount(shape, size, len(faces))] = 0
-    volume[shape[loose // 3]] = 0
+    volume[shape if some else shape[loose // 3]] = 0
 
     # Different shapes may cross, but a hollow must still have clay around it just past every face it goes through.
     negative = volume[shape] < 0
@@ -54,6 +57,8 @@ def surface(part):
     inside_out = [s for s in np.flatnonzero(volume < 0) if not hollows(s, points[faces], shape, past[(shape[i] == s) & ~own])]
 
     ends = points[edges]
+    if some:
+        return {"folded edge": ends[edge[pairs[folded, 0]]], "pair of crossing faces": places[own & (i < j)]}, shape
     return {"open edge": ends[count == 1], "edge shared by 3+ faces": ends[uneven & (count > 2)],
             "flipped-face edge": ends[uneven & (count == 2)], "folded edge": ends[edge[pairs[folded, 0]]],
             "pair of crossing faces": places[own & (i < j)],

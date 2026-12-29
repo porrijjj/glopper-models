@@ -43,6 +43,8 @@ poses   Joint turns, a clip and time in seconds, or both (named joints override 
 
 --stills saves each pose as a plain model with its textures, which every other tool can read.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import argparse
 import json
 from dataclasses import dataclass, field, replace

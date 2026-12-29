@@ -50,6 +50,8 @@ Limits (what it misses):
   - yielding cloth or hair: cloth stays stiff, so a leg can pass through a skirt that would swing with it
   - more than one joint at once, and sliding parts
 """
+import hold_back  # noqa: F401, before NumPy
+
 from dataclasses import dataclass, replace
 from functools import lru_cache
 from itertools import product

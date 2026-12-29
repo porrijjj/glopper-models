@@ -13,6 +13,8 @@ Depth read from a picture is a guess, so even a matching model shows false marks
 will not show up. Gray means there is not enough clear surface to compare. Marks that move or fade after
 an edit are more believable. Use the colors only to choose where to look, then inspect by eye from another angle.
 """
+from hold_back import THREADS  # before NumPy
+
 import hashlib
 import http.client
 import os
@@ -88,7 +90,7 @@ def estimate(picture, path, download=False):
         raise Unreadable("--estimate needs ONNX Runtime, which has no version for this computer. Pass a depth picture with --depth instead.") from None
     onnxruntime.disable_telemetry_events()  # for versions that do not know the setting above
     options = onnxruntime.SessionOptions()
-    options.intra_op_num_threads = max(1, min(4, (os.cpu_count() or 2) // 2))  # leaves the computer usable
+    options.intra_op_num_threads = THREADS
     options.add_session_config_entry("session.intra_op.allow_spinning", "0")
     session = onnxruntime.InferenceSession(get_model(path, download), options, providers=["CPUExecutionProvider"])
     # The model was trained on a shorter side of 518 pixels, and needs both sides to be a multiple of 14.

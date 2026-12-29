@@ -124,6 +124,7 @@ Start with `--fresh` (`start.md`), read the user's request, and open all handed-
 
 - Do the pictures show what the user asked for (section 1)? A self-consistent set missing the request needs changes.
 - Does the chosen **Reference set** fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
+- Do **Body** and the tags fit the pictures with none missing? A missing choice or tag hides fitting tools.
 - Start with the sides seen most and closest, then walk the part table and open its pictures. A close side needs changes if unshown, or shown only by another sort of thing, too dark or too blurred at size. Is any distinct part missing? Can a maker tell at every join, opening and fitting what connects to what and how, invented ones included?
 - Are guesses chosen, believable, concrete enough to model from, and consistent with each other, the visible outline and, for hidden parts, their **Study** pictures?
 - Compare every crop, generated or edited view against user originals (crops match, user wins), tracing one-sided features by the subject's own left and right. Inspect hair and neck in an angled original too, since front and side outlines leave the shape between them open.

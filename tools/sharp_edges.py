@@ -23,6 +23,8 @@ Limits:
   - an edge between two faces that lie flat looks the same either way
   - points at one place count as one, so cuts for texture coordinates stay smooth. Points a hair apart are an open edge and cannot be smoothed across
 """
+import hold_back  # noqa: F401, before NumPy
+
 import heapq
 from pathlib import Path
 

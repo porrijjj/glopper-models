@@ -46,6 +46,8 @@ where it is largest:
 A rounded end is not found. The first two are only looked for where a pose keeps the same triangles. The points may be stored
 in another order. For measuring, small openings get a flat lid. Sheets that are open all around cannot be measured.
 """
+from hold_back import THREADS  # before NumPy
+
 import re
 import sys
 from collections import Counter
@@ -730,7 +732,7 @@ def across_poses(args, parts):
             before = before or contact(*(rest.solids[n] for n in pair), 4 * whole)
             old, old_cut, *_ = close_ups([rest.parts[n] for n in pair], before, whole, like=((camera.yaw, camera.elevation, camera.height), cut.info["tall"]))
             return [(old, f"{number}. {names[pair[0]]} + {names[pair[1]]} at rest"), (old_cut, "Cut at rest"), (tile, f"In {name}"), (cut, f"{said[0].upper()}{said[1:]}. {squares}")]
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(THREADS) as pool:
             rows = list(pool.map(row, pages[number - 1]))
         notes = [*facts, "Each change is drawn at rest and then in the pose where it is largest, from the same side. The first part named is blue, the second is orange, and dark shading marks overlap."] if rows else facts
         return page("Part contacts across poses", notes, rows)
@@ -871,7 +873,7 @@ def part_contacts(args, parts):
     def drawn(number):
         """One page. The rest is smaller, so that many of a kind are side by side."""
         small, some = number > len(in_rows(numbered[:large], PAIRS)), [spots[n] for n, _ in pages[number - 1]]
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(THREADS) as pool:
             pictures = list(pool.map(lambda spot: close_ups(*spot[:2], whole, size=SIZE * 3 // 5 if small else SIZE), some))
         tiles = []
         for (tile, cut, _, squares), (*_, name, seen) in zip(pictures, some):
