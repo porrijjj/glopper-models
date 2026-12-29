@@ -33,7 +33,7 @@ Units & places:
   A third entry overrides VIEW per point, or reads pixels from a marks picture or tool sheet: [512, 96, "front.png"].
 
 Kinds:
-  top       Shirt, jacket, coat or dress. Needs "hem". "sleeves": 0 none (default), 1 elbow, 2 wrist. Tucks in if "hem" ends inside later trousers or skirt.
+  top       Shirt, jacket, coat or dress. Needs "hem". "sleeves": 0 none (default), 1 elbow, 2 wrist, up to 2.6 over the hand. Tucks in if "hem" ends inside later trousers or skirt.
   trousers  "top" and "legs" are heights (default: below waist to ankles).
   skirt     Needs "hem". "top" is waist height (default: narrowest point of the body).
   cape      Needs "hem". Lies over both shoulders and arms.
@@ -46,10 +46,11 @@ Keys:
   flare     How much farther out the cloth goes per meter down (0.3 suits a tunic).
   waves     Fold count around a hanging hem, or [count, height].
   cuff      Height of a gathered edge at the hem.
-  sleeves, legs  Number, or {"to", "room", "size", "cuff", "hang", "flare"}. Sleeve places use the "sleeves" scale (0 shoulder, 1 elbow, 2 wrist).
+  sleeves, legs  Number, or {"to", "room", "size", "cuff", "hang", "flare"}. Without "to" they reach the wrists or ankles. Sleeve places use
+            the "sleeves" scale (0 shoulder, 1 elbow, 2 wrist).
   armpit    Drop below the body's armpit (default: as little as layers allow). 0.08 to 0.15 is a low, wide armhole.
-  neck      Distance from the neck (negative goes up it), or a front path (back follows on its own; with "mirror": true, continue to x = 0 at the back to shape the back too).
-  hem       Height, or a path around the body.
+  neck      Distance from the neck (-0.06 to 0.16; negative goes up it), or a front path (back follows on its own; with "mirror": true, continue to x = 0 at the back to shape the back too).
+  hem       Height, or a path around the body (from front, back or side views, not from above or below). With "mirror": true, draw one half from x = 0 in front to x = 0 at the back.
   front     Crossing path(s) with "over": "left" or "right" (the model's side on top), or one path with "mirror": true for an open front.
   folds     Large folds along paths: "wide" (one number, or [start, end]), "high", "mirror". A fold ending near a hem runs out through it.
   seam      true adds a shoulder-seam groove; use when the picture shows a set-in sleeve.
@@ -81,7 +82,7 @@ from camera import open_marks, read_point
 from fit_to_marks import read_views
 from hair_mass import COARSE, Eyes, Grid, Skin, beside, blurred, both, finer, misses, nearest, on_mass, outlines, over_picture, place, read_path, rise, twins
 from model import Part, Unreadable, facing, joined, listed, many, named, read, unit
-from picture import VIEWS, Camera, draw, in_rows, length, on_paper, options, page, ruler, spare, start
+from picture import VIEWS, Camera, draw, in_rows, length, on_paper, options, page, ruler, start
 from soft_clay import gap, sides
 from surface import surface
 from traced import even
@@ -118,6 +119,7 @@ KEYS = {"top": ["hem", "sleeves", "armpit", "neck", "front", "hang", "flare", "w
         "cape": ["hem", "neck", "front", "hang", "flare", "waves", "size", "room", "folds"],
         "band": ["from", "to"]}
 EVERY = ["name", "kind", "thick", "outlines"]
+LENGTHS = {"thick": (0.0005, 0.05), "room": (0, 0.3), "size": (0, 2.5), "cuff": (0, 0.3), "armpit": (0, 0.4), "neck": (-0.06, 0.16)}  # what they can be
 COLORS = "#7f9fc0", "#b98f6b", "#8fae8b", "#c08a96", "#a59ac2", "#c9b06e", "#7fb0ae", "#a89a8c"
 BODY, HARD = "#dcc3b2", "#8a7466"
 
@@ -154,8 +156,9 @@ def texts(where, given):
 
 def garment(one, unit_, solid):
     """What the source says about one garment."""
+    one = {key: value for key, value in one.items() if value is not None}
     name, kind = one["name"], one.get("kind")
-    if kind not in KEYS:
+    if not isinstance(kind, str) or kind not in KEYS:
         raise Unreadable(f'{name}: "kind" must be {", ".join(KEYS)}.')
     known(f"{name}, a {kind},", one, [*EVERY, *KEYS[kind]])
     for key in {"top": ["hem"], "skirt": ["hem"], "cape": ["hem"], "trousers": [], "band": ["from", "to"]}[kind]:
@@ -183,7 +186,7 @@ def garment(one, unit_, solid):
     if isinstance(one.get("neck"), dict):
         s["neck"] = read_path(f'{name}: "neck"', one["neck"], ["mirror"], 2)
     else:
-        number("neck", least=-0.1 / unit_, most=0.3 / unit_)
+        number("neck")
     s["size"], s["room"] = rows(name, "size", one.get("size"), unit_), rows(name, "room", one.get("room"), unit_)
     if "waves" in one:
         given = one["waves"] if isinstance(one["waves"], list) else [one["waves"]]
@@ -191,18 +194,21 @@ def garment(one, unit_, solid):
         s["waves"] = int(round(given[0])), given[1] * unit_ if len(given) > 1 else None
         if not 2 <= s["waves"][0] <= 40:
             raise Unreadable(f'{name}: "waves" must be 2 to 40 folds around the hem.')
-    for key, usual, place_unit in (("sleeves", 0, 1), ("legs", None, unit_)):
+    for key, usual, place_unit in (("sleeves", 2, 1), ("legs", None, unit_)):
         if key not in KEYS[kind]:
             continue
-        given = one.get(key, usual)
-        given = dict(given) if isinstance(given, dict) else {"to": given}
+        given = one.get(key, 0 if usual else None)
+        given = {"to": usual, **{k: v for k, v in given.items() if v is not None}} if isinstance(given, dict) else {"to": given}  # who says how sleeves look wants some
         where = f'{name}: "{key}"'
         known(where, given, LIMB)
         if given.get("to") is not None:
             given["to"] = numbers(f'{where} "to"', given["to"], **({"least": 0, "most": 2.6} if key == "sleeves" else {})) * place_unit
         for some in ("size", "room"):
             given[some] = rows(where, some, given.get(some), unit_, place_unit)
-        for some, limits in (("cuff", {"above": 0}), ("hang", {})):
+        if key == "sleeves" and given["to"] is not None:
+            for row in [row for some in ("size", "room") if given[some] is not None for row in given[some]]:
+                numbers(f"{where}: a place in its rows", float(row[0]), least=0, most=3)
+        for some, limits in (("cuff", {"above": 0}), ("hang", {"least": 0, "most": 3} if key == "sleeves" else {})):
             given[some] = numbers(f'{where} "{some}"', given[some], **limits) * (unit_ if some == "cuff" else place_unit) if given.get(some) is not None else None
         given["flare"] = numbers(f'{where} "flare"', given.get("flare", 0), least=0, most=3)
         s[key] = given
@@ -220,7 +226,8 @@ def garment(one, unit_, solid):
     if kind == "trousers":
         s["inside"] = one.get("inside", [])
         texts(f'{name}: "inside"', s["inside"])
-        known(f'{name}: "inside"', s["inside"], solid)
+        if lost := [part for part in s["inside"] if part not in solid]:
+            raise Unreadable(f'{name}: add {listed(lost)} to top-level "solid" before listing {"it" if len(lost) == 1 else "them"} in "inside".')
     if not isinstance(s["outlines"], dict):
         raise Unreadable(f'{name}: "outlines" must map each picture name to traced pixels, e.g. {{"front.png": [[x, y], ...]}}.')
     return s
@@ -240,7 +247,38 @@ def rows(where, key, given, unit_, place_unit=None):
         if (row[1:] < 0).any() or key == "size" and not (row[1:] > 0).all():
             raise Unreadable(f'{where}: "{key}" row {i} needs {"lengths above zero" if key == "size" else "a distance of 0 or more"} after the place.')
         found.append(np.r_[row[0] * (unit_ if place_unit is None else place_unit), row[1:] * unit_, [np.nan] * (3 - len(row) if key == "size" else 0)])
+    if len({row[0] for row in found}) < len(found):
+        raise Unreadable(f'{where}: "{key}" has two rows for the same place. Remove one.')
     return np.array(found)
+
+
+def fits(s, figure):
+    """Refuse heights and lengths that can't be meant on this body, most often because they are in another unit."""
+    m, unit_, name, y = figure.scale, s["unit"], s["name"], figure.skin.points[:, 1]
+    heights = y.min() - 0.15 * m, y.max() + 0.05 * m  # the feet can be left out under boots
+
+    def within(what, values, least, most):
+        for value in np.ravel(values):
+            if value < least - 1e-9 or value > most + 1e-9:
+                raise Unreadable(f'{what} is {value / unit_:.4g}, outside {least / unit_:.3g} to {most / unit_:.3g} for this body. Check the value and "unit" (meters by default).')
+    for where, given in ((name, s), *((f'{name}: "{key}"', s[key]) for key in ("sleeves", "legs") if s.get(key))):
+        for key in ("hem", "top", "from", "to", "hang"):
+            if given is not s.get("sleeves") and isinstance(given.get(key), (int, float)):
+                within(f'{where}: "{key}"', given[key], *heights)
+        for key, most in LENGTHS.items():
+            if given.get(key) is not None and not isinstance(given[key], dict):
+                within(f'{where}: "{key}"', given[key][:, 1:] if key in ("room", "size") else given[key], *np.multiply(most, m))
+        for key in ("room", "size"):
+            if given is not s.get("sleeves") and given.get(key) is not None and (key == "size" or len(given[key]) > 1):
+                within(f'{where}: a height in "{key}"', given[key][:, 0], *heights)
+    if s["kind"] == "band":
+        within(f'{name}: the height from "from" to "to"', s["to"] - s["from"], 0.004 * m, heights[1] - heights[0])
+    if s.get("waves") and s["waves"][1] is not None:
+        within(f'{name}: the height of "waves"', s["waves"][1], 0, 0.3 * m)
+    for fold in s["folds"]:
+        for key, least, most in (("wide", 0.01, 0.5), ("high", 0, 0.15)):
+            if fold[key] is not None:
+                within(f'{fold["name"]}: "{key}"', fold[key], least * m, most * m)
 
 
 def read_front(name, given):
@@ -663,7 +701,8 @@ class Cloth:
             return []
         for n, arm in enumerate(self.figure.arms, 1):
             down, on = unit(arm[1] - arm[0]), unit(arm[2] - arm[1])
-            tube = Tube([arm[0] - 0.03 * m * down, arm[0] + 0.02 * m * down, *arm[1:], arm[2] + 0.03 * m * on], self.of(n), m)
+            past = max(0.03 * m, (given["to"] - 2) * np.linalg.norm(arm[2] - arm[1]))
+            tube = Tube([arm[0] - 0.03 * m * down, arm[0] + 0.02 * m * down, *arm[1:], arm[2] + past * on], self.of(n), m)
             at = [np.linalg.norm(tube.line - joint, axis=1).argmin() for joint in arm]
 
             def where(t, at=at):
@@ -691,6 +730,18 @@ class Cloth:
                 tube.half += 0.007 * m * (rise(rows_, begin - 22, begin - 5))[:, None]
             share = rise(rows_, begin - 1.6, begin + 0.4)[:, None]
             tube.half = tube.half * (1 - share) + (body + self.close) * share
+
+    def seen_height(self, what, camera, size, pixel):
+        """How high a place in a picture is, before there is any cloth to find it on. Seen at an angle it can be lower than where it passes the
+        middle of the body, so then this is the lowest it can be."""
+        body = self.figure
+        middle = np.array([body.x, body.hip, body.middle(body.hip)])
+        spot = camera.place(pixel, camera.project(middle[None], size)[0, 2], size)
+        way = camera.toward(spot)
+        flat = np.hypot(way[0], way[2])
+        if flat < 0.5:
+            raise Unreadable(f"{what} is viewed from too far above or below to read its height. Use a front, back or side view.")
+        return spot[1] + way[1] * ((middle - spot) * way)[[0, 2]].sum() / flat ** 2 - 0.25 * self.m * abs(way[1]) / flat
 
     def box(self, tubes, low, high):
         """A grid around these tubes, between two heights."""
@@ -991,7 +1042,7 @@ class Openings:
         turn = np.arctan2(spots[:, 0] - self.middle[0], spots[:, 2] - self.middle[2])
         if turn[0] > turn[-1]:
             spots, turn = spots[::-1], turn[::-1]
-        if turn[0] > -0.2 or turn[-1] < 0.2:
+        if turn[0] > -0.2 or turn[-1] < 0.2 or abs(np.unwrap(turn)[-1] - turn[-1]) > 1:  # or it runs across the back
             raise Unreadable(f'{where} must run across the front of the neck from side to side, or start at x = 0 with "mirror": true.')
         away = []
         for spot, at in ((spots[-1], turn[-1]), (spots[0], turn[0])):
@@ -1238,9 +1289,7 @@ def make(cloth, eyes, tucked):
     hem = said.get("hem")
     path = hem if isinstance(hem, dict) else None
     if path:
-        if any(view not in ("front", "back", "left", "right") for _, view, _ in path["places"]):
-            raise Unreadable(f'{cloth.name}: "hem" places must use view "front", "back", "left" or "right".')
-        hem = min(at[1] for *_, at in path["places"]) * said["unit"]
+        hem = max(min(cloth.seen_height(what, *eyes.look(what, view, at)) for what, view, at in path["places"]), body.skin.points[:, 1].min() - 0.15 * m)
     loop, arms = None, []
     if kind == "trousers":
         trousers(cloth)
@@ -1248,6 +1297,8 @@ def make(cloth, eyes, tucked):
         top = upper(said, body) if kind == "skirt" else body.shoulder - 0.005 * m
         if kind == "skirt" and said["room"] is None:
             cloth.belts.append((top - 0.03 * m, top))
+        if kind == "skirt" and top > body.pit:
+            raise Unreadable(f'{cloth.name}: "top" at {top:.3g} must be below the armpits ({body.pit:.3g}).')
         if not hem < top - 0.03 * m:
             raise Unreadable(f'{cloth.name}: "hem" at {hem:.3g} must be below where the garment starts ({top:.3g}).')
         if kind == "cape":
@@ -1273,7 +1324,7 @@ def make(cloth, eyes, tucked):
         cloth.around = tube.field(cloth.grid, None if kind == "skirt" else tube.height(top), soft=0.06)
         x, y, z = cloth.places
         sleeves = [arm.field(cloth.grid, begin, soft=0.05) for arm, begin, _ in arms]
-        if min(ends, default=hem) < hem:  # the sleeves go on below the hem, which only cuts what is nearer to the trunk
+        if ends and (path or min(ends) < hem):  # the sleeves go on below the hem, or below a part of it, and it only cuts what is nearer to the trunk
             cloth.sleeve = np.minimum.reduce(sleeves) - cloth.around
             cloth.around = np.maximum(cloth.around, hem - 0.03 * m - y)
         cloth.add(cloth.around, 0.03)
@@ -1284,7 +1335,6 @@ def make(cloth, eyes, tucked):
         elif kind == "cape":
             cloth.shoulders(cloth.room(said["room"]), 0.1, 0.02)
         cloth.cap(hem - y if cloth.sleeve is None else np.minimum(hem - y, cloth.sleeve))
-        cloth.ends.append((np.array([body.x, hem, body.middle(hem)]), np.array([0, 1.0, 0])))
         if kind == "skirt":
             cloth.cap(y - top)
         else:
@@ -1309,6 +1359,10 @@ def make(cloth, eyes, tucked):
     cloth.clear(6, 3, 1.5)
     if kind == "top":
         cloth.open_armpits()
+    if path:  # now it shows how low they really are
+        hem = eyes.land(path["places"], [cloth.surface], cloth.name)[:, 1].min()
+    if hem is not None:
+        cloth.ends.append((np.array([body.x, hem, body.middle(hem)]), np.array([0, 1.0, 0])))
     if kind in ("top", "cape"):
         openings = Openings(cloth)
         neck = said["neck"]
@@ -1319,11 +1373,13 @@ def make(cloth, eyes, tucked):
             loop = openings.closed(spots, f'{cloth.name}: "neck"')
         else:
             loop = openings.ring((0.0 if kind == "top" else 0.012) * m + RIM * m if neck is None else neck)
+            if np.linalg.norm(loop - loop.mean(0), axis=1).min() < 0.01 * m:
+                raise Unreadable(f'{cloth.name} stands too far off the neck to open there. Use less "room" or "thick", or draw "neck" as a path.')
             for _ in range(2):  # one calm curve, whatever the neck is like
                 loop = openings.on(cloth, np.fft.irfft(np.fft.rfft(loop, axis=0)[:4], AROUND, 0))
             loop = loop[::4]
         # Fronts that cross meet in a corner.
-        tips = [eyes.land(s["places"][:1] if s["places"][0][-1][1] > s["places"][-1][-1][1] else s["places"][-1:], [cloth.surface], cloth.name)[0] for s in said["front"] if s["over"]] if isinstance(neck, dict) else []
+        tips = [max(eyes.land([s["places"][0], s["places"][-1]], [cloth.surface], cloth.name), key=lambda end: end[1]) for s in said["front"] if s["over"]] if isinstance(neck, dict) else []
         away = np.min([np.linalg.norm(loop - tip, axis=1) for tip in tips], 0) if tips else np.array([1.0])
         loop = even_loop(loop, away.argmin() if away.min() < 0.012 * m else None)
         low = loop[:, 1].min()
@@ -1345,7 +1401,9 @@ def make(cloth, eyes, tucked):
     if path:
         spots = eyes.land(path["places"], [cloth.surface], cloth.name)
         if path["mirror"]:
-            spots = np.concatenate([spots, spots[-2:0:-1] * FLIP])
+            spots = mirrored(spots, f'{cloth.name}: "hem"', body.x, m, both=True)
+        if not polygon_holds((spots - (body.x, 0, body.middle(hem)))[:, [0, 2]]):
+            raise Unreadable(f'{cloth.name}: "hem" must run all around the body. Add places at the sides and the back, such as [0, {hem / said["unit"]:.2g}, "back"], or draw one half from front to back with "mirror": true.')
         edge = even_loop(spots)
         cut = loop_cut(edge, edge.mean(0) + (0, 0.03 * m, 0), cloth)
     elif hem is not None:
@@ -1357,15 +1415,18 @@ def make(cloth, eyes, tucked):
     now = [cloth.surface]
     for s in said["front"]:
         s["spots"] = eyes.land(s["places"], now, cloth.name)
+        if np.median(s["spots"][:, 2] - body.middle(s["spots"][:, 1])) < 0:
+            raise Unreadable(f'{cloth.name}: "front" lies on the back of the body. Read its places from the front.')
     up, over = fronts(cloth, loop, hem if hem is not None else -9)
     return shell(cloth, up, over)
 
 
-def mirrored(spots, where, x, m):
-    """Places from x = 0 to one side, with those of the other side."""
-    if abs(spots[0, 0] - x) > 0.015 * m:
-        raise Unreadable(f"Put the first place of mirrored {where} on x = 0 (now x = {spots[0, 0]:.3g}).")
-    return np.concatenate([spots[:0:-1] * FLIP, spots])
+def mirrored(spots, where, x, m, both=False):
+    """Places from x = 0 to one side, with those of the other side. With `both` they end on x = 0 too, and go all around."""
+    for end, word in ((0, "first"), (-1, "last"))[:1 + both]:
+        if abs(spots[end, 0] - x) > 0.015 * m:
+            raise Unreadable(f"Put the {word} place of mirrored {where} on x = 0 (now x = {spots[end, 0]:.3g})" + ", in a view from the front or back." * both + "." * (not both))
+    return np.concatenate([spots[(-2 if both else None):0:-1] * FLIP, spots])
 
 
 
@@ -1394,6 +1455,8 @@ def trousers(cloth):
     low = legs["to"] if legs["to"] is not None else ankle + 0.02 * m
     if not low < body.crotch - 0.02 * m < top:
         raise Unreadable(f'{cloth.name}: end "legs" below the crotch ({body.crotch:.3g}) and put "top" above it.')
+    if top > body.pit:
+        raise Unreadable(f'{cloth.name}: "top" at {top:.3g} must be below the armpits ({body.pit:.3g}).')
     points, found = cloth.of(0), []
     for n, leg in enumerate(body.legs):
         if legs["hang"] is not None:  # it falls straight down, wherever the leg goes from there
@@ -1710,7 +1773,6 @@ def clothes_from_body(args):
     if args.show and args.show.suffix.lower() != ".png":
         raise Unreadable("Output picture must end in .png.")
     said, parts = load(args.source), read(args.models)
-    spare(args.out, args.source, *args.models, *filter(None, [args.marks]))
     firm = named(said.solid, parts) if said.solid else []
     body = [p for n, p in enumerate(parts) if n not in firm]
     if not body:
@@ -1724,13 +1786,12 @@ def clothes_from_body(args):
     sheets = {view for _, view, _ in places if isinstance(view, str) and view not in VIEWS}
     wanted = {name for s in said.clothes for name in s["outlines"]}
     if args.marks:
-        views = read_views(args.marks, open_marks(args.marks, twice=True), parts, args.out, wanted | sheets)
+        views = read_views(args.marks, open_marks(args.marks, twice=True), parts, wanted | sheets)
     for s in said.clothes:
+        fits(s, figure)
+        if s["outlines"] and not views:
+            raise Unreadable(f'{s["name"]}: pass --marks with a marks file containing the picture to check "outlines".')
         known(f'{s["name"]}: "outlines"', s["outlines"], [view.name for view in views])
-    if args.show:
-        for file in [folder / name for name in sheets - {view.name for view in views}]:
-            if file.exists() and args.show.exists() and file.samefile(args.show):
-                raise Unreadable(f"Choose another --show file name: {file.name} supplies input places.")
     eyes = Eyes(folder, views, 0.6 * figure.scale, said.unit)
     made, under, against = {}, [], {}
     for s in said.clothes:

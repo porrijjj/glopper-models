@@ -96,7 +96,7 @@ from camera import on_sheet, open_marks, picture_names, seen_at
 from fit_to_marks import read_views, tile
 from hair_flow import LONG, TURN, USUAL, Flow, lay
 from model import Part, Unreadable, facing, joined, many, named, read, spread, unit
-from picture import SMOOTH, VIEWS, Camera, draw, in_rows, labels, length, mark, on_paper, options, page, pen_over, ruler, spare, start
+from picture import SMOOTH, VIEWS, Camera, draw, in_rows, labels, length, mark, on_paper, options, page, pen_over, ruler, start
 from reference_overlay import LINE, SPOT, draw_lines, pieces, stacked
 from soft_clay import gap, sides
 from surface import surface
@@ -106,6 +106,7 @@ from traced import even, smooth, ways_across
 GRAIN, THICK, THICKEST, ACROSS, APART = 1 / 150, 0.06, 0.19, 0.045, 0.05  # triangles, usual and greatest thickness, how far around a place it changes along with it, and between places
 STEP, BESIDE = 0.01, 0.35  # between the places measured along an outline, and how far from it the edge of the mass can be
 JUMP = 0.022               # how far a step of the edge can go once it lies on the skin
+LARGEST = 20               # thirds of the clay from corner to corner, that any size can have
 SHORT = 0.05               # how far a place can miss the hair and still mean its edge
 # Of the usual thickness
 THINNEST, TAPER, FEATHER, BACK = 0.3, 1.35, 0.4, 0.4  # inside the edge, how far in from it the full thickness starts, and how far clumps carry the edge out and valleys take it back
@@ -135,7 +136,7 @@ MELT = 0.05                # how softly clumps run into each other
 TURNS = 0.033              # of the size of the hair, between places when the path of a clump is smoothed, so it turns gently whatever the grain
 EASE = 0.9                 # how much of the clumps is gone at the edge of thick hair
 WHORL = 0.66               # how high the hair is where several clumps start
-CREST, STEEP, LONG = 0.38, 2.6, 1.7  # across a clump: where its highest line lies, and how full its short and its long side are
+CREST, STEEP, GENTLE = 0.38, 2.6, 1.7  # across a clump: where its highest line lies, and how full its short and its long side are
 ALONG = [0, 0.3, 0.65, 0.88, 1]
 WIDE, HIGH = [0.6, 1, 1, 0.75, 0.45], [0.74, 0.88, 1, 0.94, 0.76]  # along a clump, of its width and height
 FREE = [1.9, 1.35, 0.85, 0.6]        # the same for a free piece, before its tip: it grows out of a broad root
@@ -151,10 +152,12 @@ SAID = 8                   # percent of the hair under no clump that is worth sa
 def load(path):
     """What the source says, in meters, with everything filled in. Places stay as they were given."""
     said = opened(path)
-    if not isinstance(said, dict) or "edge" not in said:
+    if not isinstance(said, dict) or not said.get("edge"):
         raise Unreadable('Add "edge" to the source: the closed hairline on the skin.')
     known("The source", said, ["unit", "part", "edge", "inside", "outlines", "thick", "hold", "fill", "flow", "clumps", "deep", "wave", "free", "grain"])
     unit_ = numbers('"unit"', said.get("unit", 1), above=0)
+    if not isinstance(said.get("part") or "", str):
+        raise Unreadable('"part" must be the name of the part hair grows on, e.g. "Head".')
     found = {"unit": unit_, "part": said.get("part"), "inside": said.get("inside"), "outlines": said.get("outlines", {})}
     for key in ("thick", "deep", "grain"):
         found[key] = numbers(f'"{key}"', said[key], above=0) * unit_ if key in said else None
@@ -195,6 +198,29 @@ def load(path):
     if not isinstance(found["fill"], list):
         raise Unreadable('"fill" must be a list of soft shapes, as in glopper tool clay-from-shapes.')
     return found
+
+
+def check_sizes(said, skin_):
+    """Refuse a size or a place in the open that is far larger than the clay, which would fill the memory. Most often it is in another unit."""
+    most, found = LARGEST * skin_.rough, [(f'"{key}"', said[key]) for key in ("thick", "deep", "grain") if said[key]]
+    if said["wave"] is not None:
+        found.append(('"wave"', said["wave"].max()))
+    found += [('"hold": the thickness', thick) for _, thick in said["hold"]]
+    found += [(f'"flow": "{key}"', said["flow"][key]) for key in ("wide", "long") if said["flow"] and said["flow"][key]]
+    for s in said["clumps"] + said["free"]:
+        found += [(f'{s["name"]}: "{key}"', s[key]) for key in ("wide", "thick", "off", "blend")]
+    away = [(what, at * said["unit"]) for s in said["free"] for what, view, at in s["places"] if view == "space"]
+    for s in said["fill"]:
+        limb = s["kind"] == "limb"
+        found.append((f'{s["where"]}: a size', (s["points"][:, 3:] if limb else s["points"]).max()))
+        found.append((f'{s["where"]}: "blend"', s["blend"]))
+        away += [(s["where"], at) for at in (s["points"][:, :3] + s["at"] if limb else [s["at"]])]
+    for what, size in found:
+        if size > most:
+            raise Unreadable(f'{what} is {length(size, 2)}, far too large for {skin_.part.title}. Check the value and "unit" (meters by default).')
+    for what, at in away:
+        if (far := np.linalg.norm(at - skin_.points.mean(0))) > most:
+            raise Unreadable(f'{what} lies {length(far, 2)} from {skin_.part.title}. Check the coordinates and "unit" (meters by default).')
 
 
 def read_grows(given, count):
@@ -493,8 +519,8 @@ class Grid:
     def __init__(self, low, high, grain):
         self.grain, self.first = grain, (np.floor(np.asarray(low) / grain).astype(int) - 3) // COARSE * COARSE
         self.size = np.ceil(np.asarray(high) / grain).astype(int) + 4 - self.first
-        if self.size.prod() > POINTS:
-            raise Unreadable(f'Raise "grain" to at least {grain * (self.size.prod() / POINTS) ** (1 / 3):.2g} m: the hair volume is too large for this grain.')
+        if (count := self.size.prod(dtype=float)) > POINTS:
+            raise Unreadable(f'Raise "grain" to at least {grain * (count / POINTS) ** (1 / 3):.2g} m: the hair volume is too large for this grain.')
 
     def coarser(self):
         """A grid over the same places with one point for every `COARSE` along each side."""
@@ -578,7 +604,7 @@ class Mass:
         self.usual = said["thick"] or THICK * skin_.size
         self.least, self.most = THINNEST * self.usual, max(THICKEST * skin_.size, 1.5 * self.usual)
         self.taper = TAPER * self.usual
-        self.fill = read_fill(said["fill"], said["unit"], grain)
+        self.fill = said["fill"]
         spots = skin_.points[skin_.hair]
         self.spots = thin(spots, APART * skin_.size)
         self.over = np.full(len(self.spots), self.usual)
@@ -726,8 +752,8 @@ class Eyes:
             spot = seen_at(parts, camera, size, np.array([pixel]))[0]
             if not np.isfinite(spot).all():
                 every = np.concatenate([p.points for p in parts])
-                xyz = camera.project(every, size)
-                off = np.linalg.norm(xyz[:, :2] - pixel, axis=1)
+                xyz = camera.project(every, size, clay=True)
+                off = np.nan_to_num(np.linalg.norm(xyz[:, :2] - pixel, axis=1), nan=np.inf)
                 near = np.flatnonzero(off < off.min() * 1.02 + 1e-3 * self.size * size[1] / camera.height)
                 near = near[xyz[near, 2].argmax()]
                 away = off.min() * camera.height / size[1]
@@ -823,7 +849,7 @@ def comb(mass, clumps, usual, deep, wave):
         q = np.where(u > CREST, (u - CREST) / (1 - CREST), (CREST - u) / (1 + CREST))
         # The root goes on for half a width, so it reaches the edge of the hair, or its neighbors at a whorl.
         q = np.hypot(q, np.where(on < 0, 0 if rooted else np.minimum((on * long + half) / half, 0), (on - within) * long / (0.7 * half)))
-        form = np.where(u > CREST, 1 - np.minimum(q, 1.4) ** STEEP, 1 - np.minimum(q, 1.4) ** LONG)
+        form = np.where(u > CREST, 1 - np.minimum(q, 1.4) ** STEEP, 1 - np.minimum(q, 1.4) ** GENTLE)
         near = np.abs(above) < deep + 8 * grain
         here = np.where(near & (q < 1.35), s["high"] * np.interp(within, ALONG, HIGH) - 1 + form, -1)
         roots[some] += np.exp(-((places[some] - path[0]) ** 2).sum(1) / half ** 2)
@@ -998,13 +1024,13 @@ class Outline:
         """While fitting, from places on the clay alone, which is fast but can miss the edge between them. For each line: how far the clay stops short of it
         at each of its places, below zero where it passes it, NaN where there is none; those places; the ways out; and which clay is the outermost, -1 past
         the first `own`."""
-        seen_ = self.view.see(np.zeros(7), places)[0]
+        seen_ = self.view.camera.project(places, self.view.size, clay=True)[:, :2]
         found = []
         for spots, out in self.spots:
             aside = out[:, ::-1] * (1, -1)
             far, beside_ = ((way @ seen_.T - (spots * way).sum(1)[:, None]) * self.each for way in (out, aside))
             beside_ = np.abs(beside_)
-            far[(beside_ > 0.6 * STEP * self.size) | (np.abs(far) > BESIDE * self.size)] = -np.inf
+            far[~((beside_ <= 0.6 * STEP * self.size) & (np.abs(far) <= BESIDE * self.size))] = -np.inf  # also what is not a number
             best = far.argmax(1)
             short = -far[np.arange(len(far)), best]
             mine = far[:, :max(own, 1)].argmax(1)
@@ -1028,14 +1054,18 @@ def outlines(said, views, skin_):
     for view in views:
         if view.name in said:
             wide = view.picture.info["mirrored"]
+            if not isinstance(said[view.name] or [], list):
+                raise Unreadable(f"{view.name}: an outline must be a list of [x, y] pixels (or a list of such lines).")
             given = pieces(said[view.name])
             if not given:
                 raise Unreadable(f"Trace or remove the empty outline for {view.name}.")
             lines = []
-            for i, line in enumerate(given, 1):
-                line = np.array([numbers(f"{view.name}: outline, pixel {k},", at, 2) for k, at in enumerate(line, 1)]).reshape(-1, 2)
-                if len(line) < 3:
-                    raise Unreadable(f"{view.name}: an outline needs three or more pixels.")
+            for line in given:
+                line = np.array([numbers(f"{view.name}: outline, pixel {k},", at, 2) for k, at in enumerate(line if isinstance(line, list) else [], 1)]).reshape(-1, 2)
+                if len(np.unique(line, axis=0)) < 3:
+                    raise Unreadable(f"{view.name}: an outline needs three or more different pixels.")
+                if (outside := ((line < np.negative(view.size)) | (line > 2 * np.array(view.size))).any(1)).any():
+                    raise Unreadable(f"{view.name}: outline pixel {outside.argmax() + 1} lies far outside the picture ({view.size[0]} x {view.size[1]}). Check the pixel coordinates.")
                 lines.append(smooth((wide, 0) + line * (-1, 1) if wide else line))
             found.append(Outline(view, lines, skin_))
     return found
@@ -1140,6 +1170,7 @@ def hair_mass(args):
     flow = said["flow"]
     if flow:
         places += [*(flow["start"] or ()), *(flow["gather"] or ())]
+    places += [at for at, _ in said["hold"]]
     if said["inside"] is not None:
         places += read_path('"inside"', {"at": [said["inside"]]}, [], 1)["places"]
     sheets = {view for _, view, _ in places if isinstance(view, str) and view != "space" and view not in VIEWS}
@@ -1149,13 +1180,7 @@ def hair_mass(args):
         names = picture_names([args.marks.parent / given["file"] for given in marks["pictures"]])
     known('"outlines"', said["outlines"], names)
     if wanted := {*said["outlines"], *sheets} & {*names}:
-        views = read_views(args.marks, marks, parts, args.out, wanted)
-    sheets = [folder / name for name in sheets - {view.name for view in views}]
-    spare(args.out, args.model, args.source, *filter(None, [args.marks]))
-    if args.show:
-        for file in sheets:
-            if file.exists() and args.show.exists() and file.samefile(args.show):
-                raise Unreadable(f"--show would overwrite {file.name}, which supplies input places. Choose another name.")
+        views = read_views(args.marks, marks, parts, wanted)
     numbers_ = named([said["part"]], parts) if said["part"] else [max(range(len(parts)), key=lambda n: np.ptp(parts[n].points, 0).prod())]
     if len(numbers_) != 1:
         raise Unreadable(f'"part" must name one part. {said["part"]} names {len(numbers_)}.')
@@ -1176,6 +1201,8 @@ def hair_mass(args):
     if said["thick"] and said["thick"] < 2 * grain:
         raise Unreadable(f'Set "grain" to {said["thick"] / THIN:.2g} or less: "thick" is under two grains and would break up.')
     fine, grain = grain, grain * (DRAFT if args.draft else 1)
+    said["fill"] = read_fill(said["fill"], said["unit"], grain)
+    check_sizes(said, skin_)
     mass = Mass(skin_, said, grain)
     if said["hold"]:
         pins = eyes.land([at for at, _ in said["hold"]], [skin_.part], skin_.part.title)

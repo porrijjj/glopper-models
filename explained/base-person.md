@@ -9,7 +9,7 @@ Eyes set cleanly in their lids, a nose that blends into the cheek, hands with fi
 ## What you get
 
 - **A calm, neutral pose:** open arms, relaxed hands, slightly bent elbows and knees, flat feet—easy to dress and rig later.
-- **Any adult height:** taller figures get longer bodies and limbs while the head grows only slightly.
+- **Heights from 1.45 to 2.05 m:** taller figures get longer bodies and limbs while the head grows only slightly.
 - **Eight closed parts:** head with neck, two eyes, body, two hands and two feet. Neighbors overlap slightly so no gap opens.
 
 ![The woman's eight parts pulled apart: head, eyes, body, hands and feet.](base-person-parts.png)

@@ -470,7 +470,7 @@
     {
       "id": "base-person",
       "name": "Base person",
-      "use": "Writes a realistic adult woman or man in plain clay at any adult height in neutral pose (8 closed parts), with a pre-filled marks file naming 94 points, 13 lines and 12 joints. Use it to start a person in Blockout, then mark your pictures and fit the clay with Fit to marks. Includes two average builds; hair, clothes and stylized shapes are up to you.",
+      "use": "Writes a realistic adult woman or man in plain clay from 1.45 to 2.05 m tall in neutral pose (8 closed parts), with a pre-filled marks file naming 94 points, 13 lines and 12 joints. Use it to start a person in Blockout, then mark your pictures and fit the clay with Fit to marks. Includes two average builds; hair, clothes and stylized shapes are up to you.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout"],
       "filter": { "models/body": "humanoid" },
@@ -517,7 +517,7 @@
     {
       "id": "fit-to-marks",
       "name": "Fit to marks",
-      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small fixes without losing detail; it cannot add new parts, and a single picture leaves depth unchanged.",
+      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small fixes without losing detail; it cannot add new parts, and a single straight-on picture leaves depth unchanged.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --out NEW.glb --show fit.png",

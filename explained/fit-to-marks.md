@@ -28,7 +28,13 @@ Typing in all four camera numbers locks the camera. If that angle is off, the to
 
 ## One picture has no depth
 
-A front picture cannot show how long a beak is, so depth stays as it was on the starting model. Add a side picture to fit depth too. If that side picture is only a guess, mark it as less trusted.
+A front picture cannot show how long a beak is, so depth stays as it was on the starting model. An angled picture shows only a little depth, so depth is partly a guess and the tool reports how far it moved. Add a side picture to fit depth too. If that side picture is only a guess, mark it as less trusted.
+
+## A picture has no size
+
+A toy penguin and a real one can fill the same picture. To hold real scale, the model keeps its longest side and stands on the same ground: a 1.72 m person stays 1.72 m tall with new proportions (a long animal keeps its length instead). The tool prints the height before and after.
+
+A separate hand has to fit its arm, so keeping its length is the wrong anchor. Name two points instead—such as both sides of the wrist—to keep their distance and position fixed. The clay around them can still move, so check the joint. Fit a whole person at once where you can.
 
 ## When marks are wrong
 

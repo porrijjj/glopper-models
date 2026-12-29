@@ -41,6 +41,9 @@ SIDES = {0: "Front", 45: "Front left", 90: "Left", 135: "Back left", 180: "Back"
 VIEWS = {"front": (0, 0), "back": (180, 0), "left": (90, 0), "right": (270, 0), "top": (0, 90), "bottom": (0, -90)}
 
 
+INSIDE = "The camera is inside the model. Use a smaller field of view."
+
+
 @dataclass(frozen=True)
 class Camera:
     yaw: float = 0
@@ -65,13 +68,16 @@ class Camera:
         """From these places to the camera, one meter long."""
         return unit(self.axes()[:, 2] * self.away + self.center - places)
 
-    def project(self, points, size):
-        """Pixels across, pixels down, and closeness, which is larger for nearer points."""
+    def project(self, points, size, clay=False):
+        """Pixels across, pixels down, and closeness, which is larger for nearer points. `clay` can lie behind the camera, where it is not seen, so it
+        gets NaN there."""
         q = (points - np.asarray(self.center)) @ self.axes()
         near = np.ones(len(q))
         if self.fov:
-            if q[:, 2].max() > 0.98 * self.away:
-                raise Unreadable("The camera is inside the model. Use a smaller field of view.")
+            if (past := q[:, 2] > 0.98 * self.away).any():
+                if not clay:
+                    raise Unreadable(INSIDE)
+                q[past] = np.nan
             near = 1 / (1 - q[:, 2] / self.away)
         k = size[1] / self.height
         return np.column_stack([size[0] / 2 + q[:, 0] * near * k, size[1] / 2 - q[:, 1] * near * k, near if self.fov else q[:, 2]])
@@ -108,9 +114,9 @@ def fragments(xyz, faces, size, back):
 
     Works along each face's own rows, so a long thin face costs no more than the pixels it fills.
     """
-    # Most faces of fine clay lie outside the picture, or between two rows or columns of pixels, and cover none.
-    use = np.ones(len(faces), bool)
-    for line in np.ceil(np.clip(xyz[:, :2].T - 0.5, -1, np.reshape(size, (2, 1)))).astype("i4"):
+    # Most faces of fine clay lie outside the picture, or between two rows or columns of pixels, and cover none. Nor do those that reach behind the camera.
+    use, flat = np.isfinite(xyz[:, 2])[faces].all(1), edge_on(xyz)
+    for line in np.ceil(np.clip(np.nan_to_num(xyz[:, :2].T) - 0.5, -1, np.reshape(size, (2, 1)))).astype("i4"):
         a, b, c = line[faces.T]
         use &= (a != b) | (b != c)
     use = np.flatnonzero(use)
@@ -133,7 +139,7 @@ def fragments(xyz, faces, size, back):
         right = np.floor(np.clip(high, -1, size[0]) - 0.5).astype(int)
         wide = np.maximum(right - left + 1, 0)
         slope, start = (np.einsum("ij,ij->i", v, corners[f, :, 2]) for v in (slope, start))
-        start -= behind(corners, xyz)[f] * back
+        start -= behind(corners, flat)[f] * back
         for some in np.split(np.arange(len(f)), np.flatnonzero(np.diff(np.cumsum(wide) // AT_ONCE)) + 1):
             i, x = spread(wide[some])
             i = some[i]
@@ -149,12 +155,26 @@ def weights(corners, double, f, y):
     return slope, across * (y[:, None] + 0.5 - b[f, :, 1]) - slope * b[f, :, 0]
 
 
+def spots_of(parts, camera, size):
+    """Where the points of every part fall, NaN for those behind the camera. It can stand between parts, but not inside the clay of one."""
+    spots = [camera.project(part.points, size, clay=True) for part in parts]
+    for part, xyz in zip(parts, spots):
+        if np.isnan(xyz[:, 2]).any():
+            corners = part.points[part.faces] - camera.center - camera.axes()[:, 2] * camera.away
+            a, b, c = corners.transpose(1, 0, 2)
+            x, y, z = np.linalg.norm(corners, axis=2).T
+            # How much of the view around the camera each face fills. All of a closed part fills all of it from inside, and none from outside.
+            fills = np.arctan2((a * np.cross(b, c)).sum(1), x * y * z + (a * b).sum(1) * z + (b * c).sum(1) * x + (c * a).sum(1) * y).sum() / (2 * np.pi)
+            if abs(fills) > 0.5:
+                raise Unreadable(INSIDE)
+    return spots
+
+
 def seen(parts, camera, size, corner, zoom, shape):
     """What the camera sees at every pixel of an area `zoom` times larger that starts at `corner`: how close it is, -inf where there is nothing, and
     the number of the face, counted through all parts. Also gives where the points of every part fall."""
     near, face, before, spots = np.full(shape[0] * shape[1], -np.inf), np.zeros(shape[0] * shape[1], int), 0, []
-    for part in parts:
-        xyz = camera.project(part.points, size)
+    for part, xyz in zip(parts, spots_of(parts, camera, size)):
         xyz[:, :2] = (xyz[:, :2] - corner) * zoom
         spots.append(xyz)
         # Along an outline the face turned away is as near as the one in front, which must win.
@@ -168,9 +188,14 @@ def seen(parts, camera, size, corner, zoom, shape):
     return near, face, spots
 
 
-def behind(corners, xyz):
-    """Which of these faces are seen from behind. Rounding alone can turn a face that is exactly edge-on."""
-    return twice_area(*corners.transpose(1, 0, 2)) > 1e-14 * max(xyz[:, :2].max(), -xyz[:, :2].min()) ** 2
+def edge_on(xyz):
+    """How large rounding alone can make a face of this part that is exactly edge-on."""
+    return 1e-14 * np.nanmax(np.abs(xyz[:, :2]), initial=0) ** 2
+
+
+def behind(corners, flat):
+    """Which of these faces are seen from behind. `flat` comes from `edge_on`."""
+    return twice_area(*corners.transpose(1, 0, 2)) > flat
 
 
 def draw(parts, camera, size, crop=None, paint=None):
@@ -194,14 +219,14 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
     normal, flat, places, tint = np.ones((4, len(hit), 3))
     back, line = np.zeros(len(hit), bool), np.zeros((len(hit), 1))
     for number, part in enumerate(parts):
-        every = np.flatnonzero((face >= before) & (face < before + len(part.faces)))
+        every, thin = np.flatnonzero((face >= before) & (face < before + len(part.faces))), edge_on(spots[number])
         for mine in np.split(every, range(FACES, len(every), FACES)):
             rows = face[mine] - before
             corners = spots[number][part.faces[rows]]
             double, longest = twice_area(*corners.transpose(1, 0, 2)), np.hypot(*(corners - corners[:, [1, 2, 0]])[..., :2].transpose(2, 0, 1)).max(1)
             slope, start = weights(corners, double, slice(None), row[mine])
             weight = slope * (column[mine] + 0.5)[:, None] + start
-            away = behind(corners, spots[number])
+            away = behind(corners, thin)
             fine = away & part.fine_behind[rows]
             back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
             normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
@@ -590,21 +615,48 @@ def close(parts, around):
     return tuple(point), tall, f"Close-up around {' '.join(f'{x:g}' for x in point)}. "
 
 
-def start(tool, ap):
-    """Run a tool on its options and print what it says. A problem with a file ends in one plain sentence."""
+def start(tool, ap, saves=("out", "show")):
+    """Run a tool on its options and print what it says. A problem with a file ends in one plain sentence. `saves` has the options that name a file it
+    writes. None of those can be a file it reads."""
     for stream in (sys.stdout, sys.stderr):  # Windows cannot pipe every name otherwise
         stream.reconfigure(encoding="utf-8", errors="replace")
     try:
-        print(tool(ap.parse_args()))
+        args = ap.parse_args()
+        spare(args, saves, {name: path for name in saves if isinstance(path := getattr(args, name, None), Path)})
+        print(tool(args))
     except Unreadable as e:
         raise SystemExit(str(e)) from None
 
 
-def spare(out, *paths):
-    """Never save over a file the tool reads."""
-    for path in paths:
-        if path.exists() and out.exists() and path.samefile(out):
-            raise Unreadable(f"--out would overwrite {path.name}. Choose a different output path.")
+def spare(args, saves, wanted):
+    """Never save over a file the tool reads. `wanted` has the paths to save to, each with its option."""
+    if wanted := {option: out for option, out in wanted.items() if out.exists()}:
+        for path in read_by([value for option, value in vars(args).items() if option not in saves]):
+            for option, out in wanted.items():
+                try:
+                    same = path.samefile(out)
+                except (OSError, ValueError):  # there is no such file, or it is no path at all
+                    continue
+                if same:
+                    raise Unreadable(f"--{option} would overwrite {path.name}. Choose a different output path.")
+
+
+def read_by(given, folder=None):
+    """Every path in these options, and all that a JSON file among them names, such as the pictures in a marks file. There any text can be one."""
+    if isinstance(given, dict | list):
+        for value in given.values() if isinstance(given, dict) else given:
+            yield from read_by(value, folder)
+    elif isinstance(given, str) and folder:
+        yield folder / given
+    elif isinstance(given, Path):
+        yield given
+        try:
+            with given.open("rb") as file:
+                if file.read(100).removeprefix(b"\xef\xbb\xbf").lstrip()[:1] in (b"{", b"["):
+                    file.seek(0)
+                    yield from read_by(json.loads(file.read()), given.parent)
+        except (OSError, ValueError, RecursionError):  # the tool says what is wrong with it
+            pass
 
 
 def save_sheet(sheet, file):
@@ -623,11 +675,12 @@ def run(tool, ap, moves=False):
     def drawn(args):
         if args.out.suffix.lower() != ".png":
             raise Unreadable("Name the picture something.png.")
-        spare(args.out, *args.models, *filter(None, [getattr(args, "reference", None)]))
         parts = read(args.models, args.only)
         sheets, words, fine = tool(args, parts)
         for page, sheet in [("", sheets)] if isinstance(sheets, Image.Image) else sheets:
-            save_sheet(sheet, args.out.with_stem(args.out.stem + page))
+            file = args.out.with_stem(args.out.stem + page)
+            spare(args, ["out"], {"out": file})
+            save_sheet(sheet, file)
         print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)
     start(drawn, ap)

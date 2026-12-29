@@ -164,7 +164,7 @@ def base_person(args):
 if __name__ == "__main__":
     ap = options(__doc__)
     ap.add_argument("who", choices=["woman", "man"])
-    ap.add_argument("--height", type=float, required=True, metavar="METERS")
+    ap.add_argument("--height", type=float, required=True, metavar="METERS", help="adult height in meters (1.45 to 2.05)")
     ap.add_argument("--marks", type=Path, required=True, metavar="MARKS.json", help='output marks JSON (if it exists, keeps "pictures" and rewrites model marks)')
     ap.add_argument("--out", type=Path, required=True, metavar="PERSON.glb")
-    start(base_person, ap)
+    start(base_person, ap, saves=("out", "marks"))

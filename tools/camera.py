@@ -10,7 +10,7 @@ from PIL import Image
 
 from build_clay import known, numbers, opened
 from model import Unreadable, bounds, listed, many, on_face, read, told_apart
-from picture import SIDES, Camera, length, spare
+from picture import SIDES, Camera, length, spots_of
 from soft_clay import cast
 
 WAYS = ["right to left", "bottom to top", "back to front"]  # of the model, along x, y and z
@@ -209,22 +209,12 @@ def every_part(args, parts):
     return read(args.models) if getattr(args, "only", None) else parts
 
 
-def sheets_in(marks, folder):
-    """Every sheet that something in the marks was read off."""
-    if isinstance(marks, dict):
-        return [sheet for some in marks.values() for sheet in sheets_in(some, folder)]
-    if not isinstance(marks, list):
-        return []
-    return [folder / marks[-1]] if marks and isinstance(marks[-1], str) and not isinstance(marks[0], str) else [sheet for some in marks for sheet in sheets_in(some, folder)]
-
-
-def read_pair(path, marks, given, parts, out, wide):
+def read_pair(path, marks, given, parts, wide):
     """What the marks say about one picture: the places on the model by name, their pixels, and the way and two pixels of each line. Without a
     model, only the lines. The marks of a mirrored picture come turned back, as it is `wide` pixels wide. Last come the points that `places_of` left out."""
     folder, reference = path.parent, path.parent / given["file"]
     given = given if parts else {**given, "points": {}}
     lines = [(WAYS.index(way), ends) for way in WAYS for ends in given["directions"].get(way, [])]
-    spare(out, path, reference, *sheets_in(marks, folder))
 
     def pixel(name, at):
         at = read_point(f"{reference.name}: {name}", at, folder)
@@ -245,7 +235,7 @@ def without(absent):
 
 def seen_at(parts, camera, size, pixels):
     """The places on the clay that a camera sees at these pixels. NaN where there is no clay."""
-    corners = np.concatenate([camera.project(p.points, size)[p.faces] for p in parts])
+    corners = np.concatenate([xyz[p.faces] for p, xyz in zip(parts, spots_of(parts, camera, size))])
     a, b, c = corners[..., :2].transpose(1, 0, 2)
     reach = (np.minimum(np.minimum(a, b), c) <= np.max(pixels, 0)) & (np.maximum(np.maximum(a, b), c) >= np.min(pixels, 0))
     corners = corners[reach[:, 0] & reach[:, 1]]
@@ -467,8 +457,8 @@ def find_camera(parts, points, pixels, lines, size, held, close=None):
     headline = (f"No clean camera match from {marks} (closest fit has an average miss of {miss:.1f} px" + (f", {miss / search.span:.1%} of the span across the points)." if points else ").")
                 if poor else f"Camera matched from {marks}: average miss {miss:.1f} px" + (f" ({miss / search.span:.1%} of the span across the points)." if points else "."))
     if points:
-        long, whole = np.ptp(pixels, 0).max(), np.concatenate([camera.project(p.points, size)[:, :2] for p in parts])
-    part = bool(points) and long < np.ptp(whole, 0).max() / 2  # then its middle counts, or else the model's
+        long, whole = np.ptp(pixels, 0).max(), np.concatenate(spots_of(parts, camera, size))[:, :2]
+    part = bool(points) and long < (np.nanmax(whole, 0) - np.nanmin(whole, 0)).max() / 2  # then its middle counts, or else the model's
     middle = search.middle if part else np.mean(bounds(parts), 0) if points else camera.center
     here = side(camera, middle)
     fine, wrong, about, largest = [headline, f"Seen from {seen_from(*here, x[2])}."], [], [], ""

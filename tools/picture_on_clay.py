@@ -46,7 +46,7 @@ def laid(parts, camera, reference, area):
         np.minimum(whole[here], photo[..., 3][there], out=whole[here])
 
     def wear(places, facing):
-        spots = camera.project(places, size)
+        spots = np.nan_to_num(camera.project(places, size, clay=True), nan=-1e9)  # what it does not see lies outside the picture
         at = (spots[:, :2] - area[:2]) * zoom
         column, row = np.clip(at, 0, np.subtract(shape, 1)).astype(int).T
         turned = np.maximum((camera.toward(places) * facing).sum(1), 1e-3)

@@ -1,11 +1,12 @@
 """Keep the computer usable while a tool runs: below normal priority, and on a third of its processors, at most 4.
 
 Each tool imports this before anything else, because the math library under NumPy reads its limit once, when it loads. What already holds
-the tool back more stays as it is. Manifold starts a thread for each processor it may use, and a Mac can't keep a program to some of them,
-so there Manifold only gets the lower priority.
+the tool back more stays as it is, and what the system does not allow is left out. Manifold starts a thread for each processor it may use, and
+a Mac can't keep a program to some of them, so there Manifold only gets the lower priority.
 """
 import os
 import sys
+from contextlib import suppress
 
 MOST = 4  # drawing, the slowest work, never has more threads than this
 
@@ -33,18 +34,16 @@ def hold_back_windows(count):
 
 
 def hold_back_others(count):
-    if (now := os.nice(0)) < 10:
-        os.nice(10 - now)
-    if not hasattr(os, "sched_setaffinity"):  # a Mac
-        return share(list(range(count)), count)
-    mine = share(sorted(os.sched_getaffinity(0)), count)
-    try:
+    mine = share(list(range(count)), count)
+    with suppress(OSError):  # some containers allow none of this
+        if (now := os.nice(0)) < 10:
+            os.nice(10 - now)
+    with suppress(OSError, AttributeError):  # a Mac has no such function
+        mine = share(sorted(os.sched_getaffinity(0)), count)
         os.sched_setaffinity(0, mine)
-    except OSError:  # some containers don't allow it
-        pass
     return mine
 
 
 for library in ("OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):  # the second is for Macs
-    os.environ.setdefault(library, "1")  # the tools' own threads each use it. Another number also rounds the last digits differently
+    os.environ[library] = "1"  # whatever it was: `THREADS` of the tools' own threads each use it, and another number rounds the last digits differently
 THREADS = len((hold_back_windows if sys.platform == "win32" else hold_back_others)(os.cpu_count() or 1))  # how many threads a tool may start

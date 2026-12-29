@@ -9,8 +9,7 @@ from functools import cached_property
 
 import numpy as np
 
-from build_clay import glb
-from join_parts import LISTS, moved
+from join_parts import LISTS, moved, tidied
 from model import File, Unreadable, listed, many, nearest, placement, unit
 from picture import length
 
@@ -397,4 +396,4 @@ def still(file):
     roots = [add(number) for number in file.roots if number in kept]
     same = {k: moved(doc[k], to) for k in ("images", "samplers", "textures", "materials") if k in doc}
     more = {k: doc[k] for k in ("asset", "extensionsUsed", "extensionsRequired", "extensions", "extras") if k in doc}
-    return glb({**more, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes, "meshes": meshes, **same, "accessors": lists, "bufferViews": views}, b"".join(data))
+    return tidied({**more, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes, "meshes": meshes, **same, "accessors": lists, "bufferViews": views}, b"".join(data))

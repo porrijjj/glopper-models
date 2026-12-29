@@ -54,7 +54,7 @@ from build_clay import numbers
 from camera import every_part, open_marks, places_of, read_point
 from cross_sections import COLORS
 from model import Unreadable, bounds
-from picture import INK, PAPER, QUIET, SMOOTH, TROUBLE, Camera, closeness, command, draw, font, in_rows, labels, on_paper, page, pen_over, run, spare
+from picture import INK, PAPER, QUIET, SMOOTH, TROUBLE, Camera, closeness, command, draw, font, in_rows, labels, on_paper, page, pen_over, run
 from reference_overlay import load
 
 TILT = 5       # degrees the camera of a picture can be off
@@ -405,7 +405,6 @@ def distances(views, others, marks, wide, several):
 def shape_comparison(args, parts):
     marks = read_marks(args.marks, every_part(args, parts))
     base, others = marks["base"], marks["pictures"]
-    spare(args.out, args.marks, *[o.path for o in others])
     low, high = bounds(parts)
     cameras = [Camera(args.yaw + a, args.elevation + b, tuple((low + high) / 2), 1.1 * np.linalg.norm(high - low))
                for a, b in ((0, 0), (-TILT, 0), (TILT, 0), (0, -TILT), (0, TILT))]
