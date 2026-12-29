@@ -74,7 +74,7 @@ from manifold3d import CrossSection, FillRule, JoinType, Manifold, Mesh, Mesh64
 
 from creases import normals_to_write
 from model import Part, Unreadable, known_parts
-from picture import length, options, start
+from picture import length, one_file, options, start
 from surface import surface
 
 EVERY = {"at": [0, 0, 0], "turn": [0, 0, 0], "mirror": False, "cut": False}
@@ -578,7 +578,11 @@ def glb(doc, data):
     return struct.pack("<4sIII4s", b"glTF", 2, 28 + len(text) + len(data), len(text), b"JSON") + text + struct.pack("<I4s", len(data), b"BIN\0") + data
 
 
-def save(out, data):
+def save(out, data, *read):
+    """Write a file, but never over one of those that were `read` for it."""
+    for path in read:
+        if one_file(path, out):
+            raise Unreadable(f"Cannot overwrite {out.name}: it is an input file. Choose a different output path.")
     try:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_bytes(data)

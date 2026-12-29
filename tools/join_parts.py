@@ -25,7 +25,9 @@ PLACE_IN = {"bufferView": "bufferViews", "camera": "cameras", "children": "nodes
             "material": "materials", "mesh": "meshes", "sampler": "samplers", "source": "images",
             "inverseBindMatrices": "accessors", "input": "accessors", "output": "accessors"}
 LISTS = sorted(set(PLACE_IN.values()))
-KNOWN = re.compile("KHR_materials_(?!variants).+|KHR_mesh_quantization|KHR_texture_(transform|basisu)|EXT_texture_(webp|avif)")  # these add no other numbers
+MATERIALS = ("anisotropy|clearcoat|diffuse_transmission|dispersion|emissive_strength|ior|iridescence|pbrSpecularGlossiness|retroreflection|sheen|specular|"
+             "transmission|unlit|volume")  # a new one can name its pictures in a way we would not find
+KNOWN = re.compile(f"KHR_materials_({MATERIALS})|KHR_mesh_quantization|KHR_texture_(transform|basisu)|EXT_texture_(webp|avif)")  # these add no other numbers
 HARMLESS = re.compile(KNOWN.pattern + "|KHR_materials_variants|KHR_lights_punctual|EXT_mesh_gpu_instancing")  # all numbers of these are in `PLACE_IN`, or no place in its lists
 
 
@@ -106,7 +108,7 @@ def join_parts(paths, out):
         except (AttributeError, KeyError, IndexError, TypeError, ValueError) as e:
             raise e if isinstance(e, Unreadable) else Unreadable(f"{path.name} is damaged: {e!r}.") from None
         data += numbers + b"\0" * (-len(numbers) % 4)
-    save(out, tidied({"scene": 0, **{k: v for k, v in whole.items() if v}}, data))
+    save(out, tidied({"scene": 0, **{k: v for k, v in whole.items() if v}}, data), *paths)
     return f"{out}: {len(paths)} {'part' if len(paths) == 1 else 'parts'}, {triangles:,} triangles."
 
 
@@ -173,7 +175,7 @@ def take_parts(path, only, out):
         triangles = count_triangles(path, whole, range(len(whole["nodes"])))
     except (AttributeError, KeyError, IndexError, TypeError, ValueError) as e:
         raise e if isinstance(e, Unreadable) else Unreadable(f"{path.name} is damaged: {e!r}.") from None
-    save(out, glb({**rest, "scene": 0, **{k: v for k, v in whole.items() if v}}, data))
+    save(out, glb({**rest, "scene": 0, **{k: v for k, v in whole.items() if v}}, data), path)
     return f"{out}: {listed([part.title for part in parts])} from {path.name}, {triangles:,} triangles."
 
 

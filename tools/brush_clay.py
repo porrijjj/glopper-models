@@ -712,7 +712,7 @@ def brush_clay(model, source, out, picture=None):
             said.append(f"{part.title}: its old shading no longer fit the new shape, so the whole part was reshaded.")
         if picture:
             rows += show(part, strokes, states, landed, meters, [p for p in file.parts if p is not part])
-    save(out, tidied(file.json, file.bytes))
+    save(out, tidied(file.json, file.bytes), model)
     if picture:
         sheet = page("Strokes", ["Other parts are faint, even where they are in front. The green ring marks the clay each stroke reaches. When a stroke moves clay, the third frame shows the same spot from the side."], rows)
         try:

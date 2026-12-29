@@ -1811,7 +1811,7 @@ def clothes_from_body(args):
             against[s["name"]] = outlines(s["outlines"], views, SimpleNamespace(points=some, hair=slice(None), size=0.27 * figure.scale))
 
     wrong, notes = report(made, figure, hard, against)
-    save(args.out, pack({name: (part.points, part.faces) for name, (part, *_) in made.items()}))
+    save(args.out, pack({name: (part.points, part.faces) for name, (part, *_) in made.items()}), *args.models)
     head = f"{args.out.name}: {listed(made, 12)}. Every one is a closed sheet" + (f", but {many(len(wrong), 'spot')} {'needs' if len(wrong) == 1 else 'need'} a look" if wrong else ", and nothing touches or crosses")
     if args.show:
         save_picture(args.show, sheet(made, figure, hard, against, head + ".", [*wrong, *notes]))
