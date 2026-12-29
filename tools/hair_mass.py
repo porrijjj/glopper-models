@@ -518,15 +518,23 @@ def nearest(places, spots, cell=None, most=np.inf):
 class Grid:
     def __init__(self, low, high, grain):
         low, high = np.asarray(low), np.asarray(high)
-        # In decimals, before any count: with a tiny grain a count is too large for a whole number.
-        fits = lambda g: np.prod(np.cbrt(high - low + 8 * g)) / POINTS ** (1 / 3)
-        if (least := fits(grain)) > grain:
+
+        def measured(g):
+            """In decimals: with a tiny grain a count is too large for a whole number. The cube root of the count, for the same reason."""
+            first = (np.floor(low / g) - 3) // COARSE * COARSE
+            size = np.ceil(high / g) + 4 - first
+            return first, size, np.prod(np.cbrt(size))
+        first, size, count = measured(grain)
+        if not count <= (most := POINTS ** (1 / 3)):  # nor is it a number at all with the tiniest
+            least = grain
             for _ in range(20):
-                least = fits(least)
-            step = 10.0 ** (np.floor(np.log10(least)) - 1)
-            raise Unreadable(f'Raise "grain" to at least {(np.floor(least / step) + 1) * step:.2g} m: the hair volume is too large for this grain.')
-        self.grain, self.first = grain, (np.floor(low / grain).astype(int) - 3) // COARSE * COARSE
-        self.size = np.ceil(high / grain).astype(int) + 4 - self.first
+                least = np.prod(np.cbrt(high - low + 8 * least)) / most
+            step, advised = 10.0 ** (np.floor(np.log10(least)) - 1), 0
+            while not advised or measured(advised)[2] > most:  # the grid starts and ends at whole grains, so one a little coarser can be larger
+                least += step
+                advised = float(f"{np.floor(least / step) * step:.2g}")
+            raise Unreadable(f'Raise "grain" to at least {advised:g} m: the hair volume is too large for this grain.')
+        self.grain, self.first, self.size = grain, first.astype(int), size.astype(int)
 
     def coarser(self):
         """A grid over the same places with one point for every `COARSE` along each side."""
@@ -761,7 +769,8 @@ class Eyes:
                 xyz = camera.project(every, size, clay=True)
                 off = np.nan_to_num(np.linalg.norm(xyz[:, :2] - pixel, axis=1), nan=np.inf)
                 if not np.isfinite(off).any():
-                    raise Unreadable(f'{what}: {view} cannot place it, as {thing} lies behind the camera of that picture. Use another picture or a named view (such as "front" or "left").')
+                    ahead = ((every - camera.center) @ camera.axes()[:, 2] < camera.away).any()
+                    raise Unreadable(f'{what}: {view} cannot place it, as {thing} lies {"too close to" if ahead else "behind"} the camera of that picture. Use another picture or a named view (such as "front" or "left").')
                 near = np.flatnonzero(off < off.min() * 1.02 + 1e-3 * self.size * size[1] / camera.height)
                 near = near[xyz[near, 2].argmax()]
                 away = off.min() * camera.height / size[1]
