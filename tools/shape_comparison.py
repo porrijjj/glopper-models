@@ -41,6 +41,8 @@ or that not every picture shows the place (named at the top of the page). Circle
 look, never a verdict; compare by eye against the pictures. Pose, lens and fur also shift outlines, a crease only a few pixels
 wide can look sharper or softer than it is, and a camera more than 5° off can hide or invent a difference.
 """
+import hold_back  # noqa: F401, before NumPy
+
 from dataclasses import dataclass
 from itertools import combinations
 from pathlib import Path

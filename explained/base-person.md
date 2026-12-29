@@ -16,7 +16,7 @@ Eyes set cleanly in their lids, a nose that blends into the cheek, hands with fi
 
 ## Half the marks are done for you
 
-To bend clay to a picture, the tool needs to know which spot on the model matches which spot in the picture. The model's half is already filled in—94 named points and 9 lines—so you only mark your pictures.
+To bend clay to a picture, the tool needs to know which spot on the model matches which spot in the picture. The model's half is already filled in—94 named points and 13 lines—so you only mark your pictures.
 
 Twelve more points (orange below) sit inside the limbs at the joints for other tools, such as clothes and rigging.
 
@@ -27,6 +27,14 @@ Next, Fit to marks bends the clay to your pictures. Fit the whole person at once
 ## The brow is bone, not hair
 
 The "brow ridge" line follows the bone above the eye, not the eyebrow. Marking hair instead pulls the clay into a frown. If hair covers the bone, skip that line.
+
+## The nose wing is a curve, not a dot
+
+The "nose wing" line follows the crease from the top of the nostril's side, around its back, to its bottom. One dot sets how wide the nose is, not how round, so without the line the nostril side flattens.
+
+## Every nostril is different
+
+Some are long and slanted, some round, some teardrop-shaped. Seen level from the front, each opening is only a thin slit. To shape your character's own, use a picture from below where the whole edge shows and trace the "nostril" line once around each opening: start at the end near the nose tip, go out along the wing, around the back, and along the middle to the start.
 
 ## It cannot bend a joint
 

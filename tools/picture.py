@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from PIL.PngImagePlugin import PngInfo
 
+from hold_back import THREADS
 from model import Unreadable, at_rest, bounds, facing, read, spread, unit
 
 PAPER, INK, QUIET, TROUBLE = "#f5f5f3", "#1f2428", "#6b7278", "#d92d20"
@@ -233,7 +234,7 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
 
 def draw_all(jobs):
     """`draw_each` with each of these lists of options, a few at a time so the computer stays usable."""
-    with ThreadPoolExecutor(4) as pool:
+    with ThreadPoolExecutor(THREADS) as pool:
         return list(pool.map(lambda job: draw_each(*job), jobs))
 
 

@@ -24,6 +24,8 @@ Give roughly which side each picture shows, and the tool finds the exact camera 
 
 At the end it prints each camera it found; copy those numbers into the marks file so Reference overlay views the clay from the exact same spot.
 
+Typing in all four camera numbers locks the camera. If that angle is off, the tool cannot move the camera, so it bends the clay instead. When the dots clearly fit another angle better, the tool tells you which one.
+
 ## One picture has no depth
 
 A front picture cannot show how long a beak is, so depth stays as it was on the starting model. Add a side picture to fit depth too. If that side picture is only a guess, mark it as less trusted.
@@ -39,5 +41,7 @@ A dot off by a pixel or two will not make a face lopsided: a mirrored model stay
 A ball in a socket should stay round while the clay around it bends. Name that part and it moves in one piece, with the surrounding clay fitted back onto it. Parts inside each other, like an eyeball and its iris, move together as one.
 
 ## What is left for you
+
+A pin nobody placed holds nothing. If the chin moves forward and nothing marks the throat, the throat gets pulled along. The tool names any unmarked spot that moved far, so you know where another dot or a longer outline helps.
 
 Inspect the result from every side. Between your marks it is a smart guess, not a copy, and small forms still need shaping by hand.

@@ -20,6 +20,8 @@ Every shape is inspected alone. Where parts go into each other, glopper tool par
 
 Ends with exit code 1 if anything is wrong.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import re
 from collections import Counter
 

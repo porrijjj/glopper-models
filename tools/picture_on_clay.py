@@ -16,6 +16,8 @@ Inspect the bare clay first. A reference picture brings its own shadows and line
 right with the picture on it. Use this tool only to separate missing color from wrong shape, never to confirm that
 a shape is right.
 """
+import hold_back  # noqa: F401, before NumPy
+
 from dataclasses import replace
 
 import numpy as np

@@ -11,11 +11,11 @@ feature while matching the pictures' proportions and forms. In Refinement, use i
      view.
   2. Set "angle": [yaw, elevation] whenever you roughly know a picture's side. The search starts there and refines turn,
      tilt and (with 8+ points) lens. Give all 4 numbers [yaw, elevation, roll, lens] to lock a camera—e.g. [0, 0, 0, 0]
-     for a flat front drawing, or a printed "angle".
+     for a flat front drawing, or a printed "angle". Never lock a guess: a wrong camera bends the clay instead.
   3. Trace shapes between points in picture pixels:
      - "outline": the model's edge against the background, traced in every picture where it is clear. Multiple pieces are
-       fine: [[[x, y], ...], [[x, y], ...]]. Skip edges hidden by hair, clothes or another part; trace a soft inner turn as
-       a line instead.
+       fine: [[[x, y], ...], [[x, y], ...]]. On a head, trace the throat down to the neck pit too. Skip edges hidden by
+       hair, clothes or another part; trace a soft inner turn as a line instead.
      - "lines": surface curves (seams, creases). Give each a name, its model places beside "points", and its pixels in each
        picture showing it—same start, end and direction. Picture-only lines are skipped and noted. Trace form, never hair
        or color (an eyebrow line pulls the brow into a frown).
@@ -34,13 +34,17 @@ feature while matching the pictures' proportions and forms. In Refinement, use i
      to the starting model so marks follow the new shape. Copy each printed "angle" into the marks file to measure from the
      same cameras.
 
-Pass --solid PART for parts that must keep their shape (such as an eye in a socket). They move, turn and scale whole, and
-surrounding clay is refitted onto them. List nested parts together (e.g. eyeball and iris) so they move as one.
+Pass --solid PART for parts that must keep their shape (such as an eye in a socket). They move, turn and scale whole
+(an eyeball grows so wider lids close around it), and surrounding clay is refitted onto them. List nested parts
+together (e.g. eyeball and iris) so they move as one.
 
 Output notes:
 
   "Check ..." flags marks that clash with the rest; a wrong mark warps nearby clay.
   "Still off" lists remaining misses in millimeters (largest first): picture direction, then model x, y, z.
+  "Check the locked angle" means marks clearly fit another camera better than the locked one.
+  "No mark held" lists named model points that moved far with no picture marking them.
+  "No picture traces" lists model lines beside your points that no picture traces yet.
   "Inspect unmarked clay" names the unmarked region whose surface turned most (e.g. hidden under hair or clothes).
   "goes through itself" counts crossings already on the input (counts near them can shift slightly). Nothing is saved if
   marks would fold clay or create new crossings; --untangle smooths small pre-existing ones first, skipping any part it
@@ -53,9 +57,12 @@ Limits:
   - Match: start from a model with the same parts and a similar pose.
   - Small forms: sculpt detail between marks afterwards with glopper tool clay-brush.
 
-Mirrored models stay symmetric unless matching spots on both sides clearly differ (headline reports how far apart). For a
-one-sided feature, mark its mirror spot too. Overall size and mesh point order stay unchanged.
+Mirrored models (including --solid parts) stay exactly symmetric unless matching spots on both sides clearly differ
+(headline reports how far apart). For a one-sided feature, mark its mirror spot too. Overall size and mesh point order
+stay unchanged.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import time
 from dataclasses import dataclass, field, replace
 from itertools import groupby
@@ -81,8 +88,10 @@ SECOND = (2, 0.03), (0.3, 0.017), (0.12, 0.0127), (0.047, 0.0064)
 CAREFUL = 0.0015     # how far off a mark can be in a picture that is trusted fully
 ALONG = 0.0025       # the same for a place on a line
 EVERY = 0.018        # how far apart the places on a line are, of the span across the marks in the picture
-UNEVEN = 0.03, 0.05  # how much of a move the two sides of a mirrored model need not share, in the first and second step
+UNEVEN = 0.03, 0.05  # how much of a move the two sides of a mirrored model need not share while the marks are weighed, in the first and second step
+FAR_OFF, MOST_LOOSE = 0.02, 6  # of the span: how far a place without a mark has to move to be named, and how many are
 APART_BY = 2         # the same if they differ in the pictures
+LOCKED_WRONG = 10    # how much better another camera has to explain the marks than the one it was locked to: right ones reach 0, one off by 4° in two ways 33
 SURER, SURE_APART = 3, 7  # how much better a lens, and sides that differ, have to explain the marks: 1 in 50 sets of careless marks passes 7, a bump marked on both sides reaches 22
 TOO_FAR = 0.04  # how far a point can move to smooth away a tangle, of the size of its part
 STRETCH, ROUGH, CLOSE = 0.5, 0.04, 0.15  # how much a whole model can be stretched, how rough a fit that is, and what is too little to do it
@@ -111,6 +120,7 @@ class View:
     kept: bool = False       # whether it says all of it, lens included
     lens: float = 0          # how far off its lens can start
     unused: list = ()        # its lines that have no places on the model
+    better: Camera = None    # what its marks fit clearly better than the camera it was locked to
     absent: dict = field(default_factory=dict)  # its points on parts that this model does not have, and what those are called
     lost: list = ()          # for each place along its outlines, its pixel if it lies too far from the edge of the model, or None
     rows: list = ()          # which rows of the last warp are its points
@@ -323,6 +333,15 @@ def nested(solids, parts):
     return groups
 
 
+def twin_of(group, groups, parts):
+    """The solid parts that are the mirror image of these: others, these themselves when they lie in the middle, or None."""
+    def spots(some):
+        return np.concatenate([parts[n].points for n in some])
+    mine = spots(group) * FLIP
+    few = mine[::len(mine) // 400 + 1]
+    return next((other for other in groups if np.median(gap(few, spots(other)).min(1)) < ON * np.linalg.norm(np.ptp(mine, 0))), None)
+
+
 def above_all(places, corners):
     """How far places are above several surfaces together, and the way out."""
     far, ways = zip(*(height(places, some) for some in corners))
@@ -344,26 +363,51 @@ def in_sight(group, parts, points, views):
 
 
 ON = 0.03  # how close to a larger solid part a smaller one has to lie to belong to it, of its size
-GROW, HELD = 0.5, 0.01  # how readily a solid part changes size, and how far off a mark can end on the clay around it, of its radius
+GROW, MOST, SHRINK = 0.03, 1.35, 0.5  # how much a solid part resists getting larger, how much larger it gets before it resists far more, and how much it resists getting smaller
+HELD = 0.01  # how far off a mark can end on the clay around it, of its radius
 
 
-def set_in(group, solids, parts, points, views, seated):
-    """Move solid parts that belong together whole and let them settle behind the clay around the piece of them that shows. Then bend that clay so it lies on
-    them as before, or just off them where it was inside. What lies on the rest of them goes where they go. Changes `points`, which has the points of every
-    part, but never those of other solid parts, and holds the clay on the ones in `seated`. Gives how much larger they got, and a way to ask how far that
-    clay is off now and how deep the deepest of it is inside, or None if none of them shows."""
+@dataclass
+class Seat:
+    """A group of solid parts, where it goes, and the clay around it. Its rows in `which` are the number of a part and of a point."""
+    group: list
+    old: np.ndarray      # its points as they were
+    size: float
+    turn: np.ndarray
+    to: np.ndarray       # its middle now
+    base: np.ndarray     # the clay near it as it was
+    before: np.ndarray   # how far that was above it
+    which: np.ndarray
+    shows: np.ndarray    # which of that lies around the piece that a picture sees
+    wide: float = 0      # the radius of a ball of its size
+    want: np.ndarray = None  # how far above it the clay that shows belongs
+
+    def carried(self, places):
+        return (places - self.old.mean(0)) @ self.turn.T * self.size + self.to
+
+    def split(self, parts):
+        """Its points now, for each part."""
+        return np.split(self.carried(self.old), np.cumsum([len(parts[n].points) for n in self.group])[:-1])
+
+    def corners(self, parts):
+        return [some[parts[n].faces] for n, some in zip(self.group, self.split(parts))]
+
+    def clay(self, points, rows):
+        return np.array([points[n][i] for n, i in self.which[rows]]).reshape(-1, 3)
+
+
+def seat(group, solids, parts, points, views, twin):
+    """Move solid parts that belong together whole and let them settle behind the clay around the piece of them that shows. What a picture shows of `twin`,
+    the group on the other side, counts for this one as well."""
     old, new = (np.concatenate([some[n] for n in group]) for some in ([part.points for part in parts], points))
-    ends = np.cumsum([len(parts[n].points) for n in group])[:-1]
     size, turn = as_one(old, new)
-    middle, to, wide = old.mean(0), new.mean(0), np.linalg.norm(np.ptp(old, 0)) / 12 ** 0.5  # the radius of a ball
+    wide = np.linalg.norm(np.ptp(old, 0)) / 12 ** 0.5
     reach, room, cell, around = 0.15 * wide, 0.01 * wide, 0.15 * wide, [(np.zeros((0, 3)), np.zeros(0), np.zeros((0, 2), int))]
-
-    def corners(places):
-        return [some[parts[n].faces] for n, some in zip(group, np.split(places, ends))]
+    was = np.split(old, np.cumsum([len(parts[n].points) for n in group])[:-1])
     for n, part in enumerate(parts):
         close = np.flatnonzero(((part.points > old.min(0) - reach) & (part.points < old.max(0) + reach)).all(1)) if n not in solids else []
         if len(close):
-            above = above_all(part.points[close], corners(old))[0]
+            above = above_all(part.points[close], [some[parts[m].faces] for m, some in zip(group, was)])[0]
             close, above = close[above < reach], above[above < reach]
             around.append((part.points[close], above, np.c_[np.full(len(close), n), close]))
     base, before, which = (np.concatenate(some) for some in zip(*around))
@@ -372,64 +416,90 @@ def set_in(group, solids, parts, points, views, seated):
     touch = order[np.r_[True, np.diff(np.floor(base[order] / cell), axis=0).any(1)][:len(order)]]
     base, before, which = base[touch], before[touch], which[touch]
     shows = np.zeros(len(base), bool)
-    if len(base) and len(seen_ones := in_sight(group, parts, points, views)):
+    seen_ones = np.concatenate([in_sight(group, parts, points, views), *([in_sight(twin, parts, points, views) * FLIP] if twin else [])])
+    if len(base) and len(seen_ones):
         shows = gap(base, seen_ones).min(1) < 0.35 * wide
-
-    def clay(rows):
-        return np.array([points[n][i] for n, i in which[rows]]).reshape(-1, 3)
-
-    def put_whole():
-        for n, some in zip(group, np.split(carried(old), ends)):
-            points[n] = some
-
-    def carried(places):
-        return (places - middle) @ turn.T * size + to
+    it = Seat(group, old, size, turn, new.mean(0), base, before, which, shows, wide)
     if not shows.any():
-        put_whole()
-        return size, None
+        return it
     # Its size and place are what fits the clay that shows best. Its size changes only as much as that clearly asks for.
-    want, grown, now = np.maximum(before, room / size)[shows], size, clay(shows)
-    for _ in range(12):
-        above, way = above_all(now, corners(carried(old)))
-        off = above - want * size
+    want, grown, now = np.maximum(before, room / size)[shows], size, it.clay(points, shows)
+    ways_to = [(view.trust, view.camera, flip) for view in views for flip in ((1, FLIP) if twin else (1,))]
+    for _ in range(20):
+        above, way = above_all(now, it.corners(parts))
+        off = above - want * it.size
         # Better a little loose than inside. Clay moved toward the camera does not show in its picture, clay moved across does.
-        weight = np.where(off < 0, 3, 1) * (0.1 + sum(view.trust * (1 - (way * view.camera.toward(now)).sum(1) ** 2) for view in views) / sum(view.trust for view in views))
-        moves = np.c_[way, ((now - to) * way).sum(1) / wide]  # to one side, and larger
-        step = np.linalg.solve((moves * weight[:, None]).T @ moves + weight.sum() * np.diag([0.01, 0.01, 0.01, GROW]),
-                               (moves * weight[:, None]).T @ off - weight.sum() * np.r_[0, 0, 0, GROW * np.log(size / grown) * wide])
-        to, size = to + step[:3], size * np.exp(step[3] / wide)
+        weight = np.where(off < 0, 3, 1) * (0.1 + sum(trust * (1 - (way * flip * camera.toward(now * flip)).sum(1) ** 2) for trust, camera, flip in ways_to) / sum(trust for trust, *_ in ways_to))
+        moves = np.c_[way, ((now - it.to) * way).sum(1) / wide]  # to one side, and larger
+        # One too small for a wider opening leaves a gap, as an eye that ends before its lids meet. But nearly flat clay would fit a ball of any size.
+        firm = GROW * (1 + (np.log(it.size / grown) / np.log(MOST)) ** 8) if it.size >= grown else SHRINK
+        step = np.linalg.solve((moves * weight[:, None]).T @ moves + weight.sum() * np.diag([0.01, 0.01, 0.01, firm]),
+                               (moves * weight[:, None]).T @ off - weight.sum() * np.r_[0, 0, 0, firm * np.log(it.size / grown) * wide])
+        it.to, it.size = it.to + step[:3], it.size * np.exp(np.clip(step[3] / wide, -0.1, 0.1))
         if np.linalg.norm(step) < 1e-3 * wide:
             break
-    want = want * size
-    own, hidden = corners(carried(old)), np.flatnonzero(~shows)
-    hidden = hidden[np.unique(np.floor(base[hidden] / (0.3 * wide)).astype(int), axis=0, return_index=True)[1]]
-    # What is marked stays where the pictures show it, and moves only toward the camera or away from it. What lies on other solid parts slides along them.
-    still = [some for some in (other() for other in seated) if len(some[0])]
-    for view in views:
-        at, across = (some[np.linalg.norm(view.held[0] - to, axis=1) < 5 * wide] for some in view.held)
-        if len(at):  # a picture can have no marks near it
-            still.append((at, view.says(np.zeros(7), at, at, np.zeros((len(at), 2)), across)[0], np.full(len(at), HELD * wide / view.trust)))
-    for _ in range(2):
-        now = clay(shows)
-        above, way = above_all(now, own)
-        places = np.concatenate([now, np.repeat(clay(hidden), 3, 0), *(some for some, *_ in still)])
-        wanted = np.r_[want - above, (carried(base[hidden]) - clay(hidden)).ravel()]
-        lift = Warp(places, np.concatenate([way, np.tile(np.eye(3), (len(hidden), 1)), *(ways for _, ways, _ in still)]), np.r_[wanted, np.zeros(len(places) - len(wanted))],
-                    np.concatenate([np.full(shows.sum(), 0.004 * wide), np.full(3 * len(hidden), 0.12 * wide), *(off for *_, off in still)]), np.zeros((len(places), 1)), np.ones(1),
-                    [(1.2 * wide, 0.15 * wide), (0.4 * wide, 0.05 * wide)])
-        for n in range(len(parts)):
-            close = np.flatnonzero(np.linalg.norm(points[n] - to, axis=1) < 5 * wide) if n not in solids else []
-            if len(close):
-                by = lift.bend(points[n][close])[0]
-                points[n][close] += by * soft((5 - np.linalg.norm(points[n][close] - to, axis=1) / wide) / 2)[:, None]
-    put_whole()
+    it.want = want
+    return it
 
-    def now_on():
-        """The clay on it that shows, the way out there, how far off it can end, and how far off and how deep inside it is."""
-        there = clay(shows)
-        above, way = above_all(there, own)
-        return there, way, np.full(len(there), 0.004 * wide), np.abs(above - want).max(), max(-above.min(), 0)
-    return size, now_on
+
+def set_in(team, solids, parts, points, views, seated, even):
+    """Seat one group of solid parts, or two that are mirror images. Then bend the clay so it lies on them as before, or just off them where it was
+    inside. What lies on the rest of them goes where they go. Changes `points`, which has the points of every part, but never those of other solid parts,
+    and holds the clay on the ones in `seated`. With `even`, both sides stay alike. Gives for each group how much larger it got, and a way to ask how far
+    that clay is off now and how deep the deepest of it is inside, or None if none of it shows."""
+    seats = [seat(group, solids, parts, points, views, team[-1 - n] if even else None) for n, group in enumerate(team)]
+    if even:
+        size, other = np.mean([it.size for it in seats]), seats[::-1]
+        mean = [((it.to + twin.to * FLIP) / 2, it.turn + twin.turn * FLIP * FLIP[:, None]) for it, twin in zip(seats, other)]
+        for it, (to, turn) in zip(seats, mean):
+            u, _, v = np.linalg.svd(turn)
+            it.size, it.to, it.turn = size, to, u @ v
+    showing = [it for it in seats if it.want is not None]
+    if showing:
+        wide, rows, hold = showing[0].wide, [], []
+        for it in showing:
+            hidden = np.flatnonzero(~it.shows)
+            rows.append((it, it.corners(parts), hidden[np.unique(np.floor(it.base[hidden] / (0.3 * wide)).astype(int), axis=0, return_index=True)[1]]))
+
+        def beside(places):
+            return np.min([np.linalg.norm(places - it.to, axis=1) for it in showing], 0) / wide
+        # What is marked stays where the pictures show it, and moves only toward the camera or away from it. What lies on other solid parts slides along them.
+        still = [some for some in (other() for other in seated) if len(some[0])]
+        for view in views:
+            for flip in (1, FLIP) if even else (1,):
+                at, across = (some[beside(view.held[0] * flip) < 5] for some in view.held)
+                if len(at):  # a picture can have no marks near it
+                    still.append((at * flip, view.says(np.zeros(7), at, at, np.zeros((len(at), 2)), across)[0] * flip, np.full(len(at), HELD * wide / view.trust)))
+        for _ in range(5):
+            hold = []
+            for it, own, hidden in rows:
+                now = it.clay(points, it.shows)
+                above, way = above_all(now, own)
+                hold.append((now, way, it.want * it.size - above, np.full(len(now), 0.004 * wide)))
+                there = it.clay(points, hidden)
+                hold.append((np.repeat(there, 3, 0), np.tile(np.eye(3), (len(hidden), 1)), (it.carried(it.base[hidden]) - there).ravel(), np.full(3 * len(hidden), 0.12 * wide)))
+            if max(np.abs(some[2]).max() for some in hold[::2]) < 0.002 * wide:
+                break
+            hold += [(at, ways, np.zeros(len(at)), off) for at, ways, off in still]
+            places, ways, wanted, off = (np.concatenate(some) for some in zip(*hold))
+            lift = Warp(places, ways, wanted, off, np.zeros((len(places), 1)), np.ones(1), [(1.2 * wide, 0.15 * wide), (0.4 * wide, 0.05 * wide)], 0 if even else None)
+            for n in range(len(parts)):
+                close = np.flatnonzero(beside(points[n]) < 5) if n not in solids else []
+                if len(close):
+                    by = lift.bend(points[n][close])[0]
+                    points[n][close] += by * soft((5 - beside(points[n][close])) / 2)[:, None]
+    for it in seats:
+        for n, some in zip(it.group, it.split(parts)):
+            points[n] = some
+
+    def asked(it):
+        def now_on():
+            """The clay on it that shows, the way out there, how far off it can end, and how far off and how deep inside it is."""
+            there = it.clay(points, it.shows)
+            above, way = above_all(there, it.corners(parts))
+            return there, way, np.full(len(there), 0.004 * it.wide), np.abs(above - it.want * it.size).max(), max(-above.min(), 0)
+        return None if it.want is None else now_on
+    return [(it.size, asked(it)) for it in seats]
 
 
 # The surface
@@ -612,6 +682,16 @@ def simplest(views, marks, span, even_sides):
                 lenses, best, cameras = with_lens, better, there
     if even_sides:
         even_sides = bool(tried(lenses, APART_BY)[0] < best + SURE_APART)
+    # A wrong locked camera bends the clay instead. One is named at a time, as it makes others look wrong as well.
+    locked = {}
+    for n, view in enumerate(views):
+        if view.kept and len(view.names) >= ENOUGH:
+            views[n] = replace(view, kept=False)
+            better, there = tried(lenses, uneven)
+            views[n], locked[n] = view, (better - best, there[n])
+    most = max(locked, key=lambda n: locked[n][0], default=None)
+    if most is not None and locked[most][0] > LOCKED_WRONG:
+        views[most].better = locked[most][1]
     # The search goes on from the cameras with a lens, as they can be far from where it started.
     return [replace(view, lens=lens, camera=camera) if lens else view for view, lens, camera in zip(views, lenses, cameras)], even_sides
 
@@ -644,6 +724,7 @@ def fit(parts, views, even_sides):
             views[:], even_sides = simplest(views, marks, span, even_sides)
             share = UNEVEN if even_sides else (APART_BY, APART_BY) if share[0] else share
         warp = solve(views, marks, span, kernels, share[n], loose)
+        warp.even = even_sides  # wrong marks are found better while the sides can differ a little, but what is said to be alike has to be
         alone = alone or left_out(views, warp)
         moved, larger = zip(*(warp.bend(some) for some in points))
         points, volume = [some + by for some, by in zip(points, moved)], [some * by for some, by in zip(volume, larger)]
@@ -702,6 +783,8 @@ def report(views, off, span, alike):
     if strange := [f"{view.names[i]} in {view.name} ({write(far)} mm)" for far, _, view, i in odd_ones(off, span)]:
         said.append(f"Check {listed(strange)}: other marks put {'it' if len(strange) == 1 else 'them'} that far away (ignore if {'this mark is' if len(strange) == 1 else 'these marks are'} right{'; mark the mirror spot too for a one-sided feature' if alike else ''}).")
     for view in views:
+        if view.better:
+            said.append(f"Check the locked angle of {view.name}: its marks fit {turn_words(view.better)} clearly better than {turn_words(view.given)}. Give only [yaw, elevation] unless you know all 4 numbers.")
         if view.given and (turn := between(view.given, view.camera, view.now.mean(0))) > SURE:
             said.append(f"Check marks in {view.name} first if your angle was right: camera moved {turn:.0f}° ({turn_words(view.camera)} vs {turn_words(view.given)}).")
     ways = np.array([view.camera.axes()[:, 2] for view in views])
@@ -730,6 +813,34 @@ def report(views, off, span, alike):
     best = max(view.trust for view in views)
     said.append(f"Expect about {write(np.mean([far for far, _, view, _ in off if view.trust == best]))} mm error on unmarked areas (average miss when each point is held out).")
     return said
+
+
+def not_held(marks, parts, points, views, span, alike):
+    """The places that the marks file names on the model but no picture shows, where the clay still moved far: (how far, name), the farthest first. The
+    two sides count as one name."""
+    old, new = np.concatenate([part.points for part in parts]), np.concatenate(points)
+    held = np.concatenate([np.concatenate([view.places, *(line for _, line in view.lines.values())]) for view in views])
+    held = np.concatenate([held, held * FLIP]) if alike else held
+    named_ones, found = {name for view in views for name in view.names}, {}
+    for name, at in marks["points"].items():
+        if name in named_ones or not (isinstance(at, list) and len(at) == 3 and all(isinstance(v, (int, float)) for v in at)):
+            continue
+        far = np.linalg.norm(old - at, axis=1)
+        near = far.argmin()  # a joint inside a limb is not on the clay
+        if far[near] < 0.01 * span and np.linalg.norm(held - at, axis=1).min() > FREE * span and (moved := np.linalg.norm(new[near] - old[near])) > FAR_OFF * span:
+            both = name[:-2] if name.endswith((" L", " R")) else name
+            found[both] = max(found.get(both, 0), moved)
+    return sorted(((moved, name) for name, moved in found.items()), reverse=True)
+
+
+def not_traced(marks, views, span):
+    """The lines that the marks file names on the model but no picture traces, though the pictures mark points right beside them. The two sides count as one."""
+    def name_of(line):
+        return line[:-2] if line.endswith((" L", " R")) else line
+    traced_ones, near = {name_of(line) for view in views for line in view.lines}, np.concatenate([view.places for view in views])
+    return list(dict.fromkeys(name_of(line) for line, places in (marks.get("lines") or {}).items() if name_of(line) not in traced_ones
+                              and (at := [place for place in places if len(place) == 3 and all(isinstance(v, (int, float)) for v in place)])
+                              and gap(np.array(at, float), near).min() < NEAR * span))
 
 
 def unmarked(parts, before, after, views, span, alike):
@@ -834,11 +945,15 @@ def fit_to_marks(args):
     soft_ones = [n for n in range(len(parts)) if n not in solids]
     free = unmarked(*([some[n] for n in soft_ones] for some in (start_from, [part.points for part in start_from], points)), views, span, alike) if soft_ones else None
     seated = []
-    groups = nested(solids, start_from)
-    found = []
+    groups, found = nested(solids, start_from), {}
     for group in groups:
-        found.append(set_in(group, solids, start_from, points, views, [lambda on=on: on()[:3] for _, on in found if on]))
-    for group, (size, on) in zip(groups, found):  # clay on one can move again for the next, so this is said at the end
+        if group[0] in found:
+            continue
+        twin = twin_of(group, groups, start_from) if alike else None
+        team = [group] if twin in (None, group) else [group, twin]
+        held = [lambda on=on: on()[:3] for _, on in found.values() if on]
+        found |= zip([some[0] for some in team], set_in(team, solids, start_from, points, views, held, twin is not None))
+    for group, (size, on) in ((group, found[group[0]]) for group in groups):  # clay on one can move again for the next, so this is said at the end
         off, deep = on()[3:] if on else (None, 0)
         words = f"{listed([parts[n].title for n in group])}: moved whole" + " together" * (len(group) > 1) + (f", scaled {abs(size - 1):.0%} {'up' if size > 1 else 'down'}" if abs(size - 1) >= 0.005 else "")
         seated.append(words + ("; hidden in all pictures, so surrounding clay was left alone." if off is None else f"; surrounding clay refitted within {length(off, 2)}." if not deep else
@@ -868,6 +983,10 @@ def fit_to_marks(args):
     save(args.out, glb(file.json, file.bytes))
     after = File(args.out).parts
     told = proportions(stretch) + report(views, alone, span, alike)
+    if loose := not_held(marks, parts, points, views, span, alike):
+        told.append(f"No mark held {listed([f'{name} ({length(far, 2)})' for far, name in loose], MOST_LOOSE)}, which moved that far: mark any you can see, or trace the outline there.")
+    if flat := not_traced(marks, views, span):
+        told.append(f"No picture traces {listed(flat)}: trace {'it' if len(flat) == 1 else 'each'} where clearly visible, since points alone flatten the form.")
     if free:
         told.append(f"Inspect unmarked clay beyond {free[2]} (near {', '.join(f'{v:.2f}' for v in free[1])}) from all sides: its surface turned {free[0]:.0f}°, more than any other unmarked area. Add a mark there to hold it.")
     told += seated + crossed + ["Cameras found (copy into marks file to reuse):", *(f"  {view.name}: {in_marks(view.camera)}" + f" (under {ENOUGH} points: no perspective assumed)" * (len(view.names) < ENOUGH and not view.kept) for view in views)]

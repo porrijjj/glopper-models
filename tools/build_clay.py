@@ -61,6 +61,8 @@ or sitting above "blend". For a thinner wall, cut without "blend" below every sh
 3 grains or more between soft shapes too, as narrower ones can close. Give one number for all parts, or one per
 soft part like {"Body": 0.01, "Ears": 0.004}. Parts with only hard shapes need none.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import json
 import struct
 import time
@@ -208,8 +210,9 @@ def turned(degrees):
 
 # Soft shapes. Every point of a grid holds how far it is from the clay, below zero inside.
 
-def curve(rows, grain):
-    """Rows close together on a smooth line through the given ones. Sizes never go past the sizes beside them."""
+def curve(rows, grain, calm=np.inf):
+    """Rows close together on a smooth line through the given ones. Sizes never go past the sizes beside them. A small `calm` at a row keeps the
+    line from swinging out there: it is how far the way it goes through that row carries on."""
     gap = np.linalg.norm(np.diff(rows[:, :3], axis=0), axis=1)[:, None]
     slope = np.diff(rows, axis=0) / gap
     if len(rows) > 2:
@@ -221,8 +224,8 @@ def curve(rows, grain):
         slope = np.concatenate([1.5 * a[:1] - middle[:1] / 2, middle, 1.5 * b[-1:] - middle[-1:] / 2])
     else:
         slope = np.repeat(slope, 2, 0)
-    made = [rows[:1]]
-    for (a, b), start, end in zip(pairwise(rows), slope[:-1] * gap, slope[1:] * gap):
+    made, calm = [rows[:1]], np.broadcast_to(calm, len(rows))[:, None]
+    for (a, b), start, end in zip(pairwise(rows), slope[:-1] * np.minimum(gap, calm[:-1]), slope[1:] * np.minimum(gap, calm[1:])):
         count = int(np.ceil(np.linalg.norm(b[:3] - a[:3]) / (2 * grain)))
         t = (np.arange(1, count + 1) / count)[:, None]
         made.append(a + t * t * (3 - 2 * t) * (b - a) + t * (1 - t) ** 2 * start - t * t * (1 - t) * end)
@@ -553,8 +556,13 @@ def primitive(doc, start, points, faces, normals=None):
     held = {"POSITION": points[faces]} | ({} if normals is None else {"NORMAL": normals})
     corners = np.concatenate(list(held.values()), 2).reshape(len(faces) * 3, -1).astype("<f4") + 0
     _, first, corner = np.unique(corners.view(f"V{12 * len(held)}"), return_index=True, return_inverse=True)
+    return as_listed(doc, start, {name: corners[first, 3 * k:3 * k + 3] for k, name in enumerate(held)}, corner)
+
+
+def as_listed(doc, start, held, corner):
+    """The same from what every point holds and the point at every corner, all in the order they are given."""
     data, views, accessors = b"", doc["bufferViews"], doc["accessors"]
-    for rows, kind, shape in (*((corners[first, 3 * k:3 * k + 3], 5126, "VEC3") for k in range(len(held))), (corner.astype("<u4").reshape(-1, 1), 5125, "SCALAR")):
+    for rows, kind, shape in (*((rows.astype("<f4"), 5126, "VEC3") for rows in held.values()), (corner.astype("<u4").reshape(-1, 1), 5125, "SCALAR")):
         views.append({"buffer": 0, "byteOffset": start + len(data), "byteLength": rows.nbytes})
         accessors.append({"bufferView": len(views) - 1, "componentType": kind, "count": len(rows), "type": shape,
                           "min": rows.min(0).tolist(), "max": rows.max(0).tolist()})

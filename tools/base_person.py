@@ -32,6 +32,11 @@ Marking rules:
   - Omit head points from a full-figure picture if the head turns relative to the body.
   - Mark "brow ridge" on the bone where forehead turns under toward the eye, never the eyebrow. Skip it if hair hides it:
     even 2 mm off makes a calm face stern.
+  - Trace "nose wing" along the crease from the top of the nostril's side, around its back, to its bottom: points alone
+    flatten it.
+  - Trace "nostril" once around each opening where its whole edge shows, best from below (a level front view shows only a thin
+    slit): start at the end near the nose tip, go out along the wing, around the back, and along the middle to the start. Set
+    the picture's "angle" to match its tilt (e.g. [0, -40]).
   - From below, place "chin bottom" and "jaw" where the chin turns under, not on the throat shadow.
   - Set "angle" on high/low views, plus lens for close photos (e.g. [0, -14, 0, 25]). A bent nose means wrong turn; one
     angled view alone leaves the profile guessed.
@@ -42,6 +47,8 @@ Re-run to change --height: your "pictures" stay, while model points and lines ar
 Limits: two average-build adults only (no hair, brows, lashes or teeth). Children, aged skin, heavy or very muscular
 builds, and stylized heads need extra hand shaping.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import json
 import os
 from pathlib import Path

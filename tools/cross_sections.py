@@ -12,6 +12,8 @@ surface under it: --around X Y Z HEIGHT --count 1 --ruler --facing YAW 0, where 
 faces (117 for a flap that faces 27). A horizontal cut (--across y) shows how the surface is turned. Measure square to the surface
 in the picture; along the ruler, a tilted surface reads too much.
 """
+import hold_back  # noqa: F401, before NumPy
+
 from dataclasses import replace
 
 import numpy as np

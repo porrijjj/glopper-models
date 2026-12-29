@@ -8,6 +8,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 
+from hold_back import THREADS
 from soft_clay import gap
 
 FLIP = np.array([-1.0, 1, 1])
@@ -32,10 +33,11 @@ class Warp:
     """`places`, `ways`, `wanted` and `off` have a row for everything a mark says: this place should move this far along this way, give or take `off`.
     `slope` says how much of that each number of the cameras would explain instead, and `loose` how far those numbers can be from where they start.
     `kernels` go from the widest to the finest. With `uneven`, the model is mirrored, and its sides may differ by this share of what a place moves.
+    Set `even` once it is found, and each side moves by the mean of both, so they stay mirror images however little the marks agree.
     `likely` says how well all of this explains the marks, to compare it with other kernels or another share."""
 
     def __init__(self, places, ways, wanted, off, slope, loose, kernels, uneven=None):
-        self.kernels, self.uneven, self.ways = kernels, uneven, ways
+        self.kernels, self.uneven, self.ways, self.even = kernels, uneven, ways, False
         self.at, self.row = np.unique(places, axis=0, return_inverse=True)
         self.row = self.row.ravel()
         pick = np.ix_(self.row, self.row)
@@ -55,7 +57,11 @@ class Warp:
         if self.uneven is None:
             return [(total, fall)]
         own = alike(gap(points, self.at), self.kernels[1:])
-        return [(total / 2 + self.uneven * own[0], fall / 2 + self.uneven * own[1]), [x / 2 for x in alike(gap(points, self.at * FLIP), self.kernels)]]
+        other, far = alike(across := gap(points, self.at * FLIP), self.kernels)
+        if not self.even:
+            return [(total / 2 + self.uneven * own[0], fall / 2 + self.uneven * own[1]), (other / 2, far / 2)]
+        there = alike(across, self.kernels[1:])
+        return [((some + self.uneven * mine) / 2 for some, mine in zip(both, few)) for both, few in (((total, fall), own), ((other, far), there))]
 
     def bend(self, points):
         """How far these points move, and how many times its size a bit of clay at each gets. Zero or less is a fold."""
@@ -66,7 +72,7 @@ class Warp:
                 move += total @ push
                 turn += (fall @ push)[:, :, None] * few[:, None] - (fall @ (push[:, :, None] * at[:, None]).reshape(-1, 9)).reshape(-1, 3, 3)
             return move, np.linalg.det(turn)
-        with ThreadPoolExecutor(4) as pool:
+        with ThreadPoolExecutor(THREADS) as pool:
             return [np.concatenate(some) for some in zip(*pool.map(bent, np.array_split(points, len(points) * len(self.at) // AT_ONCE + 1)))]
 
     def left_out(self, rows):

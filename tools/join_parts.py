@@ -11,6 +11,8 @@ Joining names each part after its file and preserves its contents; place every p
 modifying the source file. Use part names from glopper tool file-summary. Marks files pointing "model" at the whole
 figure keep working on extracted parts—points on omitted parts are skipped and reported.
 """
+import hold_back  # noqa: F401, before NumPy
+
 import re
 from pathlib import Path
 
