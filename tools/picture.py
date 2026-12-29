@@ -29,7 +29,7 @@ INKED = np.array(ImageColor.getrgb(INK))  # the sides of the triangles
 LINE, CROWDED = 0.8, 16  # how far a line reaches from a side, and the size of triangle below which lines get fainter, in pixels before shrinking
 COLUMN = 800        # pixels, for a line of notes beside others
 SMOOTH = 2          # drawn this many times larger, then shrunk
-AT_ONCE = 250_000  # pixels worked on together, to limit memory
+AT_ONCE, FACES, ROWS = 50_000, 2_000, 64  # pixels, faces and rows of pixels worked on together. Windows clears new memory for every array over half a megabyte
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
 WAYS, STEPS = 6, 6   # how many ways each pixel looks for that clay, and how often along each
 # The pixels of a 4 by 4 block in an order that keeps numbers close to each other apart
@@ -114,30 +114,31 @@ def fragments(xyz, faces, size, back):
         a, b, c = line[faces.T]
         use &= (a != b) | (b != c)
     use = np.flatnonzero(use)
-    corners = xyz[faces[use]]
-    double = twice_area(*corners.transpose(1, 0, 2))
-    first = np.maximum(np.ceil(corners[..., 1].min(1) - 0.5), 0).astype(int)
-    last = np.minimum(np.floor(corners[..., 1].max(1) - 0.5), size[1] - 1).astype(int)
-    f, y = spread(np.where(double != 0, np.maximum(last - first + 1, 0), 0))
-    y += first[f]
-    slope, start = weights(corners, double, f, y)
-    # Rounding could leave a pixel right between two faces out of both, so each reaches a billionth of a pixel past its sides.
-    b, c = corners[:, [1, 2, 0]], corners[:, [2, 0, 1]]
-    hair = 1e-9 * ((np.abs(b - c)[..., 0] + np.abs(b - c)[..., 1]) / np.where(double, np.abs(double), 1)[:, None])[f]
-    with np.errstate(divide="ignore", invalid="ignore"):
-        edge = -(start + hair) / slope
-    low = np.where(slope > 0, edge, np.where((slope == 0) & (start < -hair), np.inf, -np.inf)).max(1)
-    high = np.where(slope < 0, edge, np.inf).min(1)
-    left = np.ceil(np.clip(low, 0, size[0] + 1) - 0.5).astype(int)
-    right = np.floor(np.clip(high, -1, size[0]) - 0.5).astype(int)
-    wide = np.maximum(right - left + 1, 0)
-    slope, start = (np.einsum("ij,ij->i", v, corners[f, :, 2]) for v in (slope, start))
-    start -= behind(corners, xyz)[f] * back
-    for some in np.split(np.arange(len(f)), np.flatnonzero(np.diff(np.cumsum(wide) // AT_ONCE)) + 1):
-        i, x = spread(wide[some])
-        i = some[i]
-        x += left[i]
-        yield use[f[i]], y[i] * size[0] + x, slope[i] * (x + 0.5) + start[i]
+    for use in np.split(use, range(FACES, len(use), FACES)):
+        corners = xyz[faces[use]]
+        double = twice_area(*corners.transpose(1, 0, 2))
+        first = np.maximum(np.ceil(corners[..., 1].min(1) - 0.5), 0).astype(int)
+        last = np.minimum(np.floor(corners[..., 1].max(1) - 0.5), size[1] - 1).astype(int)
+        f, y = spread(np.where(double != 0, np.maximum(last - first + 1, 0), 0))
+        y += first[f]
+        slope, start = weights(corners, double, f, y)
+        # Rounding could leave a pixel right between two faces out of both, so each reaches a billionth of a pixel past its sides.
+        b, c = corners[:, [1, 2, 0]], corners[:, [2, 0, 1]]
+        hair = 1e-9 * ((np.abs(b - c)[..., 0] + np.abs(b - c)[..., 1]) / np.where(double, np.abs(double), 1)[:, None])[f]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            edge = -(start + hair) / slope
+        low = np.where(slope > 0, edge, np.where((slope == 0) & (start < -hair), np.inf, -np.inf)).max(1)
+        high = np.where(slope < 0, edge, np.inf).min(1)
+        left = np.ceil(np.clip(low, 0, size[0] + 1) - 0.5).astype(int)
+        right = np.floor(np.clip(high, -1, size[0]) - 0.5).astype(int)
+        wide = np.maximum(right - left + 1, 0)
+        slope, start = (np.einsum("ij,ij->i", v, corners[f, :, 2]) for v in (slope, start))
+        start -= behind(corners, xyz)[f] * back
+        for some in np.split(np.arange(len(f)), np.flatnonzero(np.diff(np.cumsum(wide) // AT_ONCE)) + 1):
+            i, x = spread(wide[some])
+            i = some[i]
+            x += left[i]
+            yield use[f[i]], y[i] * size[0] + x, slope[i] * (x + 0.5) + start[i]
 
 
 def weights(corners, double, f, y):
@@ -169,7 +170,7 @@ def seen(parts, camera, size, corner, zoom, shape):
 
 def behind(corners, xyz):
     """Which of these faces are seen from behind. Rounding alone can turn a face that is exactly edge-on."""
-    return twice_area(*corners.transpose(1, 0, 2)) > 1e-14 * np.abs(xyz[:, :2]).max() ** 2
+    return twice_area(*corners.transpose(1, 0, 2)) > 1e-14 * max(xyz[:, :2].max(), -xyz[:, :2].min()) ** 2
 
 
 def draw(parts, camera, size, crop=None, paint=None):
@@ -193,27 +194,28 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
     normal, flat, places, tint = np.ones((4, len(hit), 3))
     back, line = np.zeros(len(hit), bool), np.zeros((len(hit), 1))
     for number, part in enumerate(parts):
-        mine = np.flatnonzero((face >= before) & (face < before + len(part.faces)))
-        rows = face[mine] - before
-        corners = spots[number][part.faces[rows]]
-        double, longest = twice_area(*corners.transpose(1, 0, 2)), np.hypot(*(corners - corners[:, [1, 2, 0]])[..., :2].transpose(2, 0, 1)).max(1)
-        slope, start = weights(corners, double, slice(None), row[mine])
-        weight = slope * (column[mine] + 0.5)[:, None] + start
-        away = behind(corners, spots[number])
-        fine = away & part.fine_behind[rows]
-        back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
-        normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
-        # A sliver thinner than a pixel can face anywhere without a bump to see, so it counts as facing the way it is shaded.
-        sliver = np.abs(double) < SMOOTH * longest
-        flat[mine] = np.where(sliver[:, None], normal[mine], unit(facing(part.points, part.faces[rows])) * side)
-        if any(wear for _, wear in looks):
-            places[mine] = np.einsum("ij,ijk->ik", weight, part.points[part.faces[rows]])
-        if triangles:  # how many pixels away the nearest side is
-            sides = np.hypot(*(corners[:, [1, 2, 0]] - corners[:, [2, 0, 1]])[..., :2].transpose(2, 0, 1))
-            off = (weight * np.abs(double)[:, None] / np.maximum(sides, 1e-9)).min(1)
-            line[mine, 0] = np.clip(LINE + 0.5 - off, 0, 1) * np.clip(np.sqrt(np.abs(double)) / CROWDED, 0.25, 1)
-        if paint:
-            tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
+        every = np.flatnonzero((face >= before) & (face < before + len(part.faces)))
+        for mine in np.split(every, range(FACES, len(every), FACES)):
+            rows = face[mine] - before
+            corners = spots[number][part.faces[rows]]
+            double, longest = twice_area(*corners.transpose(1, 0, 2)), np.hypot(*(corners - corners[:, [1, 2, 0]])[..., :2].transpose(2, 0, 1)).max(1)
+            slope, start = weights(corners, double, slice(None), row[mine])
+            weight = slope * (column[mine] + 0.5)[:, None] + start
+            away = behind(corners, spots[number])
+            fine = away & part.fine_behind[rows]
+            back[mine], side = away & ~fine, np.where(fine, -1, 1)[:, None]  # seen from behind, a two-sided face is lit like its front
+            normal[mine] = unit(np.einsum("ij,ijk->ik", weight, part.shading[rows])) * side
+            # A sliver thinner than a pixel can face anywhere without a bump to see, so it counts as facing the way it is shaded.
+            sliver = np.abs(double) < SMOOTH * longest
+            flat[mine] = np.where(sliver[:, None], normal[mine], unit(facing(part.points, part.faces[rows])) * side)
+            if any(wear for _, wear in looks):
+                places[mine] = np.einsum("ij,ijk->ik", weight, part.points[part.faces[rows]])
+            if triangles:  # how many pixels away the nearest side is
+                sides = np.hypot(*(corners[:, [1, 2, 0]] - corners[:, [2, 0, 1]])[..., :2].transpose(2, 0, 1))
+                off = (weight * np.abs(double)[:, None] / np.maximum(sides, 1e-9)).min(1)
+                line[mine, 0] = np.clip(LINE + 0.5 - off, 0, 1) * np.clip(np.sqrt(np.abs(double)) / CROWDED, 0.25, 1)
+            if paint:
+                tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
         before += len(part.faces)
     depth = (np.log(near[hit]) if camera.fov else near[hit]) * pixels_deep(camera, size, zoom / SMOOTH)
     light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w))[:, None]) ** 2 if hollows else 1
@@ -223,10 +225,10 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
         clay = np.where(back[:, None], (217, 45, 32), np.minimum(shade(normal @ axes, light) * tint, 255) * light_in * (1 - much) + over * much)
         if triangles:  # paler, so the lines also show where it is dark
             clay = (0.65 * clay + 0.35 * 255) * (1 - line) + INKED * line
-        color = np.zeros((w * h, 4))
-        color[hit, :3] = clay
+        color = np.zeros((w * h, 4), "u1")
+        color[hit, :3] = clay.round()
         color[hit, 3] = 255
-        picture = Image.fromarray(color.reshape(h, w, 4).round().astype("u1"), "RGBA")
+        picture = Image.fromarray(color.reshape(h, w, 4), "RGBA")
         pictures.append(picture.resize((round(w / SMOOTH), round(h / SMOOTH)), Image.Resampling.BOX))
         pictures[-1].info["views"] = shows
     return pictures
@@ -275,31 +277,34 @@ def covered(deep, flat):
     face = np.zeros((h, w, 3), "f4")
     face[:tall, :wide] = flat * (1, -1, 1)
 
-    def rise(row, column, by, x, y):
-        """How far the clay some pixels away rises above the surface here, and how far away it is, squared."""
-        n = face[row::by, column::by]
-        there, here = (z[edge + row + down:edge + h + down, edge + column + right:edge + w + right][::by, ::by][:n.shape[0], :n.shape[1]] for right, down in ((x, y), (0, 0)))
-        up = there - here
-        return n[..., 0] * x + n[..., 1] * y + n[..., 2] * up, x * x + y * y + up * up
+    def rise(n, up, x, y):
+        """How far clay that is `up` nearer some pixels away rises above the surface here."""
+        return n[..., 0] * x + n[..., 1] * y + n[..., 2] * up
     found = np.zeros((h, w), "f4")
     for number, (row, column) in enumerate(ORDER):
+        n, here = face[row::4, column::4], z[edge + row:edge + h:4, edge + column:edge + w:4]
         for way in range(WAYS):
             turn, highest = 2 * np.pi * (way + number / 16) / WAYS, 0
             for step in range(STEPS):
                 far = 1.5 * (reach / 1.5) ** ((step + number * 7 % 16 / 16) / STEPS)
-                up, square = rise(row, column, 4, round(far * np.cos(turn)), round(far * np.sin(turn)))
-                highest = np.maximum(highest, up / np.sqrt(square) * np.maximum(1 - square / (2 * reach) ** 2, 0))
+                x, y = round(far * np.cos(turn)), round(far * np.sin(turn))
+                up = z[edge + row + y:edge + h + y:4, edge + column + x:edge + w + x:4] - here
+                square = x * x + y * y + up * up
+                highest = np.maximum(highest, rise(n, up, x, y) / np.sqrt(square) * np.maximum(1 - square / (2 * reach) ** 2, 0))
             found[row::4, column::4] += highest ** 2 / WAYS
-    padded, faces, alike = np.zeros_like(z), np.pad(face, ((edge, edge), (edge, edge), (0, 0))), {}
+    padded, faces = np.zeros_like(z), np.pad(face, ((edge, edge), (edge, edge), (0, 0)))
     for low in (-2, -1):
-        padded[edge:edge + h, edge:edge + w], total, count = found, 0, 1e-6
-        for y, x in product(range(low, low + 4), repeat=2):
-            there = np.s_[edge + y:edge + h + y, edge + x:edge + w + x]
-            if (y, x) not in alike:  # how much both lie on one surface and face the same way
-                same = np.maximum(np.einsum("ijk,ijk->ij", face, faces[there]), 0)
-                alike[y, x] = np.maximum(1 - np.abs(rise(0, 0, 1, x, y)[0]) / 2, 0) * np.square(np.square(same))
-            total, count = total + alike[y, x] * padded[there], count + alike[y, x]
-        found = total / count
+        padded[edge:edge + h, edge:edge + w] = found
+        for top in range(0, h, ROWS):
+            n, here = face[top:top + ROWS], z[edge + top:edge + min(top + ROWS, h), edge:edge + w]
+            total, count = 0, 1e-6
+            for y, x in product(range(low, low + 4), repeat=2):
+                there = np.s_[edge + top + y:edge + min(top + ROWS, h) + y, edge + x:edge + w + x]
+                same = np.maximum(np.einsum("ijk,ijk->ij", n, faces[there]), 0)
+                # how much both lie on one surface and face the same way
+                alike = np.maximum(1 - np.abs(rise(n, z[there] - here, x, y)) / 2, 0) * np.square(np.square(same))
+                total, count = total + alike * padded[there], count + alike
+            found[top:top + ROWS] = total / count
     return found[:tall, :wide]
 
 
