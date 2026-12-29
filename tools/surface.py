@@ -4,7 +4,7 @@ import numpy as np
 from model import facing, joined
 
 EXACT = 5e-7    # a few steps of the 32-bit numbers in the file, next to the model's own size
-AT_ONCE = 500_000  # pairs worked on together, to limit memory
+AT_ONCE = 20_000  # pairs worked on together, to limit memory
 SKEW = np.linalg.qr([[0.71, 0.33, 0.19], [-0.24, 0.83, 0.41], [0.13, -0.47, 0.92]])[0]  # so rays never run along an edge
 
 
