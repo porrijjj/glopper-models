@@ -255,8 +255,10 @@ def fit_spots(spots, camera, size, soft=None):
 
 
 def extent(points, camera, size):
-    xy = camera.project(points, size)[:, :2]
-    return xy.min(0), xy.max(0)
+    """Where the model starts and ends in the picture. Clay beside a camera that has some behind it would lie endlessly far out."""
+    xy = camera.project(points, size, clay=True)[:, :2]
+    low, high = np.nanmin(xy, 0), np.nanmax(xy, 0)
+    return np.clip([low, high], np.negative(size), np.multiply(size, 2)) if np.isnan(xy).any() else (low, high)
 
 
 def sizes(ratio, sides):
@@ -392,7 +394,7 @@ def in_marks(camera):
 def place(args, parts, size, marks, given, held=(None,) * 4, around=None):
     """The camera of a picture from its marks. The angle in the file is where the search starts. With all four numbers, or with few points, the points only
     say where the camera sits and how large the subject is."""
-    points, pixels, lines, absent = read_pair(args.marks, marks, given, parts, args.out, size[0])
+    points, pixels, lines, absent = read_pair(args.marks, marks, given, parts, size[0])
     if not parts and not lines:
         raise Unreadable('Pass a model too. Points only say something together with one, and before there is one only lines under "directions" find the camera.')
     angle, places = given.get("angle"), np.array(list(points.values()))

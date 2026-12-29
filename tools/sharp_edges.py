@@ -30,10 +30,10 @@ from pathlib import Path
 
 import numpy as np
 
-from build_clay import glb, save
-from join_parts import KNOWN
+from build_clay import save
+from join_parts import KNOWN, tidied
 from model import KINDS, WIDTH, File, Unreadable, bounds, facing, joined, listed, named, spread, unit
-from picture import length, options, spare, start
+from picture import length, options, start
 
 SAME = np.cos(np.radians(1))  # normals closer than this look like one
 POINTS, CORNERS = 34962, 34963  # glTF's numbers for the two kinds of lists
@@ -214,31 +214,9 @@ def numbers(doc, data, number):
     return np.ndarray((a["count"], width), kind, bytes(data), view.get("byteOffset", 0) + a.get("byteOffset", 0), (view.get("byteStride", width * kind.itemsize), kind.itemsize))
 
 
-def tidied(doc, data):
-    """The file without the lists that nothing uses any more."""
-    def keep(name, uses):
-        used = sorted({holder[key] for holder, key in uses})
-        for holder, key in uses:
-            holder[key] = used.index(holder[key])
-        doc[name] = [doc[name][n] for n in used]
-    surfaces = [surface for mesh in doc["meshes"] for surface in mesh["primitives"]]
-    keep("accessors", [*((s["attributes"], name) for s in surfaces for name in s["attributes"]), *((s, "indices") for s in surfaces if "indices" in s),
-                       *((skin, "inverseBindMatrices") for skin in doc.get("skins", []) if "inverseBindMatrices" in skin),
-                       *((s, key) for a in doc.get("animations", []) for s in a["samplers"] for key in ("input", "output"))])
-    keep("bufferViews", [(thing, "bufferView") for thing in [*doc["accessors"], *doc.get("images", [])] if "bufferView" in thing])
-    kept = bytearray()
-    for view in doc["bufferViews"]:
-        start = view.get("byteOffset", 0)
-        view["byteOffset"] = len(kept)
-        kept += data[start:start + view["byteLength"]]
-        kept += b"\0" * (-len(kept) % 4)
-    return glb(doc, bytes(kept))
-
-
 def sharp_edges(args):
     if args.out.suffix.lower() != ".glb":
         raise Unreadable("Name the model something.glb.")
-    spare(args.out, args.model)
     by_hand = [args.sharp, args.smooth, args.sharp_in, args.smooth_in]
     if args.angle is None and not any(by_hand):
         raise Unreadable("Say which edges to set: --angle for all of them, or --sharp, --smooth, --sharp-in or --smooth-in for some.")

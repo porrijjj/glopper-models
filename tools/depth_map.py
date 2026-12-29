@@ -192,8 +192,6 @@ def depth_map(args, parts):
         raise Unreadable("--far-is-bright only works with --depth.")
     if args.download and not args.estimate:
         raise Unreadable("--download only works with --estimate.")
-    if args.depth and args.depth.exists() and args.out.exists() and args.depth.samefile(args.out):
-        raise Unreadable(f"--out would overwrite {args.depth.name}. Choose a different output path.")
     reference, args = load_reference(args)
     found = line_up(args, parts, reference)
     area, notes = found.area, [found.fitted + (f" Subject is cut off at the {edges(found.cut)}." if found.cut.any() else ""), *((text, TROUBLE) for text in found.wrong), *filter(None, [found.about])]

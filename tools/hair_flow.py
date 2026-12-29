@@ -8,7 +8,7 @@ from soft_clay import gap, sides
 NEAR = 0.045               # how far around a start or an end its clay counts as part of it
 STRIDE = 0.012             # between the places of a path
 BOTTOM = -0.85             # how straight down the bottom of hanging hair faces
-LONG = 0.4                 # how long clumps are before the next ones come out from under them
+LONG = 1.7                 # how long clumps are before the next ones come out from under them: about as far as short hair runs. Shorter ones looked lumpy
 USUAL = 0.17               # how wide a clump is
 # Of the width of a clump
 UNEQUAL = [1.2, 0.86, 1.08, 0.74, 1.3, 0.92]  # clumps in a row, so no two beside each other are alike

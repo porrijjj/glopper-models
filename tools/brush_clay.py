@@ -74,9 +74,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from build_clay import as_listed, curve, glb, known, numbers, opened, primitive, save
+from build_clay import as_listed, curve, known, numbers, opened, primitive, save
 from creases import normals_to_write
 from file_summary import misfits, textured
+from join_parts import tidied
 from model import File, Part, Unreadable, facing, listed, named, unit
 from picture import VIEWS, Camera, angle, draw, mark, on_paper, options, page, ruler, start
 from reference_overlay import SPOT
@@ -544,16 +545,16 @@ def brush(part, strokes, say):
         raise Unreadable(f"{part.title} already has a broken surface near {say(place)}. Repair it first. glopper tool file-summary shows every spot.")
     # Shading that rounds off a sharp edge only fits large triangles. If it does not fit in the end, the strokes start again from shading that does.
     for shading in [None] if part.normals is None else [part.shading[part.whole], None]:
-        states, landed, kept = [Clay(*part.welded, shading)], [], []
+        states, landed, kept, own = [Clay(*part.welded, shading)], [], [], shape
         for s in strokes:
             clay, path, spots, by = apply(states[-1], s, kept, say)
             place = None
             if by.any():
                 light = clay.faces is states[-1].faces
-                place, shape = wrong(part, clay, *(by, shape) * light)
+                place, own = wrong(part, clay, *(by, own) * light)
                 if place is not None and light:  # finer clay may bend around it
                     clay, path, spots, by = apply(states[-1], s, kept, say, light=False)
-                    place, shape = wrong(part, clay)
+                    place, own = wrong(part, clay)
             if place is not None:
                 def works(change, kept):
                     clay, _, _, by = apply(states[-1], {**s, **change}, kept, say)
@@ -684,8 +685,6 @@ def brush_clay(model, source, out, picture=None):
         raise Unreadable("Name the new model something.glb.")
     if picture and picture.suffix.lower() != ".png":
         raise Unreadable("Name the picture something.png.")
-    if model.exists() and out.exists() and model.samefile(out):
-        raise Unreadable(f"--out would overwrite {model.name}, and the strokes would add up on the next run. Choose a different name.")
     file = File(model)
     meters, wanted = load(source, file.parts)
     said, rows = [], []
@@ -713,7 +712,7 @@ def brush_clay(model, source, out, picture=None):
             said.append(f"{part.title}: its old shading no longer fit the new shape, so the whole part was reshaded.")
         if picture:
             rows += show(part, strokes, states, landed, meters, [p for p in file.parts if p is not part])
-    save(out, glb(file.json, file.bytes))
+    save(out, tidied(file.json, file.bytes))
     if picture:
         sheet = page("Strokes", ["Other parts are faint, even where they are in front. The green ring marks the clay each stroke reaches. When a stroke moves clay, the third frame shows the same spot from the side."], rows)
         try:

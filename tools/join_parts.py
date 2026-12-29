@@ -22,9 +22,11 @@ from picture import options, start
 
 # Which list in the file a number under each of these names is a place in.
 PLACE_IN = {"bufferView": "bufferViews", "camera": "cameras", "children": "nodes", "index": "textures", "indices": "accessors",
-            "material": "materials", "mesh": "meshes", "sampler": "samplers", "source": "images"}
-LISTS = sorted(PLACE_IN.values())
+            "material": "materials", "mesh": "meshes", "sampler": "samplers", "source": "images",
+            "inverseBindMatrices": "accessors", "input": "accessors", "output": "accessors"}
+LISTS = sorted(set(PLACE_IN.values()))
 KNOWN = re.compile("KHR_materials_(?!variants).+|KHR_mesh_quantization|KHR_texture_(transform|basisu)|EXT_texture_(webp|avif)")  # these add no other numbers
+HARMLESS = re.compile(KNOWN.pattern + "|KHR_materials_variants|KHR_lights_punctual|EXT_mesh_gpu_instancing")  # all numbers of these are in `PLACE_IN`, or no place in its lists
 
 
 def moved(thing, to, key=None):
@@ -96,8 +98,6 @@ def join_parts(paths, out):
         raise Unreadable("Output --out must end in .glb.")
     whole, data, triangles = {k: [] for k in (*LISTS, "extensionsUsed", "extensionsRequired")} | {"asset": {"version": "2.0"}, "scenes": [{"nodes": []}]}, b"", 0
     for number, path in enumerate(paths):
-        if path.exists() and out.exists() and path.samefile(out):
-            raise Unreadable(f"--out would overwrite {path.name}. Choose a different output path.")
         if path.stem in [p.stem for p in paths[:number]]:
             raise Unreadable(f"Two files are named {path.stem}. Rename one (each part takes its file name).")
         doc, numbers = contents(path)
@@ -106,7 +106,7 @@ def join_parts(paths, out):
         except (AttributeError, KeyError, IndexError, TypeError, ValueError) as e:
             raise e if isinstance(e, Unreadable) else Unreadable(f"{path.name} is damaged: {e!r}.") from None
         data += numbers + b"\0" * (-len(numbers) % 4)
-    save(out, glb({"scene": 0, **{k: v for k, v in whole.items() if v}}, data))
+    save(out, tidied({"scene": 0, **{k: v for k, v in whole.items() if v}}, data))
     return f"{out}: {len(paths)} {'part' if len(paths) == 1 else 'parts'}, {triangles:,} triangles."
 
 
@@ -123,12 +123,38 @@ def used(thing, key=None):
         yield PLACE_IN[key], thing
 
 
+def needed(lists, waiting, numbers):
+    """What these places in the lists need, and all that needs in turn: the lists with nothing else in them, where each place went, and the bytes."""
+    found, waiting = {k: set() for k in LISTS}, list(waiting)
+    while waiting:
+        what, n = waiting.pop()
+        if n not in found[what]:
+            found[what].add(n)
+            waiting += used(lists[what][n])
+    to = {k: {n: i for i, n in enumerate(sorted(some))} for k, some in found.items()}
+    whole, data = {k: moved([lists[k][n] for n in sorted(found[k])], to) for k in LISTS}, bytearray()
+    for view in whole["bufferViews"]:
+        start = view.get("byteOffset", 0)
+        view["byteOffset"] = len(data)
+        data += numbers[start:start + view["byteLength"]]
+        data += b"\0" * (-len(data) % 4)
+    return whole, to, bytes(data)
+
+
+def tidied(doc, numbers):
+    """The bytes of a GLB without what nothing in it uses, such as the meshes from before a change. Some programs load those as well."""
+    if not all(HARMLESS.fullmatch(e) for e in doc.get("extensionsUsed", [])):  # another one can name places we would not find
+        return glb(doc, numbers)
+    skins, moves = doc.get("skins", []), [a["samplers"] for a in doc.get("animations", [])]
+    whole, to, data = needed({k: doc.get(k, []) for k in LISTS}, [*(("nodes", n) for n in range(len(doc["nodes"]))), *used(skins), *used(moves)], numbers)
+    more = {"skins": moved(skins, to), "animations": [{**a, "samplers": moved(some, to)} for a, some in zip(doc.get("animations", []), moves)]}
+    return glb({**{k: v for k, v in doc.items() if k not in (*whole, *more)}, **{k: v for k, v in {**whole, **more}.items() if v}}, data)
+
+
 def take_parts(path, only, out):
     """Save the parts that these words name as a file of their own, with the nodes above them, which hold their places."""
     if out.suffix.lower() != ".glb":
         raise Unreadable("Output --out must end in .glb.")
-    if path.exists() and out.exists() and path.samefile(out):
-        raise Unreadable(f"--out would overwrite {path.name}. Choose a different output path.")
     doc, numbers = contents(path)
     parts = read([path], only)
     try:
@@ -141,19 +167,7 @@ def take_parts(path, only, out):
         nodes = {n: {**doc["nodes"][n], "children": [c for c in doc["nodes"][n].get("children", []) if c in kept]} for n in sorted(kept)}
         nodes = {n: {k: v for k, v in node.items() if (k != "children" or v) and (k != "mesh" or n in taken)} for n, node in nodes.items()}
         lists = {**{k: dict(enumerate(doc.get(k, []))) for k in LISTS}, "nodes": nodes}
-        needed, waiting = {k: set() for k in LISTS}, [("nodes", n) for n in nodes]
-        while waiting:
-            what, n = waiting.pop()
-            if n not in needed[what]:
-                needed[what].add(n)
-                waiting += used(lists[what][n])
-        to = {k: {n: i for i, n in enumerate(sorted(some))} for k, some in needed.items()}
-        whole, data = {k: moved([lists[k][n] for n in sorted(needed[k])], to) for k in LISTS}, b""
-        for view in whole["bufferViews"]:
-            start = view.get("byteOffset", 0)
-            view["byteOffset"] = len(data)
-            data += numbers[start:start + view["byteLength"]]
-            data += b"\0" * (-len(data) % 4)
+        whole, to, data = needed(lists, [("nodes", n) for n in nodes], numbers)
         whole["scenes"] = [{**scene, "nodes": [to["nodes"][n] for n in scene["nodes"] if n in kept]}]
         rest = {k: v for k, v in doc.items() if k not in (*whole, "buffers")}
         triangles = count_triangles(path, whole, range(len(whole["nodes"])))

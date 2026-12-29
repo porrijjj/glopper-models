@@ -17,7 +17,7 @@ Without --show, one sheet has a small picture of everything the file holds. With
   bumps   only the normal map, on gray clay, lit from the left and from the right. Add the sculpted clay with
           --earlier to see both side by side.
   edges   cut-out and see-through surfaces on a light and a dark background, then each edge type in color.
-          A one-sided surface is not there from behind, as in an engine. Vertex colors come last.
+          A one-sided surface is not there from behind, edge_on, as in an engine. Vertex colors come last.
 
 Yaw 0 is the front and 90 is the model's own left side. Elevation 90 looks straight down.
 --earlier draws other files beside the model, from the same camera at one scale, oldest first and the model last: an
@@ -42,7 +42,7 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw
 
 from model import FEW, Unreadable, listed, told_apart, unit
-from picture import LIGHT, OTHER_LIGHT, PAPER, SMOOTH, TROUBLE, Camera, behind, close, close_up, command, font, fragments, frame, legend, length, page, ruler, run, seen_in, shade, twice_area, weights
+from picture import LIGHT, OTHER_LIGHT, PAPER, SMOOTH, TROUBLE, Camera, behind, close, close_up, command, edge_on, font, fragments, frame, legend, length, page, ruler, run, seen_in, shade, twice_area, weights
 from textures import MAPS, NO_MAP, Map, Texture, surfaces, to_light, to_screen
 from turnaround_sheet import LARGE, read_earlier
 
@@ -71,7 +71,7 @@ class Piece:
         self.surface, self.fine = surface, fine
         spots = camera.project(surface.part.points, size)
         self.spots, self.corners = spots, spots[surface.faces]
-        self.double, self.back = twice_area(*self.corners.transpose(1, 0, 2)), behind(self.corners, spots)
+        self.double, self.back = twice_area(*self.corners.transpose(1, 0, 2)), behind(self.corners, edge_on(spots))
         self.wide = size[0]
 
     def put(self, rows, faces, pixels):
