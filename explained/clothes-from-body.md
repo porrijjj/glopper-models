@@ -11,6 +11,7 @@ Start a shirt with two numbers: the height of its hem and how far its sleeves go
 - **It spans hollows.** Between the shoulder blades or across the waist it bridges straight over, instead of hugging the skin like paint.
 - **It hangs.** Below the waist it falls straight down, or flares as wide as you ask.
 - **A belt pulls it in.** Whatever lies under a belt gathers closer to the body there.
+- **Given sizes hold.** A size you set wins over room, hanging and flare, and pulls lower trunk layers in until they sit about half a millimeter apart (make a lower layer thinner to slim further). Between two sizes, cloth stays no wider than a straight line unless the body is wider there. Sleeves and legs keep normal clearance (lower sleeves do not give way), and a skirt never comes back in below the seat.
 - **Folds grow out of the cloth.** Each rises gradually, has a soft valley beside it, and runs out through the hem.
 
 ![The dressed figure cut in half from top to bottom, with close-ups of the neck and waist showing a small gap between the skin and every layer.](clothes-from-body-layers.png)
@@ -20,7 +21,7 @@ Start a shirt with two numbers: the height of its hem and how far its sleeves go
 - **What touches or crosses,** where, and how deep.
 - **Extra holes or missing openings:** where a garment has an unexpected hole or lacks its own opening (such as a neck, hem, armhole, sleeve or leg); the clothes are still saved.
 - **How close** each garment comes to the skin and the layers under it, and how much of it is hidden.
-- **Sizes larger than asked or not measured:** the three worst heights or sleeve places (including cuffs) that came out wider or deeper than asked and how many more there are, the smallest size that fits when what lies underneath needs more room, and up to six places that could not be measured because they lie outside the garment or where a sleeve joins the trunk.
+- **Sizes larger than asked or not measured:** the three worst heights or sleeve places (including cuffs) that came out wider or deeper than asked (from 3 mm when held out by what lies underneath, showing both the smallest fit and the bare body, or from 6 mm or 3% otherwise) and how many more there are, plus up to six places that could not be measured because they lie outside the garment or where a sleeve joins the trunk.
 - **When a neck opening is too wide:** on a sleeveless top, if it leaves too little cloth on the shoulders, the edge is kept back from the armholes (and when given as a number, the widest value that fits is shown).
 - **How far it misses** an outline you traced, in millimeters.
 
