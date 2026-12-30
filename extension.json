@@ -573,6 +573,21 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/hair_mass.py"]
     },
     {
+      "id": "hair-cards",
+      "name": "Hair cards",
+      "use": "Lays hair cards over closed hair clay with one matte strand texture, a dark inner layer, and optional drawn curls or a ponytail (the clay sets only overall shape and hairline). Use it in Game mesh (--bare for plain clay) and Materials; shine comes from the game engine. Works best on straight, short and tied hair; refuses long loose hair, leaves tight curls rough up close, cannot find curls by itself, and makes no fur or plaits.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh", "surface"],
+      "filter": { "tags": "models/hair-and-fur" },
+      "args": "HEAD.glb HAIR.glb CARDS.json --out CARDS.glb --show cards.png",
+      "files": [
+        { "path": "explained/hair-cards.md", "name": "How it works" },
+        { "path": "explained/hair-cards-steps.png", "name": "From smooth clay to cards" },
+        { "path": "explained/hair-cards-kinds.png", "name": "Straight, wavy and tied" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/hair_cards.py"]
+    },
+    {
       "id": "clothes-from-body",
       "name": "Clothes from body",
       "use": "Makes shirts, trousers, skirts, dresses, capes and belts on a finished body from a few heights, widths and fold lines, each a closed thin sheet clear of the skin and layers below. Use it in Blockout once the body is in its neutral pose; it reports any spots that touch or cross, but makes no buckles, collars, hoods or wrinkles.",
