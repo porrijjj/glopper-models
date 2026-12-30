@@ -136,28 +136,66 @@ def far(move, near):
     return ", ".join(f"{f'{mm:.2g}' if mm < 1 else f'{mm:,.1f}'.removesuffix('.0')} mm {ways[int(along < 0)]}" for along, ways in zip(move, WAYS) if (mm := abs(along) * 1000) > near * 1000)
 
 
+def shift(parts, whole, near):
+    """The straight move after which the whole holds the most of these files, and what is still wrong then, one text for each file it does not hold."""
+    tried, likely = [], [move if np.abs(move).max() > near else np.zeros(3) for move in moves(parts, whole, near)[:TRIED]]
+    for move in [*likely, np.zeros(3)]:
+        tried.append((move, [text for part in parts for text in differs(part, whole, move)]))
+        if not tried[-1][1]:
+            break
+    return min(tried, key=lambda one: (len(one[1]), one[0].any()))
+
+
+def left_alone(asked, whole, parts, move, near):
+    """The pieces of the whole without a part file at this stage that did not move along with these parts, in words. Such a piece has to be where an earlier
+    part file or an approved whole has it, moved as far as the parts. That whole can itself have been moved away from its part files."""
+    steps = [step for step in asked["below"] if step["stage"] not in (asked["stage"], "reference") and any(one.get("path", "").lower().endswith((".glb", ".gltf")) for one in step["files"])]
+    own = {}
+    for step in steps:
+        if "part" in step:
+            own.setdefault(step["stage"], []).extend(models(step))
+    files = [*parts, *(file for some in own.values() for file in some)]
+    rows, titles = stored(whole), np.repeat([part.title for part in whole.parts for _ in part.surfaces], [len(piece) for piece in pieces(whole)])
+    alone, before = np.arange(len(rows)), [(file, move) for file in files]  # each file, and how far the parts moved since it was approved
+
+    def without(alone, file, far):
+        return alone[lacking(rows[alone], stored(file) + [*far, 0, 0, 0], near)] if len(alone) else alone
+    for file in files:
+        alone = without(alone, file, move)
+    for step in steps if len(alone) else ():
+        if "part" not in step:
+            file = models(step)[0]
+            was, wrong = shift(parts, file, near)
+            if len(wrong) < len(parts):  # a part that is still the same says how that whole lies to these parts
+                ways = [was]
+            else:  # else they were made from its part files, or taken out of the whole itself
+                ways = [shift(own[step["stage"]], file, near)[0], np.zeros(3)] if step["stage"] in own else []
+            alone = min((without(alone, file, move - was) for was in ways or [np.zeros(3)]), key=len)
+            before += [(file, move - was) for was in ways]
+    wrong = []
+    for file, moved in before if len(alone) else ():
+        if words := far(moved, near):
+            left = without(alone, file, np.zeros(3))
+            stayed = [title for title in dict.fromkeys(titles[alone]) if 2 * (titles[left] == title).sum() < (titles[alone] == title).sum()]
+            if stayed:
+                wrong.append(f"{listed(stayed)} stayed where {'it was' if len(stayed) == 1 else 'they were'} while the rest moved {words}.")
+                alone = alone[~np.isin(titles[alone], stayed)]
+    if len(alone) and far(move, near):
+        some = list(dict.fromkeys(titles[alone]))
+        wrong.append(f"{listed(some)} {'has' if len(some) == 1 else 'have'} {many(len(alone), 'point')} not in any approved file (first near {spot(rows[alone[0], :3])}), so the check cannot confirm they moved with the rest ({far(move, near)}).")
+    return wrong
+
+
 def newest_parts(asked):
     whole, = models(asked)
     parts = [part for step in asked.get("below", ()) if step["stage"] == asked["stage"] and "part" in step for part in models(step)]
     if not parts:
         return {"outcome": "pass", "finding": "No part has a step of its own at this stage, so there is nothing to compare."}
-    near, tried = NEAR * np.ptp(ends(whole), 0).max(), []
-    likely = [move if np.abs(move).max() > near else np.zeros(3) for move in moves(parts, whole, near)[:TRIED]]
-    for move in [*likely, np.zeros(3)]:
-        tried.append((move, [text for part in parts for text in differs(part, whole, move)]))
-        if not tried[-1][1]:
-            break
-    move, wrong = min(tried, key=lambda one: (len(one[1]), one[0].any()))
+    near = NEAR * np.ptp(ends(whole), 0).max()
+    move, wrong = shift(parts, whole, near)
     moved = far(move, near)
-    if moved and not wrong:  # what no part file has could have stayed where it was, unless the whole approved before has it there too
-        before = [models(step)[0] for step in asked["below"] if step["stage"] not in (asked["stage"], "reference") and "part" not in step and step["files"]]
-        alone = stored(whole)
-        for among in (np.concatenate([stored(part) for part in parts]) + [*move, 0, 0, 0], *map(stored, before)):
-            alone = alone[lacking(alone, among, near)] if len(alone) else alone
-        if len(alone):
-            wrong = [f"{whole.path.name} has {many(len(alone), 'point')} not in any approved part (first near {spot(alone[0, :3])}), so it cannot confirm they moved with the rest."]
-    if wrong:
-        apart = f" The other parts moved together ({moved})." if moved else ""
+    apart = f" The other parts moved together ({moved})." if moved and wrong else ""
+    if wrong := wrong or left_alone(asked, whole, parts, move, near):
         return {"outcome": "fail", "finding": f"{' '.join(wrong)}{apart} Join the newest parts again, or extract and attach updated parts if the whole was edited directly."}
     return {"outcome": "pass", "finding": f"The whole holds {many(len(parts), 'part')} just as last approved" + (f" (all shifted together: {moved})." if moved else ".")}
 

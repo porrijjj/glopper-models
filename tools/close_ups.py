@@ -8,17 +8,19 @@ APART = 0.06                 # of the span of the marks: closer together than th
 CLOSE, FAR = 0.1, 0.22       # of the span: how tall a close-up is
 AROUND, ENOUGH = 0.05, 12    # of the span: the clay around a mark that is compared, and the fewest points that say something
 LEAST = 0.002                # of the span: a smaller change of form is none
-SIDES = {"l", "r", "left", "right"}
+OTHER = {"l": "r", "r": "l", "left": "right", "right": "left"}
 
 
-def feature(name):
-    """A name without the side it is on, such as "ear lobe" for "ear lobe L"."""
-    return tuple(word for word in re.split(r"[\W_]+", name.casefold()) if word not in SIDES)
+def mirrored(name, other):
+    """Whether one name is the other as a mirror shows it, such as "ear lobe L" and "ear lobe R". Every side in it turns around: the left corner of the left
+    eye is seen as the right corner of the right eye, and never as the right corner of the same eye."""
+    one, two = (re.findall(r"[^\W_]+", each.casefold()) for each in (name, other))
+    return one != two and [OTHER.get(word, word) for word in one] == two
 
 
 def twins(one, other, places, span):
-    """Whether two marks are the left and the right of one feature, by their names or by where they are on the model."""
-    if feature(one) and feature(one) == feature(other):
+    """Whether two marks are the left and the right of one feature: by their names if they are on both sides of the model, or by where they are."""
+    if mirrored(one, other) and places[one][0] * places[other][0] <= 0:
         return True
     return abs(places[one][0]) > AROUND * span and np.linalg.norm(places[one] * (-1, 1, 1) - places[other]) < AROUND * span
 

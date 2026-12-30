@@ -3,9 +3,14 @@
 glopper tool join-parts BODY.glb COAT.glb --out WHOLE.glb
 glopper tool join-parts FITTED.glb --only Head "Eye L" "Eye R" --out Head.glb
 
-Nothing moves or changes: positions, shapes, normals, names and materials stay untouched.
+Joining names each part after its file without reshaping anything or moving parts against each other; place every part
+in its final position first.
 
-Joining names each part after its file and preserves its contents; place every part in its final position first.
+--ground lifts or lowers the whole as one until its lowest point sits at height 0 and reports how far. Leave it out for
+models that do not stand (such as a head alone or a flying bird).
+
+When parts come in different plain clays, all take the clay most parts share (the output names changed parts). Colored,
+textured or differently named materials stay untouched.
 
 --only extracts named parts from one file (e.g. saving Head, Body, Hands and Feet from a whole fitted person) without
 modifying the source file. Use part names from glopper tool file-summary. Marks files pointing "model" at the whole
@@ -16,9 +21,11 @@ import hold_back  # noqa: F401, before NumPy
 import re
 from pathlib import Path
 
+import numpy as np
+
 from build_clay import glb, save
-from model import Unreadable, contents, listed, read
-from picture import options, start
+from model import Unreadable, bounds, contents, listed, read
+from picture import length, options, start
 
 # Which list in the file a number under each of these names is a place in.
 PLACE_IN = {"bufferView": "bufferViews", "camera": "cameras", "children": "nodes", "index": "textures", "indices": "accessors",
@@ -28,6 +35,8 @@ LISTS = sorted(set(PLACE_IN.values()))
 MATERIALS = ("anisotropy|clearcoat|diffuse_transmission|dispersion|emissive_strength|ior|iridescence|pbrSpecularGlossiness|retroreflection|sheen|specular|"
              "transmission|unlit|volume")  # a new one can name its pictures in a way we would not find
 KNOWN = re.compile(f"KHR_materials_({MATERIALS})|KHR_mesh_quantization|KHR_texture_(transform|basisu)|EXT_texture_(webp|avif)")  # these add no other numbers
+ALIKE = 0.25  # how much lighter on screen one clay can be than another and still be meant as the same
+OFF = 0.0005  # meters from the ground that are worth a word
 HARMLESS = re.compile(KNOWN.pattern + "|KHR_materials_variants|KHR_lights_punctual|EXT_mesh_gpu_instancing")  # all numbers of these are in `PLACE_IN`, or no place in its lists
 
 
@@ -94,7 +103,45 @@ def add(whole, start, path, doc, size):
     return triangles
 
 
-def join_parts(paths, out):
+def one_clay(whole, names, files):
+    """Give every part the clay that most of them have, where each file is plain clay but not all the same one. Says which parts changed."""
+    from file_summary import looks, on_screen  # only here, as rig.py needs this file and that one needs rig.py
+    every = [m for parts in files for p in parts for m in p.materials]
+    named = {m["name"] for m in every if m and m.get("name")}
+    if len(named) > 1 or any(looks(parts)[0] for parts in files) or not looks([p for parts in files for p in parts])[0]:
+        return []  # other names are other materials, even where they still look alike
+    light = [on_screen(np.array((m or {}).get("pbrMetallicRoughness", {}).get("baseColorFactor", [1, 1, 1])[:3])).mean() for m in every]
+    if np.ptp(light) > ALIKE:
+        return []
+    finish = [next((m["pbrMetallicRoughness"] for p in parts for m in p.materials if m and "pbrMetallicRoughness" in m), None) for parts in files]
+    most = max((f for f in finish if f), key=finish.count)
+    clay = next(m for m in every if m and m.get("pbrMetallicRoughness") == most)
+    given = whole["materials"]
+    for surface in (s for mesh in whole["meshes"] for s in mesh["primitives"]):
+        own = given[surface["material"]] if "material" in surface else {}
+        own = {**{k: v for k, v in clay.items() if k != "doubleSided"}, **{k: v for k, v in own.items() if k == "doubleSided"}}
+        if own not in given:
+            given.append(own)
+        surface["material"] = given.index(own)
+    changed = [name for name, f in zip(names, finish) if f != most]
+    return [f"{listed(changed, 20)} came in another clay and now {'has' if len(changed) == 1 else 'have'} the same clay as the rest."]
+
+
+def on_ground(whole, files, ground):
+    """Move everything as one until the lowest point is at 0, or say that it is a little off."""
+    lo, hi = bounds([p for parts in files for p in parts])
+    low, off = float(lo[1]), f"{length(abs(lo[1]))} {'below' if lo[1] < 0 else 'above'} 0"
+    if not ground:
+        slightly = len(files) > 1 and OFF < abs(low) < 0.1 * float(hi[1] - lo[1])
+        return [f"The lowest point is {off}. If this stands on the ground, add --ground to move the whole there."] * slightly
+    if abs(low) < 1e-6:
+        return ["The lowest point is already at 0, so nothing moved."]
+    for n in whole["scenes"][0]["nodes"]:
+        whole["nodes"][n]["translation"] = [0, -low, 0]
+    return [f"The lowest point was {off}; everything was {'lifted' if low < 0 else 'lowered'} {length(abs(low))} as one to height 0."]
+
+
+def join_parts(paths, out, ground=False):
     """Join the files, save the whole, and say what was made."""
     if out.suffix.lower() != ".glb":
         raise Unreadable("Output --out must end in .glb.")
@@ -108,8 +155,10 @@ def join_parts(paths, out):
         except (AttributeError, KeyError, IndexError, TypeError, ValueError) as e:
             raise e if isinstance(e, Unreadable) else Unreadable(f"{path.name} is damaged: {e!r}.") from None
         data += numbers + b"\0" * (-len(numbers) % 4)
+    files = [read([path], []) for path in paths]
+    said = [*one_clay(whole, [path.stem for path in paths], files), *on_ground(whole, files, ground)]
     save(out, tidied({"scene": 0, **{k: v for k, v in whole.items() if v}}, data), *paths)
-    return f"{out}: {len(paths)} {'part' if len(paths) == 1 else 'parts'}, {triangles:,} triangles."
+    return "\n".join([f"{out}: {len(paths)} {'part' if len(paths) == 1 else 'parts'}, {triangles:,} triangles.", *said])
 
 
 def used(thing, key=None):
@@ -182,12 +231,15 @@ def take_parts(path, only, out):
 def run(args):
     if args.only and len(args.models) > 1:
         raise Unreadable("Pass only one model file with --only.")
-    return take_parts(args.models[0], args.only, args.out) if args.only else join_parts(args.models, args.out)
+    if args.only and args.ground:
+        raise Unreadable("--ground is for joining. A part taken out with --only keeps its place.")
+    return take_parts(args.models[0], args.only, args.out) if args.only else join_parts(args.models, args.out, args.ground)
 
 
 if __name__ == "__main__":
     ap = options(__doc__)
     ap.add_argument("models", type=Path, nargs="+", metavar="PART.glb")
     ap.add_argument("--only", nargs="+", default=[], metavar="PART", help="extract only these parts from one file instead of joining")
+    ap.add_argument("--ground", action="store_true", help="lift or lower the whole as one until its lowest point is at height 0")
     ap.add_argument("--out", type=Path, required=True, metavar="WHOLE.glb")
     start(run, ap)

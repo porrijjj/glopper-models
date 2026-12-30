@@ -1,16 +1,16 @@
-"""Make clothes on a finished body: shirts, trousers, skirts, dresses, capes and belts, each a closed thin sheet over what lies under it.
+"""Make shirts, trousers, skirts, dresses, capes and belts on a finished body as closed thin sheets.
 
 glopper tool clothes-from-body BODY.glb CLOTHES.json --marks marks.json --out CLOTHES.glb --show clothes.png
 
-Use in Blockout once the body stands in neutral pose, arms clear of the trunk. BODY.glb is never modified.
+Use in Blockout on a neutral-pose body with arms clear of the trunk; BODY.glb is never changed.
 
 Fastest path to a first result:
-  1. Joints: pass --marks with the base person's marks file, or put left-side "joints" in CLOTHES.json.
-  2. Bare clothes: list garments innermost first with heights in meters (read off a ruler), then run:
+  1. Joints: pass --marks (base person's marks file), or list left-side "joints" in CLOTHES.json.
+  2. Bare clothes: list garments innermost first with ruler heights in meters, then run:
        {"clothes": [{"name": "Shirt", "kind": "top", "hem": 0.8, "sleeves": 2},
                     {"name": "Trousers", "kind": "trousers"}]}
-  3. Fit: inspect clothes.png (all sides with rulers, then each garment alone). Add "size" where a picture shows it wider or narrower.
-  4. Openings and folds: add "neck", "front" and "folds" last, reading places off the rulers or a picture.
+  3. Fit: check clothes.png (all sides with rulers, each garment alone) and add "size" where a picture differs.
+  4. Openings and folds: add "neck", "front" and "folds" last from the rulers or a picture.
 
 Full example (for a body without a marks file):
 
@@ -27,47 +27,47 @@ Full example (for a body without a marks file):
        {"name": "Belt", "kind": "band", "from": 1.05, "to": 1.09}]}
 
 Units & places:
-  Meters by default ("unit": 0.01 for cm). Y up, front +Z, model's own left +X (also seen from the back).
-  Give left-side joints; the right side is mirrored. Where sides differ, name both ("shoulder L", "shoulder R").
+  Meters by default ("unit": 0.01 for cm). Y up, front +Z, model's left +X (also from behind).
+  Give left-side joints (right is mirrored); if sides differ, name both ("shoulder L", "shoulder R").
   A path is {"from": VIEW, "at": [[across, up], ...]} with VIEW "front", "back", "left", "right", "top", "bottom", or [yaw, elevation].
-  A third entry overrides VIEW per point, or reads pixels from a marks picture or tool sheet: [512, 96, "front.png"].
+  A third entry overrides VIEW per point, or reads marks-picture/sheet pixels: [512, 96, "front.png"].
 
 Kinds:
-  top       Shirt, jacket, coat or dress. Needs "hem". "sleeves": 0 none (default), 1 elbow, 2 wrist, up to 2.6 over the hand. Tucks in if "hem" ends inside later trousers or skirt.
+  top       Shirt, jacket, coat or dress. Needs "hem". "sleeves": 0 none (default), 1 elbow, 2 wrist, up to 2.6 over hand. Tucks in if "hem" ends inside later trousers/skirt.
   trousers  "top" and "legs" are heights (default: below waist to ankles).
-  skirt     Needs "hem". "top" is waist height (default: narrowest point of the body). Never narrows back in below the seat.
-  cape      Needs "hem". Lies over both shoulders and arms.
-  band      Belt or sash. Needs "from" and "to". Pulls earlier garments in under it.
+  skirt     Needs "hem". "top": waist height (default: narrowest body point). Without "size", never narrows below seat.
+  cape      Needs "hem". Lies over shoulders and arms; if narrower than hands, bulges over them and narrows below.
+  band      Belt or sash. Needs "from", "to". Pulls earlier garments in under it (between "size" rows too, not at one).
 
 Keys:
-  room      Distance from what lies under it (default 0.008 on skin, 0.005 on cloth, 0.018 cape; 0.03 to 0.05 is loose), or [height, room] rows. Loose sleeveless tops lie close at the shoulders and add 3.5 cm of room per 10 cm down until reaching full "room".
-  size      [height, width] or [height, width, depth] rows from a picture; overrides "room", "hang" and "flare". Between
-            rows, cloth stays within a straight line unless the body is wider. Lower layers give way down to ~0.5 mm apart
-            (lower their "thick" to slim further); sleeves and legs keep usual clearance, and lower sleeves do not give way.
-            Reports misses (worst first, cuffs included: >= 3 mm if held out by what is under it, else >= 6 mm or 3%) and unmeasured rows.
+  room      Gap to layers below (default 0.008 skin, 0.005 cloth, 0.018 cape; 0.03-0.05 loose), or [height, room] rows. Loose sleeveless tops sit close at shoulders and add 3.5 cm per 10 cm down to "room".
+  size      [height, width] or [height, width, depth] rows from a picture; holds wider or narrower over "room", "hang", "flare", "waves", "cuff",
+            waistband and belts (trunk, sleeves, legs). Below seat it narrows skirts, dresses and capes; at a waistband height, no waistband edge
+            shows. Between rows, cloth stays within a straight line unless the body is wider; lower trunk layers give way to ~0.5 mm (lower "thick"
+            to slim further), while sleeves/legs keep usual clearance and lower sleeves stay put. Only body, an arm, the other leg or lower layers
+            can block a size; reports misses (worst first, cuffs included: larger >= 3 mm if held out by body, skirt/dress legs, cape arms or lower
+            layers, else >= 6 mm or 3%; smaller >= 6 mm or 3%, naming arm or other leg) and unmeasured rows (outside cloth, or where sleeve and trunk meet).
   hang      Height where cloth starts hanging straight down (default: below waist or belt).
-  flare     How much farther out the cloth goes per meter down (0.3 suits a tunic).
+  flare     Outward spread per meter down (0.3 suits a tunic).
   waves     Fold count around a hanging hem, or [count, height].
   cuff      Height of a gathered edge at the hem.
-  sleeves, legs  Number, or {"to", "room", "size", "cuff", "hang", "flare"}. Without "to" they reach the wrists or ankles. Sleeve places use
-            the "sleeves" scale (0 shoulder, 1 elbow, 2 wrist); sleeves too short to wrap the arm become a shoulder cap with an armhole below.
-  armpit    Drop below the body's armpit (default: as little as layers allow for full sleeves, about 3.5 cm for a sleeveless or cap-sleeve armhole). 0.08 to 0.15 is a low, wide armhole.
-  neck      Distance from the neck (about -0.06 to 0.16 on a 1.65 m body, scaling with height; negative goes up it), or a front path (back follows; with "mirror": true, it may go all the way around to x = 0 at the back). Without sleeves, keeps about 3 cm on each shoulder; with sleeves, may go off the shoulder.
-  hem       Height, or a path around the body (from front, back or side views, not from above or below). With "mirror": true, draw one half from x = 0 in front to x = 0 at the back.
-  front     Crossing path(s) with "over": "left" or "right" (the model's side on top), or one path with "mirror": true for an open front.
-  folds     Large folds along paths: "wide" (one number, or [start, end]), "high", "mirror". A fold ending near a hem runs out through it.
-            For cloth that puffs over a belt, make "size" wider 2 to 4 cm above the belt and add a fold along it there.
-  seam      true adds a shoulder-seam groove; use when the picture shows a set-in sleeve.
+  sleeves, legs  Number, or {"to", "room", "size", "cuff", "hang", "flare"} (default: wrists/ankles). Sleeve places use 0 shoulder, 1 elbow,
+            2 wrist; sleeves too short to wrap the arm become a shoulder cap with an armhole below.
+  armpit    Drop below armpit (default: minimum over layers for full sleeves, ~3.5 cm sleeveless/cap; wide sized trunk/sleeve lowers it). 0.08-0.15 is a low, wide armhole.
+  neck      Distance from neck (-0.06 to 0.16 at 1.65 m height, scaling with height; negative goes up it), or front path (back follows; "mirror": true can reach x = 0 at back). Sleeveless keeps ~3 cm on each shoulder; sleeves may go off-shoulder.
+  hem       Height, or path around body (front/back/side views, not top/bottom). With "mirror": true, draw x = 0 front to back.
+  front     Crossing path(s) with "over": "left" or "right" (model's side on top), or one path with "mirror": true for open front.
+  folds     Large folds along paths: "wide" (number or [start, end]), "high", "mirror". Ending near a hem runs through it.
+            To puff cloth over a belt, widen "size" 2 to 4 cm above the belt and add a fold there.
+  seam      true adds a shoulder-seam groove (for a set-in sleeve).
   inside    Solid parts (such as boots) that trousers tuck into.
   thick     Cloth thickness (default 0.0032).
   outlines  Outer-edge pixels per marks picture, as in glopper tool hair-mass, to measure misses.
-  solid     Top-level list of non-skin parts in BODY.glb. Clothes stay clear of them.
+  solid     Top-level list of non-skin parts in BODY.glb; clothes stay clear of them.
 
-Output: touches or crosses, extra holes or missing openings (clothes are still saved), closest gap to skin and lower layers, share hidden, sizes larger than asked or not measured, neck edges kept back from armholes, and outline miss in millimeters.
+Output: touches/crosses, extra holes or missing openings (clothes still save), closest gap to skin/lower layers, share hidden, sizes larger or smaller than asked (with reason) or not measured, neck edges kept back from armholes, outline miss in mm.
 
-Limits: no plain buckles or hoods (add with glopper tool clay-from-shapes in Blockout); no buttons, small pockets, collars or wrinkles (wait for
-Refinement—add shapes with glopper tool clay-from-shapes there); no stitches (Materials); and no cloth resting on the ground or furniture.
-Cannot fix wrong body proportions.
+Limits: no plain buckles/hoods (glopper tool clay-from-shapes in Blockout); no buttons, small pockets, collars or wrinkles (Refinement; add shapes with glopper tool clay-from-shapes); no stitches (Materials); no cloth on ground/furniture. Cannot fix wrong body proportions.
 """
 from hold_back import THREADS  # before NumPy
 
@@ -75,6 +75,7 @@ import json
 import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import cached_property
+from itertools import pairwise
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -531,7 +532,7 @@ class Tube:
         self.u = np.cross(self.along, self.v)
         self.past = count
         self.half = self.reach(points, -half, half)
-        self.out, self.widest = np.zeros_like(self.half), np.zeros(len(self.line))
+        self.out, self.widest, self.asked = np.zeros_like(self.half), np.zeros(len(self.line)), None
 
     def reach(self, points, low, high):
         """How far out these points lie in every direction, from so far before every place on the line to so far behind it."""
@@ -605,7 +606,7 @@ class Tube:
         """As wide, and as deep where that is given, as a picture shows at some places. The rest goes along. Between two of them it is no wider than
         a straight line from one to the other, unless `close`, which is the same cloth where it spans nothing, is wider there."""
         order = np.argsort(at)
-        at, wide, deep = at[order], wide[order], deep[order]
+        at, wide, deep = self.asked = at[order], wide[order], deep[order]
         rows_, own = np.arange(len(self.line)), spans(self.half)
         across, through = (np.array([np.interp(a, rows_, some) for a in at]) for some in own)
         a = wide / across
@@ -615,6 +616,19 @@ class Tube:
             most = [np.maximum(np.interp(rows_, at, asked), some * np.interp(rows_, at, np.minimum(asked / np.interp(at, rows_, some), 1))) for asked, some in zip((wide, deep), spans(close))]
             a, b = (np.where((rows_ > at[0]) & (rows_ < at[-1]), np.fmin(x, line / some), x) for x, line, some in zip((a, b), most, own))
         return self.scaled(a, b)
+
+    def drop(self, begin, end, flare=0, still=None):
+        """Hang from `begin`, but keep to the sizes: down to the last of them the cloth only spans what lies between two, from `still` on, and it
+        hangs from there."""
+        if self.asked is not None and (last := int(round(self.asked[0][-1]))) > begin:
+            held, at, rows_ = self.half.copy(), self.asked[0], np.arange(len(self.line))
+            self.hang(begin if still is None else min(max(begin, still), last), last)
+            self.half[last + 1:] = held[last + 1:]
+            a, b = (np.maximum(np.interp(rows_, at, asked), some) / own for asked, some, own in zip(self.asked[1:], spans(held), spans(self.half)))
+            between = (rows_ > at[0] - 1) & (rows_ < at[-1] + 1)
+            self.scaled(*(np.where(between, np.fmin(some, 1), 1) for some in (a, np.where(b == b, b, a))))
+            begin = last
+        return self.hang(begin, end, flare)
 
     def scaled(self, across, through):
         self.half *= np.sqrt((across[:, None] * np.cos(TURNS)) ** 2 + (through[:, None] * np.sin(TURNS)) ** 2)
@@ -702,6 +716,7 @@ class Cloth:
         self.between = ()  # what parts the legs of trousers, and how far the inside of the cloth stays off that
         self.around = None  # the part of it that goes around the trunk, if it has sleeves too
         self.pressed = 0, None  # how deep an arm that passes the cloth presses it in, and where
+        self.sleeves_at = []  # its sleeves as fields
         self.sleeve = None  # below zero nearer to the arms than to the trunk, if sleeves reach below the hem
         self.arms, self.legs = [], []  # the tubes of its sleeves, with where each begins and ends, and of its legs
         self.holes, self.strap = [], ""  # the armholes, if it has no sleeves, and what to say about the straps beside them
@@ -738,9 +753,29 @@ class Cloth:
             return self.belts[-1][0]
         return min([low for low, high in self.belts if low > self.figure.crotch], default=usual)
 
+    def sized_in(self, low, high):
+        """Whether a size says how wide the cloth is between these heights, or right beside them."""
+        given = self.said.get("size")
+        return given is not None and bool(((given[:, 0] > low - 0.002 * self.m) & (given[:, 0] < high + 0.002 * self.m)).any())
+
+    def gathers(self):
+        """The heights where a band draws the cloth in, which is not where a size says how wide it is. The last is where it is tucked in, if it is."""
+        bands = len(self.belts) - self.tucked
+        return [belt for i, belt in enumerate(self.belts) if i >= bands or not self.sized_in(*belt)]
+
+    def kept_wide(self, trunk, gives=1.0):
+        """A field beyond which nothing may take the cloth in, or it would not be as wide as its sizes say: the trunk where they are, and so much
+        farther in for every meter away from them. Between two it is the trunk too, unless a band draws the cloth in there."""
+        y, at = self.places[1], np.sort(self.said["size"][:, 0])
+        away = np.abs(y.ravel()[:, None] - at).min(1).reshape(y.shape)
+        for low, high in pairwise(at):
+            if not any(a < high and b > low for a, b in self.gathers()):
+                away = np.where((y > low) & (y < high), 0, away)
+        return trunk + gives * away
+
     def gathered(self, tube, held):
         """Draw the cloth in where a band goes around it."""
-        for low, high in self.belts:
+        for low, high in self.gathers():
             away = np.maximum(np.arange(len(tube.line)) - tube.height(low), tube.height(high) - np.arange(len(tube.line)))
             share = (1 - rise(away, 0.5, 11))[:, None]
             tube.half = tube.half * (1 - share) + (held + self.close) * share
@@ -804,8 +839,9 @@ class Cloth:
         for row, k, ok in zip(given, at, held):
             self.asked.append((f"sleeve place {row[0]:.4g}" if sleeve else f"{row[0] / self.said['unit']:.4g}", row[1:], tube, k if ok else None))
 
-    def across(self, level, tube, at):
-        """How wide and how deep the cloth is around a place on a line, or nan where it goes on into another piece."""
+    def across(self, level, tube, at, under=False):
+        """How wide and how deep the cloth is around a place on a line, or nan where it goes on into another piece. What is `under` it counts whole:
+        both legs where that place lies between them, and the arms in a cape."""
         i, turn, m, body, sleeve = int(round(at)), TURNS[::2], self.m, self.figure, any(tube is arm for arm, *_ in self.arms)
         ways = np.cos(turn)[:, None] * tube.u[i] + np.sin(turn)[:, None] * tube.v[i]
         if not sleeve:  # level, as a height is read
@@ -817,39 +853,59 @@ class Cloth:
         if tube in self.legs:  # each leg ends at the plane between them
             found = np.where(np.sign(middle[0] - body.x) * (places[:, :, 0] - body.x) < 0, 1, found)
         last, j = (found > 0).argmax(0), np.arange(len(turn))
+        whole = under and not sleeve and tube not in self.legs and (self.said["kind"] == "cape" or found[0, 0] > 0)
+        if whole:  # up to the last place inside, no farther out than the cloth
+            inside = (found <= 0) & (out[:, None] < tube.ring()[i].max())
+            last = np.where(inside.any(0), len(out) - inside[::-1].argmax(0), 0)
         a, b = found[last - 1, j], found[last, j]
-        far = np.where(last > 0, out[last - 1] + (out[last] - out[last - 1]) * np.clip(a / np.minimum(a - b, -1e-9), 0, 1), np.nan)
+        far = np.where(last > 0, out[last - 1] + (out[last] - out[last - 1]) * np.clip(a / np.minimum(a - b, -1e-9), 0, 1), 0 if whole else np.nan)
         if sleeve:  # what goes through the trunk is no outline of a sleeve
             near = self.grid.at(self.around, places.reshape(-1, 3)).reshape(found.shape) < 0.01 * m
             if np.isnan(far).any() or (near & (out[:, None] <= far + self.grid.grain)).any():
                 return [np.nan, np.nan]
-        else:
-            far[body.nearest_limb(middle + np.nan_to_num(far)[:, None] * ways) > 0] = np.nan
+        elif self.sleeves_at and not whole:
+            ends = middle + np.nan_to_num(far)[:, None] * ways
+            far[np.min([self.grid.at(some, ends) for some in self.sleeves_at], 0) < np.minimum(self.grid.at(self.around, ends), 0.02 * m)] = np.nan
         return [np.nan if np.isnan(far[np.abs(side) > 0.8]).any() else np.nanmax(far * side) - np.nanmin(far * side) for side in (np.cos(turn), np.sin(turn))]
 
     def missed(self):
-        """What to say about sizes that came out larger than asked, the worst first, and about those that can't be measured."""
-        found, lost, grid = {}, [], self.grid
+        """What to say about sizes that came out larger or smaller than asked, the worst first, and about those that can't be measured."""
+        found, small, lost, grid = {}, {}, [], self.grid
         for called, asked, tube, at in self.asked:
-            if called in found or any(called == one.split(" at ")[-1] for one in lost):
+            if called in found or called in small or any(called == one.split(" at ")[-1] for one in lost):
                 continue
             spot = np.array([[np.interp(at or 0, np.arange(len(tube.line)), some) for some in tube.line.T]])
             if at is None or not 1 < spot[0, 1] / grid.grain - grid.first[1] < grid.size[1] - 2 or any(grid.at(cap, spot)[0] > 0 for cap in self.caps):
                 lost.append(called)
                 continue
-            got, least = (np.array(self.across(level, tube, at)) for level in (self.level, self.least()))
+            got, least = np.array(self.across(self.level, tube, at)), np.array(self.across(self.least(), tube, at, under=True))
             known_ = (asked == asked) & (got == got)
             partly = known_.any() and (known_ != (asked == asked)).any()
             if partly or not known_.any():
                 lost.append(f"{('width', 'depth')[int(known_[0])]} at {called}" if partly else called)
-            over = np.where(known_, got - asked, 0).max()
-            held = bool((known_ & (least > asked)).any())
-            if over > (0.003 * self.m if held else max(0.006 * self.m, 0.03 * np.nanmax(asked))):
-                size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked, least, np.array(self.across(self.every[0], tube, at)) if held else least)]
+            over, less = np.where(known_, got - asked, 0).max(), np.where(known_, asked - got, 0).max()
+            held, most = bool((known_ & (least > asked)).any()), max(0.006 * self.m, 0.03 * np.nanmax(asked))
+            if less > most:
+                size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked)]
+                small[called] = less, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}{self.why_small(tube, at, asked)}"
+            if over > (0.003 * self.m if held else most):
+                size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked, least, np.array(self.across(self.every[0], tube, at, under=True)) if held else least)]
                 found[called] = over, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}" + f" (smallest fit over what is under it: {size[2]}; bare body: {size[3]})" * held
         worst = [text for _, text in sorted(found.values(), reverse=True)]
         said = [f'  Larger than asked in "size": {listed(worst, 3)}.'] if worst else []
+        worst = [text for _, text in sorted(small.values(), reverse=True)]
+        said += [f'  Smaller than asked in "size": {listed(worst, 3)}.'] if worst else []
         return said + [f'  Not measured in "size": {listed(lost, 6)} (outside the cloth or where sleeve joins trunk).'] * bool(lost)
+
+    def why_small(self, tube, at, asked):
+        """What keeps the cloth from being as wide as asked there, if that is known."""
+        if tube in self.legs:
+            return " (the other leg is in the way)"
+        i, half = int(round(at)), asked[0] / 2
+        ends = tube.line[i] + np.array([-half, half])[:, None] * tube.u[i]
+        if half == half and self.off is not None and (self.grid.at(self.off, ends) > -0.002 * self.m).any():
+            return " (an arm is in the way)"
+        return ""
 
     def miscounted(self):
         """What to say if an opening has no rim around its place, or a rim is around none of them."""
@@ -872,14 +928,11 @@ class Cloth:
         said, m = self.said, self.m
         flare = flare if said["flare"] is None else said["flare"]
         if hem < begin:
-            held, given, start = tube.half.copy(), said["size"], begin
-            if given is not None and (low := max(given[:, 0].min(), hem)) < begin:  # down to there it is as wide as the sizes say, but never comes back in below the seat
-                tube.hang(tube.height(min(begin, max(low, self.figure.hip))), end := int(round(tube.height(low))))
-                tube.half[end + 1:], start = held[end + 1:], low
-            tube.hang(tube.height(start), tube.height(hem) + 4, flare).smooth(3)
+            held = tube.half.copy()
+            tube.drop(tube.height(begin), tube.height(hem) + 4, flare, tube.height(self.figure.hip)).smooth(3)
             if self.sized:
                 self.slim(tube)
-            if said.get("cuff"):
+            if said.get("cuff") and not self.sized_in(hem, hem + said["cuff"]):
                 rows_ = np.arange(len(tube.line))
                 share = rise(rows_, tube.height(hem + said["cuff"]) - 2.5, tube.height(hem + said["cuff"]) + 0.5)[:, None]
                 tube.half = tube.half * (1 - share) + (held - self.room(said["room"]) + self.close) * share
@@ -891,6 +944,10 @@ class Cloth:
             high = high or WAVE * step.sum() / count
             share = np.clip((np.arange(len(tube.line)) - begin) / max(end - begin, 1), 0, 1.2)[:, None]
             tube.out += high * share ** 1.4 * waves(count, share, (np.cumsum(step) - step) / step.sum() * 2 * np.pi)
+            if tube.asked is not None:  # a size is measured over the waves, whose tips are rounded off later
+                ring = tube.ring()
+                ring = (np.roll(ring, 1, 1) + 2 * ring + np.roll(ring, -1, 1)) / 4
+                tube.scaled(*(np.where(share[:, 0] > 0, 2 - np.ptp(ring * way, 1) / own, 1) for way, own in zip((np.cos(TURNS), np.sin(TURNS)), spans(tube.half))))
 
     def sleeves(self):
         """The tubes around the arms, and where each ends."""
@@ -935,10 +992,10 @@ class Cloth:
             self.fit(tube, where, given["size"], end, self.said["kind"] == "top")
         if given["hang"] is not None or given["flare"]:
             begin = where(given["hang"] if given["hang"] is not None else 0)
-            tube.hang(begin, end + 3, given["flare"])
+            tube.drop(begin, end + 3, given["flare"])
         tube.smooth(2)
-        if given["cuff"]:
-            begin = end - given["cuff"] / tube.step
+        begin = end - (given["cuff"] or 0) / tube.step
+        if given["cuff"] and not (tube.asked is not None and ((tube.asked[0] > begin - 0.2) & (tube.asked[0] < end + 0.5)).any()):
             if given["room"] is None and given["size"] is None:  # what a cuff gathers is fuller right above it
                 tube.half += 0.007 * m * (rise(rows_, begin - 22, begin - 5))[:, None]
             share = rise(rows_, begin - 1.6, begin + 0.4)[:, None]
@@ -1035,10 +1092,10 @@ class Cloth:
         # That makes round forms smaller, and a waist asked for would not come out. Give them back what they lost, as one broad form.
         self.level += blurred(np.minimum(before - self.level, 0), SPREADS * m / self.grid.grain)
 
-    def hug(self):
+    def hug(self, trunk):
         """Lay the cloth close where a band goes around it. It gets looser from there."""
         x, y, _ = self.places
-        belts = [*self.belts]
+        belts, soft = self.gathers(), 0.012 * self.m
         if self.tucked:  # the last is where it is tucked in: only well below that edge, or a line would show around the cloth above it
             belts[-1] = belts[-1][0], belts[-1][1] - 0.03 * self.m
         for low, high in belts:
@@ -1048,7 +1105,8 @@ class Cloth:
                 continue
             away = np.maximum(np.maximum(low - y, y - high), 0) + 2 * np.maximum(np.abs(x - self.figure.x) - wide.max() - 0.01 * self.m, 0)  # not around an arm
             under = blurred(np.minimum.reduce([self.skin, *self.below]), 0.008 * self.m / self.grid.grain)
-            self.level = both(self.level, under - self.close - 0.002 * self.m - 0.6 * away, 0.012 * self.m)
+            close = under - self.close - 0.002 * self.m - 0.6 * away
+            self.level = both(self.level, close if self.said["size"] is None else np.minimum(close, self.kept_wide(trunk) - soft), soft)
 
     def draw_in(self, trunk, limbs=()):
         """Where sizes hold, take back what rounding and raising the cloth have added to the trunk, but not where a sleeve begins."""
@@ -1128,11 +1186,24 @@ class Cloth:
         soft = 0.008
         if self.arch is None:
             self.arch, soft = self.arches(), 0.024  # the edges of what is taken away are rounded once
+            for kept in self.kept_open():
+                self.arch = np.minimum(self.arch, kept - soft * self.m - 0.3 * self.loose())
         spare = 0.3 * max(self.grid.grain - 0.005 * self.m, 0) * np.clip(1 + self.arch / (0.05 * self.m), 0, 1)  # a coarse grid can't show a narrow angle exactly
         self.level = np.minimum(both(self.level, self.arch, soft * self.m + 0.3 * self.loose()), self.least() - spare).astype("f4")
         # Along the edge of the opening, arm and trunk meet in a crease too sharp for the grid, and it would come out ragged. Fill it a little.
         near = rise(self.arch, -0.03 * self.m, -0.005 * self.m)
         self.level = (self.level - near * np.maximum(self.level - blurred(self.level, EVENED * self.m / self.grid.grain), 0)).astype("f4")
+
+    def kept_open(self):
+        """Fields beyond which the opening under an arm may not take the cloth in: a wide trunk or sleeve goes on up to where they meet, and it begins
+        below that."""
+        if self.said["size"] is not None:
+            yield self.kept_wide(self.around, 0.35)
+        for (tube, *_), level in zip(self.arms, self.sleeves_at):
+            if tube.asked is not None:
+                first, last = np.round(tube.asked[0][[0, -1]]).astype(int)
+                before, past = (sum((place - spot) * way for place, spot, way in zip(self.places, tube.line[i], tube.along[i])) for i in (first, last))
+                yield level + 0.35 * np.maximum(np.maximum(-before, past), 0)
 
     def loose(self):
         """How much more room trunk or sleeves have than is usual."""
@@ -1885,6 +1956,7 @@ def make(cloth, eyes, tucked):
         if ends and (path or min(ends) < hem):  # the sleeves go on below the hem, or below a part of it, and it only cuts what is nearer to the trunk
             cloth.sleeve = np.minimum.reduce(sleeves) - cloth.around
             cloth.around = np.maximum(cloth.around, hem - 0.03 * m - y)
+        cloth.sleeves_at = sleeves
         cloth.add(cloth.around, 0.03)
         for level in sleeves:
             cloth.add(level, 0.014)
@@ -1917,7 +1989,7 @@ def make(cloth, eyes, tucked):
     if kind == "top":
         cloth.lift()
     if kind != "cape":
-        cloth.hug()
+        cloth.hug(trunk_)
     cloth.draw_in(trunk_, sleeves)
     cloth.clear(6, 3, 1.5)
     if kind == "top":
