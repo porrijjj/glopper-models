@@ -20,7 +20,7 @@ OVER_EAR, OVER_SKIN = 0.015, 0.012  # hair this close above an ear or bare skin 
 ROOM = 0.0095              # how far the dark layer inside stays from where the hair ends
 CLAY_NEAR = 0.006          # how far to the side of the clay is still on it
 INNER = 0.012              # how far from where the hair ends that is
-LIFTED = 0.5               # of the width of a curl, how far off the clay it can stand before something has to be behind it
+LIFTED = 0.15              # of the width of a curl, how far off the clay its underside can be before something has to be behind it
 FAR_OUT = 0.015            # clay this far from the skin hangs beside the head more than it lies on it
 BY_CUT = 0.048             # how far from the flat end of hanging hair its underside can still turn a lock around
 ISLAND = 0.02              # how wide a patch has to be to count as the inside of the clay
@@ -241,10 +241,20 @@ class Coat:
         rim = np.unique(ends[self.outer[ends].sum(1) == 1])
         self.edge = self.clay[rim]
         self.to_edge = nearest(self.skin, self.edge, most=NEAR_EAR * 2 * self.k)[1] if len(rim) else np.full(len(self.skin), np.inf)
+        self.shore = self.find_shore()
         self.ear = self.flap & ~self.covered & (self.to_edge < NEAR_EAR * self.k)
         if self.ear.any():  # and the hollows between its folds
             self.ear |= ~self.covered & (nearest(self.skin, self.skin[self.ear], most=0.02 * self.k)[1] < 0.005 * self.k)
         self.ear_front = self.ear & ((self.skin_out * unit(self.skin - self.skin[self.covered].mean(0))).sum(1) > 0.2)  # hair can lie close behind one
+
+    def find_shore(self):
+        """Where the clay leaves the skin, on the skin itself. Under hair that stands out like a visor that is far behind its edge."""
+        found, up = [np.zeros((0, 3))], self.under - BARE
+        for row, spot in pairs(self.skin, self.skin, 0.006):
+            use = self.covered[row] & ~self.covered[spot] & (up[spot] > 0)
+            row, spot = row[use], spot[use]
+            found.append(self.skin[row] + (self.skin[spot] - self.skin[row]) * (up[row] / (up[row] - up[spot]))[:, None])
+        return np.concatenate(found)
 
     def over_ear(self, places, far_from):
         """Which places lie in front of an ear, or in it. Within the clay hair is where it should be, however near the ear is."""
@@ -349,13 +359,18 @@ POINTED = ([0, 0.2, 0.6, 1], [0.9, 1, 0.95, 0.55])
 BOTH_ENDS = ([0, 0.25, 0.65, 1], [0.35, 1, 0.8, 0.1])
 
 
+def plump(t, tip):
+    """How wide a round lock is along its way, of its full width."""
+    return np.interp(t, [0, 0.15, 0.42, 0.75, 1], [0.4, 0.78, 1, 0.62, tip])
+
+
 def bundle(path, out, wide, layer, rng, many, tip=0.12, around=74, loose=0.62, color=None, drawn=-1, wisps=0):
     """Round locks, each of many narrow cards side by side over half a tube. It starts narrow, fans out in the middle and ends in one or two fine points.
     So many `wisps` of a few single hairs leave it on the way."""
     n, t = len(path), np.linspace(0, 1, PLACES)
     wide = np.broadcast_to(wide, n).astype(float)
     side = np.cross(ways(path), out)
-    size = wide[:, None] / 2 * np.interp(t, [0, 0.15, 0.42, 0.75, 1], [0.4, 0.78, 1, 0.62, tip])
+    size = wide[:, None] / 2 * plump(t, tip)
     two = rng.random(n) < 0.5
     aside = np.where(two[:, None], np.array([-0.4, 0.4]) * loose + rng.normal(size=(n, 2)) * 0.1 * loose, 0) * wide[:, None]
     high = rng.uniform(-0.3, 0.3, (n, 2)) * wide[:, None] * 0.45 * loose
@@ -741,22 +756,29 @@ def drawn_curl(coat, line, out, wide, free, rng, over_skin):
 
 
 def gaps(coat, path, wide):
-    """Where a lock leaves the hair and comes back to it, and stays so near that a gap looks like a mistake: the first and last row of each. Higher up, air
-    under it is what one expects, and a tip in the open hides nothing."""
+    """Where a lock leaves the hair and comes back to it, and stays so near that a gap looks like a mistake: the first and last row of each, from where the
+    lock comes out of the hair to where it is in it again. Higher up, air under it is what one expects, and a tip in the open hides nothing."""
     up, aside, near = coat.on(path)
     over = aside < CLAY_NEAR * coat.k
     inner = np.linalg.norm(coat.edge[None] - coat.flow.points[near][:, None], axis=2).min(1, initial=1) > INNER * coat.k  # nearer the edge one sees skin under it anyway
-    high, down = up > LIFTED * wide, over & (up <= LIFTED * wide)
+    most = wide * (LIFTED + 0.31 * plump(np.linspace(0, 1, PLACES), 0.12))  # the underside of a lock is that much lower than its middle
+    high, down, found = up > most, over & (up <= most), []
     ends = np.flatnonzero(np.diff(np.r_[0, high.astype(int), 0]))
-    return [(first, last) for first, last in zip(ends[::2], ends[1::2] - 1)
-            if last - first >= 2 and first > 0 and down[first - 1] and last < PLACES - 1 and down[last + 1] and (over & inner)[first:last + 1].all() and up[first:last + 1].max() - LIFTED * wide < AIR * coat.k]
+    for first, last in zip(ends[::2], ends[1::2] - 1):
+        if last - first >= 2 and first > 0 and down[first - 1] and last < PLACES - 1 and down[last + 1] and (over & inner)[first:last + 1].all() and (up - most)[first:last + 1].max() < AIR * coat.k:
+            while first > 0 and up[first] > 0 and (over & inner)[first - 1]:
+                first -= 1
+            while last < PLACES - 1 and up[last] > 0 and (over & inner)[last + 1]:
+                last += 1
+            found.append((first, last))
+    return found
 
 
 def backed(coat, path, wide, number, color):
     """What lies behind a lock that stands a little off the hair: a dark card on edge from the lock down into the clay, so nobody looks through under it."""
     found = []
     for first, last in gaps(coat, path, wide):
-        at = np.linspace(max(first - 3, 0), min(last + 3, PLACES - 1), PLACES)[None]
+        at = np.linspace(first, last, PLACES)[None]
         near = coat.on(path)[2]
         foot = eased((coat.flow.points[near] - coat.flow.out[near] * 0.003 * coat.k)[None], 4)
         top, foot = picked(path[None], at)[0], picked(foot, at)[0]
@@ -766,12 +788,14 @@ def backed(coat, path, wide, number, color):
     return together(found)
 
 
-def beneath(coat, path, wide):
-    """Places all over the gaps that have to be closed, from the lock down to the clay, and which way the lock runs there."""
+def beneath(coat, path, wide, off):
+    """Places all over the gaps that have to be closed, from the lock down to the clay but `off` from its middle at least, and which way the lock runs there."""
     found = [np.zeros((0, 6))]
     near, along = coat.on(path)[2], ways(path[None])[0]
     for first, last in gaps(coat, path, wide):
         rows = np.arange(first, last + 1)
         for t in np.linspace(0.3, 1, 8):
-            found.append(np.c_[path[rows] * (1 - t) + coat.flow.points[near[rows]] * t, along[rows]])
+            move = (coat.flow.points[near[rows]] - path[rows]) * t
+            use = np.linalg.norm(move, axis=1) > off
+            found.append(np.c_[path[rows] + move, along[rows]][use])
     return np.concatenate(found)

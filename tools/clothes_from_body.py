@@ -451,6 +451,19 @@ class Figure:
         found = which[tuple(np.clip(at, 0, grid.size - 1).T)]
         return np.where(held & (found >= 0), self.limb[found], 0)
 
+    def limb_under(self, solid):
+        """Which limb each point of a garment lies on. What is close to the trunk and faces an arm is no sleeve but the trunk's side."""
+        found, trunk = self.nearest_limb(solid.points), self.skin.points[self.limb == 0]
+        for n, arm in enumerate(self.arms, 1):
+            rows_ = np.flatnonzero(found == n)
+            rows_ = rows_[nearest(solid.points[rows_], trunk, 0.04 * self.scale)[1] < 0.04 * self.scale]
+            if len(rows_):
+                points, ways = solid.points[rows_], solid.ways[rows_]
+                line = np.concatenate([np.linspace(a, b, 30) for a, b in zip(arm[:-1], arm[1:])])
+                faces = (ways * (points - line[gap(points, line).argmin(1)])).sum(1) < 0
+                found[rows_[faces & (np.abs(ways @ unit(arm[1] - arm[0])) < 0.9)]] = 0  # but for the ends of sleeves
+        return found
+
     def no_webs(self, places):
         """Which places on a garment don't hang between the arms and the trunk, or each layer would carry the next one's armpits farther down."""
         m, kept = self.scale, np.ones(len(places), bool)
@@ -648,7 +661,7 @@ class Cloth:
         self.close = self.thick + 1.3 * CLEAR * self.m  # room where the cloth is gathered
         for some in under:
             if some.limb is None:
-                some.limb, some.kept = figure.nearest_limb(some.points), figure.no_webs(some.points)
+                some.limb, some.kept = figure.limb_under(some), figure.no_webs(some.points)
         self.points = [figure.skin.points, *(some.points[some.kept] for some in under)]
         self.limb = [figure.limb, *(some.limb[some.kept] for some in under)]
         self.asked, self.notes = [], []  # sizes from the source, each with the tube and the place on it, and what to say about them
@@ -658,7 +671,9 @@ class Cloth:
         self.sleeve = None  # below zero nearer to the arms than to the trunk, if sleeves reach below the hem
         self.arms, self.legs = [], []  # the tubes of its sleeves, with where each begins and ends, and of its legs
         self.holes, self.strap = [], ""  # the armholes, if it has no sleeves, and what to say about the straps beside them
+        self.pits = []  # the highest opening under each arm: its side, its place, and which way it goes on, as an angle from straight down
         self.openings, self.rims = {}, []  # places around every opening it should have, and around those the finished piece has
+        self.ended = []  # what lies beyond the end of each sleeve, the frame it stands on, and how wide it is
         self.sleeve_ends = []  # where the arms come out of it: a place and the way on from there
 
     def of(self, *limbs):
@@ -719,11 +734,11 @@ class Cloth:
         tube.widest, at, rows_ = tube.ring().max(1), where(given[:, 0]), np.arange(len(tube.line))
         if not sleeve:  # a height above or below the tube is as far from it as it says
             at = at + (np.interp(at, rows_, tube.line[:, 1]) - given[:, 0]) / tube.step
-        held = (at >= 0) & (at <= rows_[-1])
+        held = (at >= 0) & (at <= min(end + 0.5, rows_[-1]))
         if held.any():
             tube.size(at[held], *given[held, 1:].T)
-        for row, k in zip(given, at):
-            self.asked.append((f"sleeve place {row[0]:.4g}" if sleeve else f"{row[0] / self.said['unit']:.4g}", row[1:], tube, k if 0 <= k <= min(end + 0.5, rows_[-1]) else None))
+        for row, k, ok in zip(given, at, held):
+            self.asked.append((f"sleeve place {row[0]:.4g}" if sleeve else f"{row[0] / self.said['unit']:.4g}", row[1:], tube, k if ok else None))
 
     def across(self, level, tube, at):
         """How wide and how deep the cloth is around a place on a line, or nan where it goes on into another piece."""
@@ -752,35 +767,39 @@ class Cloth:
         """What to say about sizes that came out larger than asked, the worst first, and about those that can't be measured."""
         found, lost, grid = {}, [], self.grid
         for called, asked, tube, at in self.asked:
-            if called in found or called in lost:
+            if called in found or any(called == one.split(" at ")[-1] for one in lost):
                 continue
-            spot = tube.line[[int(round(at or 0))]]
+            spot = np.array([[np.interp(at or 0, np.arange(len(tube.line)), some) for some in tube.line.T]])
             if at is None or not 1 < spot[0, 1] / grid.grain - grid.first[1] < grid.size[1] - 2 or any(grid.at(cap, spot)[0] > 0 for cap in self.caps):
                 lost.append(called)
                 continue
             got, least = (np.array(self.across(level, tube, at)) for level in (self.level, self.least()))
             known_ = (asked == asked) & (got == got)
-            if (known_ != (asked == asked)).any():
-                lost.append(called)
+            partly = known_.any() and (known_ != (asked == asked)).any()
+            if partly or not known_.any():
+                lost.append(f"{('width', 'depth')[int(known_[0])]} at {called}" if partly else called)
             over = np.where(known_, got - asked, 0).max()
             if over > max(0.006 * self.m, 0.03 * np.nanmax(asked)):
                 size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked, least)]
                 held = bool((known_ & (least > asked)).any())
-                found[called] = over, f"{size[0]} cm at {called} instead of {size[1]}" + f" (minimum fit over what is underneath: {size[2]})" * held
+                found[called] = over, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}" + f" (minimum fit over what is underneath: {size[2]})" * held
         worst = [text for _, text in sorted(found.values(), reverse=True)]
         said = [f'  Larger than asked in "size": {listed(worst, 3)}.'] if worst else []
         return said + [f'  Not measured in "size": {listed(lost, 6)} (outside the cloth or where sleeve joins trunk).'] * bool(lost)
 
     def miscounted(self):
-        """What to say if it has an opening more or less than it should."""
-        if len(self.rims) == len(self.openings):
-            return []
-        away = np.array([[gap(some[::4], rim).min(1).mean() for rim in self.rims] for some in self.openings.values()]).reshape(len(self.openings), -1)
-        names, left, over = list(self.openings), list(range(len(self.openings))), list(range(len(self.rims)))
-        while left and over:
-            i, k = min(((i, k) for i in left for k in over), key=lambda pair: away[pair])
-            left.remove(i)
-            over.remove(k)
+        """What to say if an opening has no rim around its place, or a rim is around none of them."""
+        def apart(some, rim):
+            """How far one lies from the other on average, as a share of the larger one."""
+            between = gap(some[::len(some) // 100 + 1], rim).min(1).mean(), gap(rim[::len(rim) // 100 + 1], some).min(1).mean()
+            return max(between) / max(np.linalg.norm(np.ptp(x, axis=0)) for x in (some, rim))
+        names, over = list(self.openings), list(range(len(self.rims)))
+        left = list(range(len(names)))
+        away = {(i, k): apart(self.openings[names[i]], self.rims[k]) for i in left for k in over}
+        for i, k in sorted(away, key=away.get):
+            if i in left and k in over and away[i, k] < 0.2:
+                left.remove(i)
+                over.remove(k)
         return ([f"{self.name} has a hole near {place(self.rims[k].mean(0))}." for k in over]
                 + [f"{self.name} has no opening of its own at the {names[i].strip()}, near {place(self.openings[names[i]].mean(0))}." for i in left])
 
@@ -903,7 +922,7 @@ class Cloth:
         self.skin, *self.below = (under for under, _ in found)
         self.every = [under if beside_ is None else np.minimum(under, beside_) for under, beside_ in found]
         beside_ = [some for _, some in found if some is not None]
-        self.off = 2 * CLEAR * self.m + 0.3 * self.grid.grain - np.minimum.reduce(beside_) if beside_ else None
+        self.off = self.passing = 2 * CLEAR * self.m + 0.3 * self.grid.grain - np.minimum.reduce(beside_) if beside_ else None
         if beside_ and self.sleeve_ends:  # but not where a sleeve ends
             on = np.maximum.reduce([hole.beyond(*self.places[:2]) for hole in self.holes] or [sum((x - at) * w for x, at, w in zip(self.places, spot, way)) for spot, way in self.sleeve_ends])
             self.off = np.minimum(self.off, on - 0.015 * self.m)
@@ -1030,6 +1049,14 @@ class Cloth:
         given = [rows_[:, 1].max() for rows_ in (self.said["room"], self.said["sleeves"]["room"]) if rows_ is not None]
         return max([0, *(room - ROOM["top"] * self.m for room in given)])
 
+    def let_fall(self, trunk, sleeves):
+        """Below the armpits, let the cloth on the trunk's side of the opening fall back to the trunk. Wide sleeves are one with it down to their ends, and left a lump there."""
+        x, y, _ = self.places
+        for side, at, way in self.pits:
+            low = 0.08 * self.m + 0.7 * np.clip(y - at[1], -0.1 * self.m, 0) + 3 * np.maximum(y - at[1], 0) + 4 * np.maximum(side * (x - at[0]) * np.cos(way) + (y - at[1]) * np.sin(way), 0) + np.maximum(sleeves, 0)
+            fallen = np.minimum(both(self.level, trunk - low, 0.015 * self.m), self.least())
+            self.level = np.where(side * (x - self.figure.x) > 0, np.maximum(self.level, fallen), self.level).astype("f4")
+
     def arches(self):
         """The open angle under each arm, seen from the front, above zero inside it. From the armpit one side runs down to the trunk and one along the arm."""
         m, body = self.m, self.figure
@@ -1075,6 +1102,7 @@ class Cloth:
             opens = np.array(OPENS) + 5 * self.loose() / m
             opens = opens * np.clip((two - one) / (1.6 * opens.sum()), 0, 1)  # the arm may hang close to the trunk
             one, two, out = one + opens[0], two - opens[1], side * (x - at[0])
+            self.pits.append((side, at, (one + two) / 2))
             trunk = out * np.cos(one) + (y - at[1]) * np.sin(one) + edge
             sleeve = -out * np.cos(two) - (y - at[1]) * np.sin(two) + edge
             open_ = -both(-trunk, -sleeve, 0.004 * m)
@@ -1184,10 +1212,14 @@ class Armhole:
             moved = np.where((self.over(places, m) < out)[:, None], places - up, moved)
         return moved
 
-    def around(self, body):
-        """Places around it, on the body's side."""
-        y = np.linspace(self.low, body.shoulder, 24)
-        return np.concatenate([np.column_stack([0 * y + self.x + self.side * self.edge, y, 0 * y + self.joint[1] + z * body.scale]) for z in (-0.05, 0.05)])
+    def around(self, cloth):
+        """Places around it on the finished cloth: the first and the last of it that is seen along its outline."""
+        x, y, z = cloth.places
+        some = (np.abs(self.within(x, y)) < 0.6 * cloth.grid.grain)[:, :, 0]
+        solid = cloth.level[some] < 0
+        rows_ = np.argwhere(some)[solid.any(1)]
+        solid = solid[solid.any(1)]
+        return np.concatenate([np.column_stack([x.ravel()[rows_[:, 0]], y.ravel()[rows_[:, 1]], z.ravel()[at]]) for at in (solid.argmax(1), solid.shape[1] - 1 - solid[:, ::-1].argmax(1))])
 
     def strap(self, cloth):
         """Its edge over the shoulder, from in front to behind."""
@@ -1446,18 +1478,23 @@ def slab(low, high, m):
 
 
 def end_cut(tube, at, wide, long):
-    """Cuts a sleeve off square to its line, and nothing else."""
+    """What cuts a sleeve off square to its line, the frame it stands on, and how wide it is."""
     i = int(np.clip(round(at), 0, len(tube.line) - 1))
     way, spot = tube.along[i], tube.line[i]
     out = float(tube.ring()[i].max()) + wide
     u = unit(np.cross([0, 1.0, 0] if abs(way[1]) < 0.9 else [1.0, 0, 0], way))
-    return Manifold.cylinder(long, out, out, 64).transform(np.column_stack([u, np.cross(way, u), way, spot]))
+    frame = np.column_stack([u, np.cross(way, u), way, spot])
+    return Manifold.cylinder(long, out, out, 64).transform(frame), frame, out
+
+
+def turns(line):
+    """Twice the area a flat line goes around: above zero if it goes counterclockwise."""
+    return (line[:, 0] * np.roll(line[:, 1], -1) - np.roll(line[:, 0], -1) * line[:, 1]).sum()
 
 
 def from_front(line, z, m):
     """A flat shape as seen from the front, going straight back to z."""
-    twice = (line[:, 0] * np.roll(line[:, 1], -1) - np.roll(line[:, 0], -1) * line[:, 1]).sum()
-    return Manifold.extrude(CrossSection([line if twice > 0 else line[::-1]]), 2 * m).translate((0, 0, z))
+    return Manifold.extrude(CrossSection([line if turns(line) > 0 else line[::-1]]), 2 * m).translate((0, 0, z))
 
 
 # Folds and fronts
@@ -1524,7 +1561,7 @@ def fronts(cloth, loop, low):
         if first < last:
             line, first, last = line[::-1], last, first
         line = curve(np.c_[line, np.zeros(len(line))], 0.002 * m)[:, :2]
-        top_, bottom = (loop is None or polygon_holds(loop[:, :2] - line[0]) or np.linalg.norm(loop[:, :2] - line[0], axis=1).min() < 0.03 * m), last < low + 0.03 * m
+        top_, bottom = (loop is None or polygon_holds(loop[:, :2] - line[0]) or np.linalg.norm(loop[:, :2] - line[0], axis=1).min() < 0.03 * m), last < low(line[-1]) + 0.03 * m
         begin = [line[0] + unit(line[0] - line[min(4, len(line) - 1)]) * 0.15 * m]
         if top_ and loop is not None and s["over"]:  # into the opening, or a strip of what lies under it would show beside the neck
             neck = loop[:, :2]
@@ -1535,9 +1572,11 @@ def fronts(cloth, loop, low):
             upper_ = "waist" if loop is None else "neck"
             if loop is None:
                 top_ = line[0, 1] > cloth.openings["waist"][:, 1].min()
-            if top_ and bottom and "hem" in cloth.openings:  # the two become one
-                cloth.openings[f"{upper_} and hem"] = np.concatenate([cloth.openings.pop(upper_), cloth.openings.pop("hem")])
-            elif top_ == bottom:
+            ends = [name for name in cloth.openings if set([upper_] * bool(top_) + ["hem"] * bool(bottom)) & set(name.split(" and "))]
+            if ends:  # it is one with these openings
+                half = curve(s["spots"], 0.002 * m)
+                cloth.openings[" and ".join(ends)] = np.concatenate([*(cloth.openings.pop(name) for name in ends), half, half * FLIP + (2 * body.x, 0, 0)])
+            else:
                 cloth.openings["front" + " " * len(cloth.openings)] = s["spots"]
             cloth.cuts.append(from_front(np.concatenate([line, line[::-1] * (-1, 1) + (2 * body.x, 0)]), z, m))
             continue
@@ -1559,12 +1598,64 @@ def whole(level, cloth):
     return clay
 
 
-def shell(cloth, up, over):
+def severed(cloth, sleeves, trunk):
+    """What belongs to the sleeves rather than to the trunk: once for the cloth, and once, larger by its thickness, for the hollow inside."""
+    off, need = np.minimum(0.6 * (trunk - sleeves), trunk), cloth.least()  # above zero outside the trunk and nearer to a sleeve
+    if cloth.passing is not None:
+        off = np.maximum(off, cloth.passing)
+    rows_ = np.flatnonzero((need < 0) & (off > need))
+    rows_ = rows_[cloth.figure.nearest_limb(cloth.grid.places(rows_)) == 0]
+    off.ravel()[rows_] = need.ravel()[rows_]  # what lies under the trunk stays covered
+    for _, *end in cloth.ended:
+        keep_apart(cloth, off, *end)
+    arm = -np.inf if cloth.passing is None else cloth.passing  # no cloth goes through an arm that comes out there
+    # Not on the trunk's own two sides, where two surfaces in one place would cross.
+    return 0.25 * cloth.thick - np.maximum(off, arm), np.maximum(-0.6 * cloth.thick - off, arm + 0.6 * cloth.thick)
+
+
+def keep_apart(cloth, off, frame, wide):
+    """Beyond its end, only the piece of cloth that hangs on the sleeve itself belongs to it. Everything else there stays with the trunk."""
+    grid, level, off = cloth.grid, cloth.level.ravel(), off.ravel()
+    steps = np.stack(np.meshgrid(*[[-1, 0, 1]] * 3, indexing="ij"), -1).reshape(-1, 3) @ [grid.size[1] * grid.size[2], grid.size[2], 1]
+    rows_ = np.flatnonzero((level < 2 * grid.grain) & (off > -cloth.thick))
+    places = (grid.places(rows_) - frame[:, 3]) @ frame[:, :3]
+    near = (np.hypot(*places.T[:2]) < wide + grid.grain) & (places[:, 2] >= -grid.grain)
+    rows_, places = rows_[near], places[near]
+    solid = np.flatnonzero((level[rows_] < 0) & (off[rows_] > 0) & (places[:, 2] >= 0))
+    if not len(solid):
+        return
+    number = np.full(level.size, -1)
+    number[rows_[solid]] = np.arange(len(solid))
+    pairs = np.concatenate([np.column_stack([np.arange(len(solid)), number[rows_[solid] + step]]) for step in steps[14:]])
+    group = joined(len(solid), pairs[pairs[:, 1] >= 0])
+    own = rows_[solid[group == group[(places[solid] ** 2).sum(1).argmin()]]]
+    stays = np.setdiff1d(rows_, (own[:, None] + steps).ravel())
+    off[stays] = np.minimum(off[stays], level[stays] - 1.5 * grid.grain)
+
+
+def end_off(outer, inner, cloth, of_sleeves):
+    """Cut the sleeves off at their ends. The hollow inside opens only through the outline that goes around the sleeve's own line. Everywhere else it stops
+    a cloth's thickness earlier, so whatever else the cut goes through is closed, and no hole can stay."""
+    thick, past = cloth.thick, 0.0005 * cloth.m
+    for end, frame, _ in cloth.ended:
+        spot, back = frame[:, 3], frame[:, :3].T
+        cuts = inner.transform(np.column_stack([back, -back @ spot])).slice(0).to_polygons()
+        own = max((CrossSection([c if turns(c) > 0 else c[::-1]]) for c in cuts), key=lambda c: (c ^ CrossSection.circle(0.03 * cloth.m)).area(), default=CrossSection())
+        mouth = Manifold.extrude(own.offset(0.4 * thick, JoinType.Round), 2 * thick + past).translate((0, 0, -2 * thick)).transform(frame)
+        way = frame[:, 2]
+        outer = outer - (end ^ of_sleeves[0])
+        inner = inner - ((end.translate(tuple(-thick * way)) - mouth) ^ of_sleeves[1])
+    return outer, inner
+
+
+def shell(cloth, up, over, of_sleeves=None):
     """The garment as a closed thin sheet, and as if it were filled."""
     with ThreadPoolExecutor(THREADS) as pool:
-        outer, inner, *raised = pool.map(lambda level: whole(level, cloth), [cloth.level, cloth.level + cloth.thick] + [cloth.level - up] * bool(over))
+        outer, inner, *more = pool.map(lambda level: whole(level, cloth), [cloth.level, cloth.level + cloth.thick, *(of_sleeves or ())] + [cloth.level - up] * bool(over))
     if over:
-        outer += raised[0] ^ Manifold.batch_boolean(over, OpType.Add)
+        outer += more[-1] ^ Manifold.batch_boolean(over, OpType.Add)
+    if of_sleeves:
+        outer, inner = end_off(outer, inner, cloth, more[:2])
     cut = Manifold.batch_boolean(cloth.cuts, OpType.Add) if cloth.cuts else Manifold()
     filled = max((outer - cut).decompose(), key=lambda s: s.volume(), default=Manifold())
     if cloth.between:
@@ -1699,7 +1790,7 @@ def make(cloth, eyes, tucked):
         x, y, z = cloth.places
         if cloth.holes:
             arms, ends = [], []
-        sleeves = [arm.field(cloth.grid, begin, soft=0.05) for arm, begin, _ in arms]
+        sleeves = [arm.field(cloth.grid, begin, end + 0.03 * m / arm.step, soft=0.05) for arm, begin, end in arms]
         trunk_ = cloth.around
         if ends and (path or min(ends) < hem):  # the sleeves go on below the hem, or below a part of it, and it only cuts what is nearer to the trunk
             cloth.sleeve = np.minimum.reduce(sleeves) - cloth.around
@@ -1721,12 +1812,11 @@ def make(cloth, eyes, tucked):
         for hole in cloth.holes:  # what lies in them, such as a sleeve, would push out the cloth around them
             cloth.cap(hole.within(x, y) - 0.015 * m)
     if kind == "top":
-        nearer = whole(np.minimum.reduce(sleeves) - trunk_, cloth) if arms else None  # to an arm than to the trunk, which goes on beside the end of a short sleeve
         for n, (spot, way) in enumerate(cloth.sleeve_ends):
             cloth.ends.append((spot, way))
-            cloth.openings[("left", "right")[n] + (" sleeve" if said["sleeves"]["to"] else " armhole")] = arms[n][0].edge(arms[n][2]) if arms else cloth.holes[n].around(body)
+            cloth.openings[("left", "right")[n] + (" sleeve" if said["sleeves"]["to"] else " armhole")] = arms[n][0].edge(arms[n][2]) if arms else None
             if arms:
-                cloth.cuts.append(end_cut(arms[n][0], int(round(arms[n][2])), 0.035 * m, 0.5 * m) ^ nearer)
+                cloth.ended.append(end_cut(arms[n][0], arms[n][2], 0.035 * m, 0.5 * m))
             else:
                 cloth.cuts.append(cloth.holes[n].cut)
     if kind == "top":
@@ -1771,6 +1861,8 @@ def make(cloth, eyes, tucked):
         swell(cloth, folds)
     for part, clay in tucked:
         tuck(cloth, part, clay)
+    if cloth.ended:
+        cloth.let_fall(trunk_, np.minimum.reduce(sleeves))
     cloth.clear(2, 1.4)
     if kind == "top":
         cloth.open_armpits()
@@ -1797,8 +1889,14 @@ def make(cloth, eyes, tucked):
         if np.median(s["spots"][:, 2] - body.middle(s["spots"][:, 1])) < 0:
             raise Unreadable(f'{cloth.name}: "front" lies on the back of the body. Read its places from the front.')
     cloth.notes = [cloth.strap] * bool(cloth.strap) + cloth.missed()
-    up, over = fronts(cloth, loop, hem if hem is not None else -9)
-    return shell(cloth, up, over)
+    def low(spot):
+        """How high the hem is in front, right below this place."""
+        ahead = edge[edge[:, 2] > body.middle(edge[:, 1])] if path else np.array([[0, hem if hem is not None else -9]])
+        return ahead[np.abs(ahead[:, 0] - spot[0]).argmin(), 1]
+    for name, hole in zip([name for name, some in cloth.openings.items() if some is None], cloth.holes):
+        cloth.openings[name] = hole.around(cloth)
+    up, over = fronts(cloth, loop, low)
+    return shell(cloth, up, over, severed(cloth, np.minimum.reduce(sleeves), trunk_) if cloth.ended else None)
 
 
 def mirrored(spots, where, x, m, both=False):

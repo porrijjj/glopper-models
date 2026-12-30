@@ -58,8 +58,9 @@ give a count, one place, and curl name with "(mirrored side)" for copies; extra 
   Cards fold over themselves              Drawn curl bends tighter than its width; widen the bend or lower "wide".
   You can look through the hair           Empty space behind clay or under a lifted curl (checked where dark backing is
                                           added); lay a lifted curl closer, draw another behind it, or try another "seed".
-  Bare skin shows through the hair        Scalp shows past the inner layer (> 4 mm from loose edge, > 12 mm from tied
-                                          edge or an ear; skin behind flat-cut tips such as a bob is ignored); try another "seed" or draw a curl.
+  Bare skin shows through the hair        Scalp shows past the inner layer (> 4 mm from where loose hair ends on skin,
+                                          > 12 mm from tied edge or an ear; skin behind flat-cut tips is ignored up to
+                                          ~1.5 cm above that skin edge); try another "seed" or draw a curl.
   Cards over an ear / bare skin           Drawn curl without "free": true crosses ear/skin; move it or set "free": true.
   Drawn curls start in the open           Drawn curl's root sits outside skin and hair; start it deeper inside the hair.
   Cards the tool laid by itself start...  Auto-placed card starts outside skin/hair; smooth clay there or try another "seed".
@@ -116,9 +117,10 @@ EDGE = 0.0085              # how far it stays from where the hair ends
 CUT, ROUGH = 0.4, 0.95     # opacity below which nothing is drawn, and how rough the hair is
 HOLE, THROUGH, UNDER = 9e-6, 2e-5, 3e-5  # square meters of skin, of nothing at all, or of nothing under a lifted curl, that show before it is worth saying
 THINS, TIPS = 0.012, 0.004  # how near the edge of the hair, or an ear, that is fine, and how near the edge skin between tips is
-BEHIND = 0.03              # how far from the edge skin still shows between the tips of a flat cut
+BEHIND = 0.015             # how far from where the hair ends on the skin it still shows between the tips of a flat cut
 BESIDE = 0.0015            # around a place under a lifted curl that counts as one with it
 ROOTED = 0.015             # how far the start of a mirrored curl moves, so it is as deep in the hair as the drawn one
+FLAT = 1e-6                # meters. A face lower than this has no area in the file
 THINNEST, HANGING = 0.0011, 0.06  # how thick hair clay has to be, and how much air can lie between it and the skin
 SOFTER = 4                 # how much smaller a copy of the strand picture they are looked for in
 FINE = 0.0007              # meters in a pixel where holes are looked for
@@ -285,7 +287,7 @@ def draw_curls(coat, eyes, said, rng):
             both = together([made, back])
             found.append(both if one["free"] else off_ears(coat, both, rng))
             found.append(backed(coat, line, one["wide"], number, one["color"]))
-            under.append(beneath(coat, line, one["wide"]))
+            under.append(beneath(coat, line, one["wide"], BESIDE * coat.k))
     return together(found), np.concatenate(under)
 
 
@@ -369,10 +371,18 @@ def lay(coat, some, said, rng):
     return agreeing({**made, "faces": faces}), np.concatenate(folds)
 
 
+def has_area(points, faces):
+    """Which faces still have an area once the points are rounded as the file rounds them."""
+    points = points.astype("f4").astype(float)
+    corners = points[faces]
+    return np.linalg.norm(facing(points, faces), axis=1) > FLAT * np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1)
+
+
 def agreeing(cards):
     """The cards with normals that face the way every triangle at their point does, bent as little as needed. A card that twists turns them over
     otherwise. A triangle in a fold too sharp for that gets corners of its own."""
-    points, faces, normals = cards["points"], cards["faces"].copy(), cards["normals"]
+    points, normals = cards["points"], cards["normals"]
+    faces = cards["faces"][has_area(points, cards["faces"])]
     front = unit(facing(points, faces))
     for _ in range(60):
         short = AGREE - (normals[faces] * front[:, None]).sum(2)
@@ -388,19 +398,24 @@ def agreeing(cards):
     return {**cards, "faces": faces}
 
 
-def tangents(points, normals, uv, faces):
-    """Which way the picture runs to its right at every point, and in the fourth number -1 where it is mirrored, as MikkTSpace has it."""
+def with_tangents(cards):
+    """The cards with which way the picture runs to its right at every point, and in the fourth number -1 where it is mirrored, as MikkTSpace has it. Where a
+    mirrored face meets one that is not, each gets points of its own. Points without a face are gone."""
+    points, faces, uv = cards["points"], cards["faces"], cards["uv"].astype("f4").astype(float)
     a, b, c = points[faces].transpose(1, 0, 2)
     (u1, v1), (u2, v2) = ((uv[faces[:, n]] - uv[faces[:, 0]]).T for n in (1, 2))
-    turned = np.sign(u1 * v2 - u2 * v1)[:, None]
-    right, down = ((b - a) * v2[:, None] - (c - a) * v1[:, None]) * turned, ((c - a) * u1[:, None] - (b - a) * u2[:, None]) * turned
-    mirrored = (np.cross(facing(points, faces), right) * down).sum(1) > 0
-    total = np.stack([np.bincount(faces.ravel(), np.repeat(x, 3), len(points)) for x in unit(right).T], 1)
-    votes = np.bincount(faces.ravel(), np.repeat(np.where(mirrored, -1, 1), 3), len(points))
-    total -= normals * (total * normals).sum(1, keepdims=True)
-    lost = np.linalg.norm(total, axis=1) < 1e-6  # a face on one spot of the picture gives no direction
-    total[lost] = np.cross(normals[lost], np.eye(3)[np.abs(normals[lost]).argmin(1)])
-    return np.c_[unit(total), np.where(votes < 0, -1.0, 1.0)]
+    turned = np.sign(u1 * v2 - u2 * v1)  # the picture runs down, so this is 1 where it is mirrored, and 0 on a face that lies on one spot of it
+    votes = np.bincount(faces.ravel(), np.repeat(turned, 3), len(points))
+    mirrored = np.where(turned == 0, votes[faces].sum(1), turned) > 0
+    used, faces = np.unique(faces * 2 + mirrored[:, None], return_inverse=True)
+    faces = faces.reshape(-1, 3)
+    cards = {key: values[used // 2] for key, values in cards.items() if key != "faces"}
+    right = unit(((b - a) * v2[:, None] - (c - a) * v1[:, None]) * turned[:, None])
+    total = np.stack([np.bincount(faces.ravel(), np.repeat(x, 3), len(used)) for x in right.T], 1)
+    total -= cards["normals"] * (total * cards["normals"]).sum(1, keepdims=True)
+    lost = np.linalg.norm(total, axis=1) < 1e-6
+    total[lost] = np.cross(cards["normals"][lost], np.eye(3)[np.abs(cards["normals"][lost]).argmin(1)])
+    return {**cards, "faces": faces, "tangents": np.c_[unit(total), np.where(used % 2, -1.0, 1.0)]}
 
 
 def without(some, cards, folded, gone_):
@@ -509,7 +524,7 @@ def write(out, cards, picture=None):
     """One mesh. Without a picture it is plain clay, for a stage that hands in shape alone."""
     held = {"POSITION": cards["points"], "NORMAL": cards["normals"], "TEXCOORD_0": cards["uv"]}
     if picture:
-        held |= {"TANGENT": tangents(cards["points"], cards["normals"], cards["uv"], cards["faces"]), "COLOR_0": np.clip(cards["colors"], 0, 1)}
+        held |= {"TANGENT": cards["tangents"], "COLOR_0": np.clip(cards["colors"], 0, 1)}
     views, accessors, data = [], [], b""
     for rows, kind in [*((rows.astype("<f4"), 5126) for rows in held.values()), (cards["faces"].astype("<u4").reshape(-1, 1), 5125)]:
         views.append({"buffer": 0, "byteOffset": len(data), "byteLength": rows.nbytes, "target": 34962 if kind == 5126 else 34963})
@@ -581,7 +596,7 @@ def holes(coat, head, clay, cards, picture, under, along, tips):
         for kind, least in ((0, THROUGH), (1, HOLE)):
             for count, pixel in patches((what == kind) & hair, (what == kind) & (hair | (kind == 0))):
                 ends = np.array([camera.place(pixel + 0.5, deep[pixel[1] * n + pixel[0]], (n, n)) for deep in ((over, skin) if kind else (over,))])  # on the clay and on the skin
-                if count * one_pixel > least * coat.k ** 2 and off(ends, ear) > THINS * coat.k and (off(ends[:1], cut) > THINS * coat.k or off(ends[-1:], coat.edge) > BEHIND * coat.k) and off(ends, coat.edge) > (tips if kind else THINS) * coat.k:
+                if count * one_pixel > least * coat.k ** 2 and off(ends, ear) > THINS * coat.k and (off(ends[:1], cut) > THINS * coat.k or off(ends[-1:], coat.shore) > BEHIND * coat.k) and off(ends, coat.edge) > (tips if kind else THINS) * coat.k and not (kind and off(ends[-1:], coat.shore) < tips * coat.k):
                     found.append((count * one_pixel, kind, ends[-1], angle))
         mine = under[np.abs((along * camera.toward(under)).sum(1)) < 0.7]
         if len(mine):
@@ -668,9 +683,10 @@ def hair_cards(args):
     if not coat.covered.any() or coat.outer.sum() < 50:
         raise Unreadable(f"{args.hair.name} covers no skin of {skin.title}. Check that both share the same place and size and that the clay sits on the scalp.")
     if coat.usual < THINNEST * coat.k:
-        raise Unreadable(f"{args.hair.name} is only {length(coat.usual, 2)} thick in most places. Cards need {length(THINNEST * coat.k, 2)} or more: make the clay thicker.")
+        raise Unreadable(f"{args.hair.name} is only {' thick in most places. Cards need '.join(told_apart(coat.usual, THINNEST * coat.k))} or more: make the clay thicker.")
     if (open_ := coat.hangs()).max() > HANGING * coat.k:
-        raise Unreadable(f"{args.hair.name} hangs free of the skin by up to {length(open_.max(), 2)}, e.g. at {place(coat.clay[open_.argmax()])}. Long loose hair is not supported: keep the clay within {length(HANGING * coat.k, 2)} of the head and neck, or tie it with \"gather\" and \"tail\".")
+        far, most = told_apart(open_.max(), HANGING * coat.k)
+        raise Unreadable(f"{args.hair.name} hangs free of the skin by up to {far}, e.g. at {place(coat.clay[open_.argmax()])}. Long loose hair is not supported: keep the clay within {most} of the head and neck, or tie it with \"gather\" and \"tail\".")
     notes = [f"{args.hair.name} has {many(others, 'extra closed piece')} that got no cards (only the largest piece is covered). Join them into one piece if they should have cards."] if others else []
 
     given = [places for places, _ in said["strokes"]] + [one["places"] for one in said["curls"]] + [(said["grows"] or ([],))[0], said["flow"]["start"] or [], said["flow"]["gather"] or []]
@@ -724,6 +740,7 @@ def hair_cards(args):
     cards["colors"] = cards["colors"] * (shade(coat, cards) ** np.where(fine, 0.35, 1))[:, None]
     if said["band"] is not None:
         cards = added(cards, *ring(*tail_start(said["tail"]), coat.k), said["band"], spot)
+    cards = with_tangents(cards)
     write(args.out, cards, picture)
     if args.bare:
         write(args.bare, cards)
@@ -754,6 +771,11 @@ def hair_cards(args):
     if args.show:
         save_sheet(sheet(parts, done, coat, views, notes, title + "."), args.show)
     return "\n".join([f"{title}, in {time.perf_counter() - begun:.0f} s.", *notes])
+
+
+def told_apart(one, other):
+    """Two different lengths in as few digits as show that they differ."""
+    return next(pair for digits in range(2, 18) if (pair := (length(one, digits), length(other, digits)))[0] != pair[1] or digits == 17)
 
 
 def smooth_rows(rows):
