@@ -738,9 +738,10 @@ def run(tool, ap, moves=False):
             raise Unreadable("Name the picture something.png.")
         parts = read(args.models, args.only)
         sheets, words, fine = tool(args, parts)
-        for page, sheet in [("", sheets)] if isinstance(sheets, Image.Image) else sheets:
-            file = args.out.with_stem(args.out.stem + page)
+        files = {args.out.with_stem(args.out.stem + page): sheet for page, sheet in ([("", sheets)] if isinstance(sheets, Image.Image) else sheets)}
+        for file in files:
             spare(args, ["out"], {"out": file})
+        for file, sheet in files.items():
             save_sheet(sheet, file)
         print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)

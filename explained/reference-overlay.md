@@ -24,13 +24,15 @@ Before those moves, it lists the worst distances between pairs of marked spots a
 
 **How sure is it?** Because the tool places and scales the model from your spots alone, far-off spots get less say so one bad mark cannot drag the rest along. The tool then re-checks with each spot dropped in turn and with slightly turned cameras that fit almost as well. Any gap that shrinks by half or more is marked **less sure** with a hollow arrow, though still listed at full size. When the whole camera is in doubt, every gap is less sure.
 
-A small slip matters most on short distances: in a small picture, a pixel or two can make a narrow span like lip height look a quarter off, so that distance is marked **less sure** too. If you marked the same spots in another picture from nearly the same side, the tool checks that picture as well. When both show the miss, it is sure; when the other does not, the distance moves under **Check these marks first**, because a mark is likely off or the two pictures disagree.
+A small slip matters most on short distances: two millimeters at each end of a 28 mm feature is already a 14% error, and in a small picture a pixel or two can make a narrow span like lip height look a quarter off, so that distance is marked **less sure** too. If you marked the same spots in another picture from nearly the same side, the tool checks that picture as well. When both show the miss, it is sure (though a mark placed wrong on the clay itself still looks sure in every picture); when the other does not, the distance moves under **Check these marks first**, because a mark is likely off or the two pictures disagree.
 
 **What it cannot know:** if every spot is off the same way—like a head that is too big all over—the tool thinks it fits. And a flat picture shows no depth.
 
 ## Marks that stay put while you work
 
-When you reshape a model by only moving its surface points, each marked spot stays on the same triangle. Name the original file in your marks file and the marks move with the clay—you mark once and re-run the same command after every edit. If the triangles change, or the original file was edited after you marked its sheet, the tool warns you and stops instead of measuring from a shifted mark.
+When you reshape a model by only moving its surface points, each marked spot stays on the same triangle—not necessarily on the same feature. Name the original file in your marks file to carry marks across edits; if the triangles change, or the original file was edited after you marked its sheet, the tool warns you and stops instead of measuring from a shifted mark.
+
+If a corner or ear lobe is reshaped, its carried mark can slide off the feature and tell you to move the clay the wrong way. To make spotting that easy, the tool writes a close-up sheet beside your output (match-marks.png, continuing onto match-marks-2.png past 15 marks). For each picture it pairs up to three worst-missing marks—plus up to two whose clay was reshaped most—side by side at one scale, showing only the worse of a left/right pair. It does not judge whether a mark is right (fitting marks appear too), so look at each pair and re-place any mark that slid off before moving clay; you can read new pixels straight off that close-up sheet.
 
 ## The frames on the sheet
 

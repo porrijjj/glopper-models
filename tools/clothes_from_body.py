@@ -35,13 +35,16 @@ Units & places:
 Kinds:
   top       Shirt, jacket, coat or dress. Needs "hem". "sleeves": 0 none (default), 1 elbow, 2 wrist, up to 2.6 over the hand. Tucks in if "hem" ends inside later trousers or skirt.
   trousers  "top" and "legs" are heights (default: below waist to ankles).
-  skirt     Needs "hem". "top" is waist height (default: narrowest point of the body).
+  skirt     Needs "hem". "top" is waist height (default: narrowest point of the body). Never narrows back in below the seat.
   cape      Needs "hem". Lies over both shoulders and arms.
   band      Belt or sash. Needs "from" and "to". Pulls earlier garments in under it.
 
 Keys:
   room      Distance from what lies under it (default 0.008 on skin, 0.005 on cloth, 0.018 cape; 0.03 to 0.05 is loose), or [height, room] rows. Loose sleeveless tops lie close at the shoulders and add 3.5 cm of room per 10 cm down until reaching full "room".
-  size      [height, width] or [height, width, depth] rows from a picture; body form stays between rows. The report lists rows that came out clearly larger than asked (worst first, cuffs included) and any it could not measure.
+  size      [height, width] or [height, width, depth] rows from a picture; overrides "room", "hang" and "flare". Between
+            rows, cloth stays within a straight line unless the body is wider. Lower layers give way down to ~0.5 mm apart
+            (lower their "thick" to slim further); sleeves and legs keep usual clearance, and lower sleeves do not give way.
+            Reports misses (worst first, cuffs included: >= 3 mm if held out by what is under it, else >= 6 mm or 3%) and unmeasured rows.
   hang      Height where cloth starts hanging straight down (default: below waist or belt).
   flare     How much farther out the cloth goes per meter down (0.3 suits a tunic).
   waves     Fold count around a hanging hem, or [count, height].
@@ -94,6 +97,7 @@ USUAL = 1.28
 GRAIN, STEP = 0.005, 0.01  # of the grid, and between the places along a limb where the body is measured
 FINE = 0.0055              # between points on what lies under the cloth
 THICK, CLEAR = 0.0032, 0.0014  # of cloth, and how far its inside stays off what lies under it
+SNUG = 0.0005              # how far it stays off where a size asks for less than that
 ROOM = {"top": 0.008, "trousers": 0.008, "skirt": 0.008, "cape": 0.018}
 
 REACH = 0.1                # how far from a surface distances are known
@@ -106,6 +110,7 @@ OPENS = 0.06, 0.12         # how much wider trunk and sleeve become for every me
 LIFTS = 0.06               # how far around a high point the cloth is raised with it
 SPREADS = 0.012            # how far what rounding took away is spread when it is given back
 EASES = 3                  # over how much more than it is drawn in the cloth gets looser again, away from the edge of an opening
+FADES = 1.5                # how fast the body's form sinks away below the armpits: so much times the square of how far below them it is
 WEB = 0.015                # half the depth of the cloth between arm and trunk when the armpit has to be low
 SLIVER = 0.0005            # triangles thinner than this catch the light the wrong way
 WIDE, FULL, VALLEY = 0.08, 0.27, 0.3  # a fold: its usual width, how high it is for that, and how deep the cloth goes in beside it for that
@@ -310,10 +315,17 @@ class Solid:
         mesh = clay.simplify(0.04 * fine).refine_to_length(fine).to_mesh()  # a part can have far more triangles than are needed here
         self.name, self.clay, self.fine, self.points, self.faces = name, clay, fine, mesh.vert_properties.astype(float), mesh.tri_verts.astype(int)
         # At a sharp edge the mean of the sides counts by their angles there, so that what lies beside the edge is told from what lies in it.
-        way, corners = unit(facing(self.points, self.faces)), self.points[self.faces]
-        to, back = (unit(np.roll(corners, -k, 1) - corners) for k in (1, 2))
-        turn = np.arccos(np.clip((to * back).sum(2), -1, 1))
-        self.ways = unit(np.stack([np.bincount(self.faces.ravel(), (turn * n[:, None]).ravel(), len(self.points)) for n in way.T], 1))
+        way, corners = facing(self.points, self.faces), self.points[self.faces]
+        to, back = (np.roll(corners, -k, 1) - corners for k in (1, 2))
+        turn = np.arccos(np.clip((unit(to) * unit(back)).sum(2), -1, 1))
+        sliver = np.linalg.norm(way, axis=1) < 0.1 * fine * np.linalg.norm(to, axis=2).max(1)
+        way = unit(way)
+
+        def mean(way):
+            return unit(np.stack([np.bincount(self.faces.ravel(), (turn * n[:, None]).ravel(), len(self.points)) for n in way.T], 1))
+        # A sliver can face anywhere. Where all around it is flat, it counts as if it faced that way too.
+        around = mean(way * np.where(sliver, 0.01, 1)[:, None])[self.faces].mean(1)
+        self.ways = mean(np.where((sliver & (np.linalg.norm(around, axis=1) > 0.95))[:, None], unit(around), way))
 
         self.limb = self.kept = None  # for each point, which limb it lies on and whether it can count as body for the next layer
 
@@ -508,27 +520,31 @@ class Figure:
 class Tube:
     """Cloth around a line in the body, as wide in every direction as what lies under it there. It spans hollows, as cloth does."""
 
-    def __init__(self, line, points, m, past=0.06, half=0.009):
-        self.m, self.step = m, STEP * m
+    def __init__(self, line, points, m, past=0.06, half=0.009, level=False):
+        self.m, self.step, self.flat = m, STEP * m, level  # with `level` it is measured level at every height, as sizes are
         line = self.dense(line)
         count, first, last = int(round(past / STEP)), unit(line[0] - line[1]), unit(line[-1] - line[-2])
         self.line = np.concatenate([line[0] + first * np.arange(count, 0, -1)[:, None] * self.step, line, line[-1] + last * np.arange(1, count + 1)[:, None] * self.step])
-        self.along = unit(np.gradient(self.line, axis=0))
+        self.along = np.tile([0, -1.0, 0], (len(self.line), 1)) if level else unit(np.gradient(self.line, axis=0))
         front = np.array([0, 0, 1.0])
         self.v = unit(front - (self.along @ front)[:, None] * self.along)
         self.u = np.cross(self.along, self.v)
+        self.past = count
+        self.half = self.reach(points, -half, half)
+        self.out, self.widest = np.zeros_like(self.half), np.zeros(len(self.line))
+
+    def reach(self, points, low, high):
+        """How far out these points lie in every direction, from so far before every place on the line to so far behind it."""
         on, p, q = self.spot(points)
-        self.half = np.full((len(self.line), AROUND), np.nan)
-        for k in range(len(self.line)):
-            near = np.abs(on - k) < half / STEP
+        found = np.full((len(self.line), AROUND), np.nan)
+        for k in range(self.past, len(self.line) - self.past):
+            near = (on - k > low / STEP) & (on - k < high / STEP)
             if near.sum() > 8:
-                self.half[k] = (p[near, None] * np.cos(TURNS) + q[near, None] * np.sin(TURNS)).max(0)
-        self.half[:count], self.half[len(self.line) - count:] = np.nan, np.nan
-        good, rows_ = np.flatnonzero(self.half[:, 0] == self.half[:, 0]), np.arange(len(self.line))
+                found[k] = (p[near, None] * np.cos(TURNS) + q[near, None] * np.sin(TURNS)).max(0)
+        good, rows_ = np.flatnonzero(found[:, 0] == found[:, 0]), np.arange(len(self.line))
         if not len(good):
             raise Unreadable("Check the joints: no part of the body lies along a limb.")
-        self.half = np.stack([np.interp(rows_, good, self.half[good, j]) for j in range(AROUND)], 1)
-        self.out, self.widest = np.zeros_like(self.half), np.zeros(len(self.line))
+        return np.stack([np.interp(rows_, good, found[good, j]) for j in range(AROUND)], 1)
 
     def dense(self, line):
         line = np.asarray(line, float)
@@ -540,9 +556,12 @@ class Tube:
 
     def spot(self, places):
         """Where along the line every place is, and how far to its two sides."""
-        at = np.concatenate([gap(some, self.line).argmin(1) for some in np.array_split(places, len(places) // 50000 + 1)])
-        on = np.clip(((places - self.line[at]) * self.along[at]).sum(1) / self.step, -0.5, 0.5)
-        on = np.clip(at + on, 0, len(self.line) - 1)
+        if self.flat:
+            on = self.height(places[:, 1])
+        else:
+            at = np.concatenate([gap(some, self.line).argmin(1) for some in np.array_split(places, len(places) // 50000 + 1)])
+            on = np.clip(((places - self.line[at]) * self.along[at]).sum(1) / self.step, -0.5, 0.5)
+            on = np.clip(at + on, 0, len(self.line) - 1)
         i = np.minimum(on.astype(int), len(self.line) - 2)
         t = (on - i)[:, None]
         middle, u, v = (x[i] * (1 - t) + x[i + 1] * t for x in (self.line, self.u, self.v))
@@ -582,16 +601,23 @@ class Tube:
         self.half[end + 1:] = self.half[end]
         return self
 
-    def size(self, at, wide, deep, fade=10):
-        """As wide, and as deep where that is given, as a picture shows at some places. The rest goes along."""
+    def size(self, at, wide, deep, fade=10, close=None):
+        """As wide, and as deep where that is given, as a picture shows at some places. The rest goes along. Between two of them it is no wider than
+        a straight line from one to the other, unless `close`, which is the same cloth where it spans nothing, is wider there."""
         order = np.argsort(at)
         at, wide, deep = at[order], wide[order], deep[order]
-        rows_, own = np.arange(len(self.line)), self.half + np.roll(self.half, AROUND // 2, 1)
-        across, through = (np.array([np.interp(a, rows_, own[:, j]) for a in at]) for j in (0, AROUND // 4))
+        rows_, own = np.arange(len(self.line)), spans(self.half)
+        across, through = (np.array([np.interp(a, rows_, some) for a in at]) for some in own)
         a = wide / across
         b = np.where(np.isnan(deep), a, deep / through)
         a, b = (1 + (np.interp(rows_, at, x) - 1) * rise(rows_, at[0] - fade, at[0]) for x in (a, b))
-        self.half *= np.sqrt((a[:, None] * np.cos(TURNS)) ** 2 + (b[:, None] * np.sin(TURNS)) ** 2)
+        if close is not None:
+            most = [np.maximum(np.interp(rows_, at, asked), some * np.interp(rows_, at, np.minimum(asked / np.interp(at, rows_, some), 1))) for asked, some in zip((wide, deep), spans(close))]
+            a, b = (np.where((rows_ > at[0]) & (rows_ < at[-1]), np.fmin(x, line / some), x) for x, line, some in zip((a, b), most, own))
+        return self.scaled(a, b)
+
+    def scaled(self, across, through):
+        self.half *= np.sqrt((across[:, None] * np.cos(TURNS)) ** 2 + (through[:, None] * np.sin(TURNS)) ** 2)
         return self
 
     def edge(self, at):
@@ -627,6 +653,11 @@ class Tube:
         return sampled(grid, ended)
 
 
+def spans(half):
+    """How wide and how deep a tube is along its line."""
+    return [half[:, j] + half[:, j + AROUND // 2] for j in (0, AROUND // 4)]
+
+
 def sampled(grid, level):
     """A field on a grid: exact close to where it is zero, and roughly elsewhere. Then it is made to grow by about a meter for every meter."""
     wide = grid.coarser()
@@ -651,13 +682,16 @@ def melted(a, b, soft):
 class Cloth:
     """A garment while it is made. `level` is below zero inside it, as if it were filled."""
 
-    def __init__(self, said, figure, under, belts):
+    def __init__(self, said, figure, under, belts, over=()):
         self.said, self.figure, self.under, self.name, self.belts = said, figure, under, said["name"], belts
         self.m = figure.scale
         self.thick = said["thick"] or THICK * self.m
         self.grain, self.cuts, self.caps, self.ends = min(GRAIN * self.m, 1.6 * self.thick), [], [], []
         self.boots = []  # the solid parts it is tucked into
         self.held, self.tucked, self.needed, self.arch = {}, False, None, None
+        self.sized = said.get("size") is not None or bool(over)
+        self.over = over  # the sizes of what comes over it, less what that needs to lie on it
+        self.snug = None  # where sizes hold: heights, how far from them that is, and how much closer than usual the cloth lies there
         self.close = self.thick + 1.3 * CLEAR * self.m  # room where the cloth is gathered
         for some in under:
             if some.limb is None:
@@ -715,28 +749,58 @@ class Cloth:
         """The tube around the trunk, down to the hem. From `free` down its middle goes straight down, as the cloth hangs there."""
         said, body, m = self.said, self.figure, self.m
         lowest = min(hem, body.crotch) - 0.02 * m
-        tube = Tube([[body.x, y, body.middle(max(y, free))] for y in [*np.arange(top, lowest + 0.01 * m, -0.02 * m), lowest]], points, m)
+        tube = Tube([[body.x, y, body.middle(max(y, free))] for y in [*np.arange(top, lowest + 0.01 * m, -0.02 * m), lowest]], points, m, level=self.sized)
         at = int(tube.height(clamp))
         tube.smooth(3).half[:at] = np.minimum(tube.half[:at], tube.half[at])
         if said["kind"] == "top":  # what is wider belongs to the sleeves
             slim = np.abs(body.arms[0][0, 0] - body.x) - 0.012 * m
             tube.half[:at + 4] = np.minimum(tube.half[:at + 4], slim * np.abs(np.cos(TURNS)) + tube.half[:at + 4, [AROUND // 4, 3 * AROUND // 4]].max() * np.abs(np.sin(TURNS)))
-        held = tube.half.copy()
-        tube.span(7)
-        self.spread(tube, said["room"], tube.height)
-        self.gathered(tube, held)
-        if said["size"] is not None:
-            self.fit(tube, tube.height, said["size"])
+        self.form(tube, points, 7)
         return tube
 
-    def fit(self, tube, where, given, end=np.inf, sleeve=False):
+    def form(self, tube, points, wide):
+        """Room, belts and sizes of a tube around the trunk."""
+        given, held = self.said["size"], tube.half.copy()
+        close = self.spread(tube, self.said["room"], tube.height).half
+        tube.half = held.copy()
+        self.spread(tube.span(wide), self.said["room"], tube.height)
+        self.gathered(tube, held)
+        if given is not None:
+            self.fit(tube, tube.height, given, close=close)
+        if self.sized:  # the lower of both sides, or a slope would count as wider than it is
+            self.least_tube = np.minimum.reduce([tube.reach(points, -0.006, 0.001), tube.reach(points, -0.001, 0.006), held])
+            self.slim(tube)
+
+    def slim(self, tube):
+        """Give way to the sizes of what comes over it, and be nowhere smaller than what lies under it."""
+        m, y, least = self.m, tube.line[:, 1], self.least_tube
+        rows_ = [given[given[:, 0].argsort()] for given in ([self.said["size"]] if self.said["size"] is not None else []) + list(self.over)]
+        for given in rows_[len(rows_) - len(self.over):]:
+            past = np.maximum(np.maximum(given[0, 0] - y, y - given[-1, 0]), 0)
+            most = [np.interp(y, given[:, 0], some) + SLOPES * past for some in given[:, 1:].T]
+            if self.said["size"] is not None:  # its own sizes hold where that one has none
+                own = rows_[0]
+                most = [np.where((past > 0) & (y >= own[0, 0]) & (y <= own[-1, 0]), np.fmax(some, np.interp(y, own[:, 0], asked)), some) for some, asked in zip(most, own[:, 1:].T)]
+            tube.scaled(*(np.fmin(some / own, 1) for some, own in zip(most, spans(tube.half))))
+        away = np.minimum.reduce([np.maximum(np.maximum(given[0, 0] - y, y - given[-1, 0]), 0) for given in rows_])
+        usual = least + self.thick + 1.3 * CLEAR * m
+        snug = np.clip((usual - tube.half).max(1) / ((1.3 * CLEAR - SNUG) * m), 0, 1)
+        for _ in range(3):
+            snug = np.maximum.reduce([snug, np.roll(snug, 1), np.roll(snug, -1)])
+        snug = np.convolve(np.pad(snug, 2, "edge"), np.ones(5) / 5, "valid")
+        least = least + self.thick + (CLEAR - (CLEAR - SNUG) * snug[:, None]) * m
+        tube.half = np.maximum(tube.half, least)
+        tube.half = np.maximum(tube.smooth(2).half, least)  # or a ring would show where it begins to be held
+        self.snug = y[::-1], away[::-1], snug[::-1]
+
+    def fit(self, tube, where, given, end=np.inf, sleeve=False, close=None):
         """Make a tube as wide as a picture shows, and remember what was asked. Nothing can be measured above the tube or below its end."""
         tube.widest, at, rows_ = tube.ring().max(1), where(given[:, 0]), np.arange(len(tube.line))
         if not sleeve:  # a height above or below the tube is as far from it as it says
             at = at + (np.interp(at, rows_, tube.line[:, 1]) - given[:, 0]) / tube.step
         held = (at >= 0) & (at <= min(end + 0.5, rows_[-1]))
         if held.any():
-            tube.size(at[held], *given[held, 1:].T)
+            tube.size(at[held], *given[held, 1:].T, close=close)
         for row, k, ok in zip(given, at, held):
             self.asked.append((f"sleeve place {row[0]:.4g}" if sleeve else f"{row[0] / self.said['unit']:.4g}", row[1:], tube, k if ok else None))
 
@@ -779,10 +843,10 @@ class Cloth:
             if partly or not known_.any():
                 lost.append(f"{('width', 'depth')[int(known_[0])]} at {called}" if partly else called)
             over = np.where(known_, got - asked, 0).max()
-            if over > max(0.006 * self.m, 0.03 * np.nanmax(asked)):
-                size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked, least)]
-                held = bool((known_ & (least > asked)).any())
-                found[called] = over, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}" + f" (minimum fit over what is underneath: {size[2]})" * held
+            held = bool((known_ & (least > asked)).any())
+            if over > (0.003 * self.m if held else max(0.006 * self.m, 0.03 * np.nanmax(asked))):
+                size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked, least, np.array(self.across(self.every[0], tube, at)) if held else least)]
+                found[called] = over, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}" + f" (smallest fit over what is under it: {size[2]}; bare body: {size[3]})" * held
         worst = [text for _, text in sorted(found.values(), reverse=True)]
         said = [f'  Larger than asked in "size": {listed(worst, 3)}.'] if worst else []
         return said + [f'  Not measured in "size": {listed(lost, 6)} (outside the cloth or where sleeve joins trunk).'] * bool(lost)
@@ -808,8 +872,13 @@ class Cloth:
         said, m = self.said, self.m
         flare = flare if said["flare"] is None else said["flare"]
         if hem < begin:
-            held = tube.half.copy()
-            tube.hang(tube.height(begin), tube.height(hem) + 4, flare).smooth(3)
+            held, given, start = tube.half.copy(), said["size"], begin
+            if given is not None and (low := max(given[:, 0].min(), hem)) < begin:  # down to there it is as wide as the sizes say, but never comes back in below the seat
+                tube.hang(tube.height(min(begin, max(low, self.figure.hip))), end := int(round(tube.height(low))))
+                tube.half[end + 1:], start = held[end + 1:], low
+            tube.hang(tube.height(start), tube.height(hem) + 4, flare).smooth(3)
+            if self.sized:
+                self.slim(tube)
             if said.get("cuff"):
                 rows_ = np.arange(len(tube.line))
                 share = rise(rows_, tube.height(hem + said["cuff"]) - 2.5, tube.height(hem + said["cuff"]) + 0.5)[:, None]
@@ -949,7 +1018,8 @@ class Cloth:
         level = 2 * level - blurred(level, ROUND * m / self.grid.grain) - room  # blurred once more and turned around, so round forms don't shrink
         past = np.abs(x - body.x) - wide - wider * m
         y = y + np.maximum(past, 0)  # an arm goes down
-        self.add(level + 0.12 * m * (rise(-y, -(body.pit - lower * m), -(body.pit - (lower + 0.1) * m)) + rise(past, 0.06 * m, 0.14 * m)), 0.035)
+        # It sinks into the trunk slowly, or an edge would show across chest and back where it comes out.
+        self.add(level + FADES / m * np.maximum(body.pit - lower * m - y, 0) ** 2 + 0.12 * m * rise(past, 0.06 * m, 0.14 * m), 0.035)
 
     def soften(self, wide):
         """Round the cloth off, and more where its pieces meet on the back and the seat."""
@@ -979,6 +1049,23 @@ class Cloth:
             away = np.maximum(np.maximum(low - y, y - high), 0) + 2 * np.maximum(np.abs(x - self.figure.x) - wide.max() - 0.01 * self.m, 0)  # not around an arm
             under = blurred(np.minimum.reduce([self.skin, *self.below]), 0.008 * self.m / self.grid.grain)
             self.level = both(self.level, under - self.close - 0.002 * self.m - 0.6 * away, 0.012 * self.m)
+
+    def draw_in(self, trunk, limbs=()):
+        """Where sizes hold, take back what rounding and raising the cloth have added to the trunk, but not where a sleeve begins."""
+        if self.snug is None:
+            return
+        y, m = self.places[1], self.m
+        least = [np.interp(y, *self.snug[:2]) ** 2]
+        if self.said["kind"] == "top":
+            pit = min(self.figure.armpit(arm, self.under)[1] for arm in self.figure.arms)
+            least.append(np.maximum(y - pit + 0.06 * m, 0) ** 2)
+        if len(limbs):
+            limbs = np.minimum.reduce(limbs)
+            trunk = np.minimum(trunk, limbs)
+            if self.said["kind"] == "top":
+                least.append(3 * np.maximum(0.05 * m - limbs, 0) ** 2)
+        more = np.maximum(trunk - 2 / m * sum(least) - self.level, 0)
+        self.level = (self.level + blurred(more.astype("f4"), 0.012 * m / self.grid.grain)).astype("f4")
 
     def lay(self, line, closed=True):
         """Lay the edge of an opening on what is under it. It touches where that is highest and spans the hollows between, so it stays a calm line.
@@ -1022,6 +1109,9 @@ class Cloth:
         if self.needed is not None:
             return self.needed
         need = self.thick + CLEAR * self.m
+        if self.snug:
+            y, _, snug = self.snug
+            need = need - (CLEAR - SNUG) * self.m * np.interp(self.places[1], y, snug)
         found = np.minimum.reduce([self.skin, *self.below])
         # On sharp edges below, such as a hem, the surface rounds off between the points of the grid, so it starts farther out there.
         found = found - need - 0.7 * np.maximum(blurred(found, 1) - found, 0)
@@ -1751,7 +1841,7 @@ def make(cloth, eyes, tucked):
         hem = max(min(cloth.seen_height(what, *eyes.look(what, view, at)) for what, view, at in path["places"]), body.skin.points[:, 1].min() - 0.15 * m)
     loop, arms = None, []
     if kind == "trousers":
-        trousers(cloth)
+        trunk_, sleeves = trousers(cloth)
     else:
         top = upper(said, body) if kind == "skirt" else body.shoulder - 0.005 * m
         if kind == "skirt" and said["room"] is None:
@@ -1828,6 +1918,7 @@ def make(cloth, eyes, tucked):
         cloth.lift()
     if kind != "cape":
         cloth.hug()
+    cloth.draw_in(trunk_, sleeves)
     cloth.clear(6, 3, 1.5)
     if kind == "top":
         cloth.open_armpits()
@@ -1926,6 +2017,18 @@ def tucked_in(said, later, body):
     return None
 
 
+def over_it(later, body):
+    """The sizes of what is put on later, each less what it needs to lie on what is under it."""
+    found = []
+    for other in later:
+        if other.get("size") is not None:
+            low = other["hem"] if isinstance(other.get("hem"), float) else -np.inf
+            rows_ = other["size"][(other["size"][:, 0] > low) & (other["size"][:, 0] < (upper(other, body) if other["kind"] in ("trousers", "skirt") else body.shoulder))]
+            if len(rows_):
+                found.append(rows_ - (0, *[2 * ((other["thick"] or THICK * body.scale) + 1.3 * CLEAR * body.scale)] * 2))
+    return found
+
+
 def trousers(cloth):
     said, body, m = cloth.said, cloth.figure, cloth.m
     legs, top = said["legs"], upper(said, body)
@@ -1948,14 +2051,10 @@ def trousers(cloth):
         tube.smooth(1)
         found.append((tube, float(tube.height(body.hip + 0.05 * m)), end))
     lower = body.crotch + 0.005 * m
-    seat = Tube([[body.x, y, body.middle(y)] for y in np.arange(top + 0.03 * m, lower, -0.02 * m)], points[(points[:, 1] > body.hip - 0.1 * m)], m, half=0.007)
-    held = seat.smooth(1).half.copy()
-    cloth.spread(seat.span(6), said["room"], seat.height)
+    seat = Tube([[body.x, y, body.middle(y)] for y in np.arange(top + 0.03 * m, lower, -0.02 * m)], points[(points[:, 1] > body.hip - 0.1 * m)], m, half=0.007, level=said["size"] is not None)
     if said["room"] is None:
         cloth.belts.append((top - 0.03 * m, top))
-    cloth.gathered(seat, held)
-    if said["size"] is not None:
-        cloth.fit(seat, seat.height, said["size"])
+    cloth.form(seat.smooth(1), points, 6)
     seat.smooth(1)
     for tube, *_ in found:  # below the seat the legs begin as wide as it is, and narrow from there
         k, i = int(round(seat.height(lower))), int(round(tube.height(lower)))
@@ -1966,14 +2065,17 @@ def trousers(cloth):
         tube.half += more * (1 - rise(np.arange(len(tube.line)), i, i + 20))[:, None]
     cloth.legs = [tube for tube, *_ in found]
     cloth.box([*found, (seat, 0, None)], low, top + 0.03 * m)
-    for tube, begin, _ in found:
-        cloth.add(tube.field(cloth.grid, max(begin, 0), soft=0.05), 0.012)
+    fields = [tube.field(cloth.grid, max(begin, 0), soft=0.05) for tube, begin, _ in found]
+    for level in fields:
+        cloth.add(level, 0.012)
     y = cloth.places[1]
-    cloth.add(seat.field(cloth.grid, None, seat.height(body.crotch - 0.02 * m)) + 0.08 * m * rise(-y, -(body.hip - 0.02 * m), -(body.crotch - 0.05 * m)), 0.04)
+    trunk = seat.field(cloth.grid, None, seat.height(body.crotch - 0.02 * m)) + 0.08 * m * rise(-y, -(body.hip - 0.02 * m), -(body.crotch - 0.05 * m))
+    cloth.add(trunk, 0.04)
     cloth.cap(np.maximum(y - top, low - y))
     cloth.cuts += [slab(top, top + 3 * m, m), slab(low - 3 * m, low, m)]
     cloth.ends += [(np.array([leg[2, 0], low, leg[2, 2]]), np.array([0, 1.0, 0])) for leg in body.legs]
     cloth.openings = {"waist": seat.edge(seat.height(top)), "left leg": found[0][0].edge(found[0][2]), "right leg": found[1][0].edge(found[1][2])}
+    return trunk, fields
 
 
 def part_legs(cloth):
@@ -2320,7 +2422,7 @@ def clothes_from_body(args):
         tucked = [(part, clay) for part, clay in hard if parts.index(part) in (named(s["inside"], parts) if s.get("inside") else [])]
         beneath = [*under, *(firm_solids[part.title] for part, _ in hard if part.title not in [p.title for p, _ in tucked])]
         later = said.clothes[len(made) + 1:]
-        cloth = Cloth(s, figure, beneath, [(other["from"], other["to"]) for other in later if other["kind"] == "band"])
+        cloth = Cloth(s, figure, beneath, [(other["from"], other["to"]) for other in later if other["kind"] == "band"], over_it(later, figure))
         if inside := tucked_in(s, later, figure):
             cloth.belts.append(inside)
             cloth.tucked = True

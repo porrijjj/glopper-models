@@ -29,10 +29,14 @@ Find the camera with --marks (normal way):
 
   4. Run with --marks marks.json --out match.png (omit --reference to match every picture in the file, which also works
      for one picture with several views, listed once for each).
-  5. Refine marks directly off match.png ([across, down, "match.png"] works for both clay and picture), saving to a
-     new output file. Add --around ACROSS DOWN HEIGHT to zoom in without refitting the camera.
+  5. Inspect match-marks.png (past 15 marks, match-marks-2.png): per picture it pairs up to 3 worst-missing marks (plus
+     up to 2 most-reshaped when carrying marks) up close at one scale, showing only the worse of a left/right pair. It
+     does not judge (fitting marks appear too), so verify each mark before moving clay. Refine marks off match-marks.png
+     or match.png ([across, down, "match-marks.png"] works for clay and picture), saving to a new output file. Add
+     --around ACROSS DOWN HEIGHT to zoom in without refitting.
   6. After editing the clay, run the same marks again. If you only move mesh points without adding, removing or reordering
-     any, set "model" beside "points" to the file you marked so every mark follows its spot on the surface:
+     any, set "model" beside "points" to the file you marked so each mark follows its spot on the surface (not the feature,
+     so check match-marks.png after reshaping and re-place any mark that slid off):
 
        {"model": "round-1/head.glb", "points": ..., "pictures": ...}
 
@@ -52,7 +56,8 @@ What to change, on a picture of this exact design (three or more points):
   of the miss (especially on short distances in small pictures), or the camera is in doubt. Distances that such a camera
   flips (too large instead of too small) are left out unless listed in "pairs".
   Other pictures in the marks file within 30 degrees that share the same marks are checked too (for a height, from any
-  side). If another picture shows the same miss, the distance is sure. If it shows less than half of the miss, the pair
+  side). If another picture shows the same miss, the distance is sure—though a wrong clay mark still looks sure in every
+  picture, and small mark errors skew small features heavily. If it shows less than half of the miss, the pair
   moves under "Check these marks first" with both sizes: check your marks in both pictures before changing clay, as the
   pictures can also disagree. A mark in two or more of these pairs, or both marks of a pair that shares none, is less
   sure among the moves too.
@@ -104,8 +109,8 @@ keep a value fixed. Red warnings flag an unreliable camera or marks that no sing
 the whole model still finds the camera, and just that part's outline is drawn over the picture, also where something
 covers it there. On a transparent background, red and blue then compare that part with the whole subject.
 
-glopper tool depth-map finds the camera from the same marks file. glopper tool shape-comparison reads it too, but needs "base" in it (two
-of the points) and the camera's --yaw and --elevation, as printed here.
+glopper tool shape-comparison reads the same marks file, but needs "base" in it (two of the points) and the camera's --yaw
+and --elevation, as printed here.
 
 Trace inner form lines (brow ridge, lids, lips, nostril wings, jaw—never hair or color like an eyebrow) on the reference
 and pass --lines LINES.json to draw them on the clay from the same camera:
@@ -130,10 +135,11 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
 
 import build_clay
+import close_ups
 import traced
-from camera import OFF, SURE, TURNS, Search, between, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, read_pair, short, without
+from camera import OFF, SURE, TURNS, Search, between, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, places_of, read_pair, short, without
 from model import Unreadable, bounds, listed
-from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, in_rows, labels, mark, on_paper, page, pen_over, run, shown
+from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, font, in_rows, labels, mark, on_paper, page, pen_over, run, shown
 from traced import lines_on_model, smooth
 
 OUTLINE, MISSING, SPOT, LINE = "#ff1f6b", "#1677d2", "#12a150", "#00b4d8"
@@ -143,7 +149,9 @@ ENOUGH = 8    # points that can say from which side a picture is seen
 MISFIT = 0.2  # of the span across the points: more than photos of other animals miss by from the right side
 TALL, WIDE = 1000, 2000  # pixels: one picture, and a row of them
 TRACED = "Lines traced on the reference are drawn at the same place on the model. A wrong camera, fit or pose shifts them all."
+LOOK = "Does each mark sit on the same feature in the picture and on the clay? If not, place it again before moving clay."
 MEASURE = 'Add matching model places under "lines" beside "points" to measure them.'
+CLOSE_UP, ACROSS, DOWN = 240, 3, 5  # pixels of one close-up of a mark, marks in a row, and rows on a sheet, so that it is not shrunk to be seen
 DISTANCES = 5  # said when the marks do not name any
 DOUBTED = 3    # the most of those that another picture does not show
 ALIKE = np.cos(np.radians(30))  # how much of a change a second picture has to see, to say anything about it. From further around, depth can explain it
@@ -878,6 +886,43 @@ def from_lines(args, reference):
     return sheet, f"{args.out}: " + "\n".join([found["fitted"], *found["wrong"], found["about"], *found["more"]]), True
 
 
+def with_close_ups(args, parts):
+    """The sheet, and the marks to check up close on sheets of their own: beside all the rest they would be too small to see."""
+    args.close = argparse.Namespace(tiles=[], trail={})  # what every picture adds to
+    sheet, words, fine = reference_overlay(args, parts)
+    sheets = [page("Marks up close", [LOOK], rows) for rows in in_rows(in_rows(args.close.tiles, 2 * ACROSS), DOWN)]
+    names = ["-marks" + f"-{i}" * (i > 1) for i in range(1, len(sheets) + 1)]
+    if sheets:
+        words = f"{listed([args.out.with_stem(args.out.stem + name).name for name in names])}: {LOOK}\n{words}"
+    return [("", sheet), *zip(names, sheets)], words, fine
+
+
+def marks_up_close(args, parts, reference, found, marks, missed):
+    """Add the marks to check, each in the picture and on the clay at one size. `missed` has how far the clay is from those that it misses, the worst first."""
+    trail, parts = args.close.trail, every_part(args, parts)
+    if "model" in marks and (new := [name for name in found.marks if name not in trail]):
+        places_of(args.marks, marks, new, parts, {}, trail)
+    worst, changed = close_ups.chosen(found.marks, dict(zip(found.marks, found.places)), list(missed), trail)
+    said = {name: f"clay, misses by {missed[name][0]} mm" for name in worst} | dict.fromkeys(changed, "clay, reshaped here")
+    for name, how in said.items():
+        area = close_ups.area(name, found.marks)
+        crop = (*area[:2], CLOSE_UP / (area[2] - area[0]))
+        photo, model = window(reference, area, (CLOSE_UP, CLOSE_UP)), draw(parts, found.camera, reference.size, (*crop, CLOSE_UP, CLOSE_UP))
+        photo.info["views"] = shown(photo.size, crop, None, reference.info["mirrored"])
+        for picture, spot, text in zip((photo, model), found.marks[name], (f"{name}, {args.reference.name}", how)):
+            picture = on_paper(picture)
+            mark(picture, (spot - area[:2])[None] * crop[2], SPOT)
+            args.close.tiles.append((picture, cut_short(text, CLOSE_UP)))
+
+
+def cut_short(text, wide):
+    """A caption that is no wider than its picture."""
+    kind, long = font(14, text), len(text)
+    while long and kind.getlength(text[:long] + "…" * (long < len(text))) > wide:
+        long -= 1
+    return text[:long] + "…" * (long < len(text))
+
+
 def reference_overlay(args, parts):
     if not args.reference:
         return every_picture(args, parts, reference_overlay)
@@ -900,6 +945,8 @@ def reference_overlay(args, parts):
         others = measured_too(args, parts, *marks)
         apart, check = say_distances(moves, named_pairs(marks[0]), others)
         told, drawn = say_moves(moves, others, check)
+        if getattr(args, "close", None) is not None and not args.around and not args.lines:
+            marks_up_close(args, parts, reference, found, marks[0], drawn)
     said = [found.fitted.replace(found.largest, "").strip() if told else found.fitted, found.sizes]
     if cut.any():
         lost = "" if args.box else " and ".join(np.array(["width", "height"])[cut.reshape(2, 2).any(0)])
@@ -955,4 +1002,4 @@ if __name__ == "__main__":
     ap = command(__doc__, models="*")
     line_up_options(ap, several=True)
     ap.add_argument("--lines", type=Path, metavar="LINES.json", help="inner lines traced on the reference (pixels) to draw over the clay from the same camera, instead of what is traced in the marks file")
-    run(reference_overlay, ap)
+    run(with_close_ups, ap)

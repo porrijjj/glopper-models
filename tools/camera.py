@@ -143,10 +143,10 @@ def renamed(part, then, parts):
     return now[0] if len(before) == len(now) == 1 else None
 
 
-def places_of(path, marks, names, parts, absent=None):
+def places_of(path, marks, names, parts, absent=None, trail=None):
     """Where the points of these names are on the model. Those marked on an earlier model, "model" in the marks, stay on the same spot of the same
     triangle, wherever that is now. A saved part of that model lacks the rest: `absent` takes the names of the points there, with what their part is
-    called. Without it they are refused."""
+    called. Without it they are refused. `trail` takes where each point was, and its part as it was and as it is now."""
     folder = path.parent
     if "model" not in marks:
         return {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names}
@@ -183,6 +183,8 @@ def places_of(path, marks, names, parts, absent=None):
         beside = corners[face] - place
         much = np.linalg.lstsq(np.vstack([beside.T / max(np.abs(beside).max(), 1e-12), np.ones(3)]), np.array([0, 0, 0, 1.0]), rcond=None)[0]
         found[name] = much @ now.points[now.faces[face - starts[number]]]
+        if trail is not None:
+            trail[name] = place, part, now
     if lost:
         gone, other = ([title for title, missing in dict.fromkeys(lost.values()) if missing == which] for which in (True, False))
         why = f"No part named {listed(gone)} (nor another part with the same triangles). " * bool(gone) + f"{listed(other)} {'has' if len(other) == 1 else 'have'} different triangles now. " * bool(other)
