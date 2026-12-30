@@ -343,7 +343,7 @@
     {
       "id": "newest-parts",
       "name": "Holds the newest parts",
-      "proves": "The whole holds every part exactly as last approved at this stage, in the same place and with the same shading.",
+      "proves": "The whole holds every part exactly as last approved at this stage, with the same shading, either in the same place or all shifted together by the same straight move.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "filter": { "tags": "models/multi-part" },

@@ -6,6 +6,7 @@ import hold_back  # noqa: F401, before NumPy
 
 import json
 import sys
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -19,20 +20,28 @@ from surface import surface
 
 NEAR = 2e-5   # of the model's size. Saving a file again moves a point less than this
 TURNED = 0.99  # how much two stored normals have to agree, about 8 degrees
+TRIED = 3      # straight moves of the whole to try, those that most pieces agree on
+WAYS = ("to its left", "to its right"), ("up", "down"), ("forward", "back")  # along X, Y and Z, and against them
 
 
 def spot(place):
     return "X {:.3f}, Y {:.3f}, Z {:.3f}".format(*place + 0.0)
 
 
+@cache
+def pieces(file):
+    """Every point the file stores, in place, with its normal, or zeros where it has none: a list with one array for each surface."""
+    posed = [file.posed(part.node, one)[:2] for part in file.parts for one, _ in part.surfaces]
+    return [np.c_[p, np.zeros_like(p) if n is None else n] for p, n in posed]
+
+
 def stored(file):
-    """Every point the file stores, in place, with its normal, or zeros where it has none."""
-    rows = []
-    for part in file.parts:
-        for one, _ in part.surfaces:
-            p, n, _ = file.posed(part.node, one)
-            rows.append(np.c_[p, np.zeros_like(p) if n is None else n])
-    return np.concatenate(rows)
+    return np.concatenate(pieces(file))
+
+
+@cache
+def ends(file):
+    return np.array(bounds(file.parts))
 
 
 def lacking(rows, among, near):
@@ -61,10 +70,10 @@ def lacking(rows, among, near):
     return left
 
 
-def differs(one, other):
-    """What of one file is not in the other, in words, or nothing: a point in its place, or else the way it is shaded there."""
-    rows, among = stored(one), stored(other)
-    near = NEAR * np.ptp(bounds([*one.parts, *other.parts]), 0).max()
+def differs(one, other, move=(0, 0, 0)):
+    """What of one file, moved this far, is not in the other, in words, or nothing: a point in its place, or else the way it is shaded there."""
+    rows, among = stored(one) + [*move, 0, 0, 0], stored(other)
+    near = NEAR * np.ptp(np.r_[ends(one) + move, ends(other)], 0).max()
     lost = lacking(rows, among, near)
     if not len(lost):
         return []
@@ -111,13 +120,46 @@ def plain_clay(asked):
     return {"outcome": "fail", "finding": f"{listed(wrong, 20)}."} if wrong else {"outcome": "pass", "finding": "One neutral, opaque clay."}
 
 
+def moves(parts, whole, near):
+    """The straight moves that bring pieces of the parts onto pieces of the same size in the whole, those that the most pieces agree on first."""
+    def boxes(files):
+        return np.array([[rows[:, :3].min(0), rows[:, :3].max(0)] for file in files for rows in pieces(file)])
+    own, there = boxes(parts), boxes([whole])
+    fits = np.abs(np.ptp(own, 1)[:, None] - np.ptp(there, 1)[None]).max(2) < 2 * near
+    found = np.r_[(there[None, :, 0] - own[:, None, 0])[fits], [there[:, 0].min(0) - own[:, 0].min(0)]]  # the last one for a whole that is one piece
+    first, votes = np.unique(np.floor(found / (8 * near)), axis=0, return_index=True, return_counts=True)[1:]
+    return found[first[np.argsort(-votes, kind="stable")]]
+
+
+def far(move, near):
+    """How far a move goes and which way, in words."""
+    return ", ".join(f"{f'{mm:.2g}' if mm < 1 else f'{mm:,.1f}'.removesuffix('.0')} mm {ways[int(along < 0)]}" for along, ways in zip(move, WAYS) if (mm := abs(along) * 1000) > near * 1000)
+
+
 def newest_parts(asked):
     whole, = models(asked)
-    parts = [step for step in asked.get("below", ()) if step["stage"] == asked["stage"] and "part" in step]
-    wrong = [text for step in parts for part in models(step) for text in differs(part, whole)]
+    parts = [part for step in asked.get("below", ()) if step["stage"] == asked["stage"] and "part" in step for part in models(step)]
+    if not parts:
+        return {"outcome": "pass", "finding": "No part has a step of its own at this stage, so there is nothing to compare."}
+    near, tried = NEAR * np.ptp(ends(whole), 0).max(), []
+    likely = [move if np.abs(move).max() > near else np.zeros(3) for move in moves(parts, whole, near)[:TRIED]]
+    for move in [*likely, np.zeros(3)]:
+        tried.append((move, [text for part in parts for text in differs(part, whole, move)]))
+        if not tried[-1][1]:
+            break
+    move, wrong = min(tried, key=lambda one: (len(one[1]), one[0].any()))
+    moved = far(move, near)
+    if moved and not wrong:  # what no part file has could have stayed where it was, unless the whole approved before has it there too
+        before = [models(step)[0] for step in asked["below"] if step["stage"] not in (asked["stage"], "reference") and "part" not in step and step["files"]]
+        alone = stored(whole)
+        for among in (np.concatenate([stored(part) for part in parts]) + [*move, 0, 0, 0], *map(stored, before)):
+            alone = alone[lacking(alone, among, near)] if len(alone) else alone
+        if len(alone):
+            wrong = [f"{whole.path.name} has {many(len(alone), 'point')} not in any approved part (first near {spot(alone[0, :3])}), so it cannot confirm they moved with the rest."]
     if wrong:
-        return {"outcome": "fail", "finding": f"{' '.join(wrong)} Join the newest parts again, or extract and attach updated parts if the whole was edited directly."}
-    return {"outcome": "pass", "finding": f"The whole holds {many(len(parts), 'part')} just as last approved." if parts else "No part has a step of its own at this stage, so there is nothing to compare."}
+        apart = f" The other parts moved together ({moved})." if moved else ""
+        return {"outcome": "fail", "finding": f"{' '.join(wrong)}{apart} Join the newest parts again, or extract and attach updated parts if the whole was edited directly."}
+    return {"outcome": "pass", "finding": f"The whole holds {many(len(parts), 'part')} just as last approved" + (f" (all shifted together: {moved})." if moved else ".")}
 
 
 def same_model(file, before):
