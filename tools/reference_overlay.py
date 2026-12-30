@@ -44,12 +44,18 @@ Green rings show the marks; over the reference, each ring stretches from your ma
 
 What to change, on a picture of this exact design (three or more points):
 
-  Lists every missed mark in millimeters (largest first) with an arrow in a close-up, then the mark-to-mark distances that
-  differ most for their length. Add "pairs" beside "points", like [["upper lip", "lower lip"]], to choose those distances.
-  Omits anything that already fits: within 1% of the span across the marks by default (set "off" in a picture in pixels),
-  or twice that for distances.
-  "Less sure" means a slightly different camera or dropping one mark removes half or more of the miss, or the camera is in
-  doubt.
+  Lists up to five mark-to-mark distances that differ most by percent (sure ones first), then every missed mark in
+  millimeters (largest first) with a close-up arrow. Add "pairs" beside "points", e.g. [["top", "bottom"]], to choose
+  which pairs are listed. Omits anything that already fits: within 1% of the mark span by default (set "off" in a
+  picture in pixels), or twice that for distances.
+  "Less sure" means a slightly different camera, dropping one mark, or small slips on both marks can explain half or more
+  of the miss (especially on short distances in small pictures), or the camera is in doubt. Distances that such a camera
+  flips (too large instead of too small) are left out unless listed in "pairs".
+  Other pictures in the marks file within 30 degrees that share the same marks are checked too (for a height, from any
+  side). If another picture shows the same miss, the distance is sure. If it shows less than half of the miss, the pair
+  moves under "Check these marks first" with both sizes: check your marks in both pictures before changing clay, as the
+  pictures can also disagree. A mark in two or more of these pairs, or both marks of a pair that shares none, is less
+  sure among the moves too.
   Place and size come from the marks, so a shift or scale error shared by all marks will not show (distances ignore a shift).
   A picture shows no depth, so check every change from other sides too.
 
@@ -59,19 +65,21 @@ Traced lines (compare outlines and inner forms):
   draw on the picture and clay. glopper tool fit-to-marks reads both too (with model-side "lines" beside "points"). Pass
   --lines FILE to draw a separate file on one picture without measuring.
 
-  Outlines are measured: mean miss in mm and up to 3 worst stretches (where, too large/small, mm, drawn as red/blue
-  strips). Single curls are smoothed out, and misses within mark or curl tolerance are ignored (each line prints its
-  cutoff). Trace only true edges (against background or well in front of other clay)—surfaces like a jaw over the neck,
-  or clay far off, are skipped and flagged. Trace the whole edge in every picture (e.g. hair from the side too); untraced
-  clay edges are reported. Inner lines are measured only when matched by name in "lines" beside "points".
+  Outlines are measured (the edge only, nothing inside it): mean miss in mm and up to 3 worst stretches (where, too
+  large/small, mm, drawn as red/blue strips). Single curls are smoothed out, and misses within mark or curl tolerance
+  are ignored (each line prints its cutoff). Trace only true edges (against background or well in front of other
+  clay)—surfaces like a jaw over the neck, or clay far off, are skipped and flagged. Trace the whole edge in every
+  picture (e.g. hair from the side too); untraced clay edges are reported. Inner lines are measured only when matched by
+  name in "lines" beside "points".
 
   The validation whole-outline-compared reads this file too: attach it with --supporting along with every sheet or
   "model" file it names, marking the approved Reference pictures themselves (front or back, and a side). Give each
   picture 4 or more points on the clay—including tips of the shape—plus "angle": [yaw, elevation] when fewer than 8
   points are marked, and its whole "outline" (optional on a transparent background). Put anything no picture shows under
   "unseen": a stretch in a picture (up to 20% of one side), such as [{"from": "hip", "to": "knee", "why": "behind the
-  coat"}] between two of its points, or one whole side beside "pictures", such as {"side": "every picture is from the
-  front"} (both sides cannot be unseen).
+  coat"}] between two of its points, or a side beside "pictures", such as {"side": "only the head shows from the side"}
+  (covers a wholly unseen side, or only what lies beyond the marked area of a partial side picture; gaps inside that
+  picture still fail, and at least one side must be compared whole).
 
 Direction lines (find the angle without relying on the clay):
 
@@ -134,7 +142,11 @@ KEEP = 'Set all four numbers in "angle" (yaw, elevation, roll, lens) to lock a c
 ENOUGH = 8    # points that can say from which side a picture is seen
 MISFIT = 0.2  # of the span across the points: more than photos of other animals miss by from the right side
 TALL, WIDE = 1000, 2000  # pixels: one picture, and a row of them
+TRACED = "Lines traced on the reference are drawn at the same place on the model. A wrong camera, fit or pose shifts them all."
+MEASURE = 'Add matching model places under "lines" beside "points" to measure them.'
 DISTANCES = 5  # said when the marks do not name any
+DOUBTED = 3    # the most of those that another picture does not show
+ALIKE = np.cos(np.radians(30))  # how much of a change a second picture has to see, to say anything about it. From further around, depth can explain it
 
 
 @contextmanager
@@ -467,16 +479,51 @@ class Moves:
     marks: np.ndarray  # the same for the picture's marks, as deep as the clay
     ways: np.ndarray   # for this camera, the shortest way there along x, y and z
     least: float       # meters: careful marks can be this far off
+    axes: np.ndarray   # right and up of the picture along x, y and z
 
-    def off(self, one, other=None):
-        """How far a mark misses, or how far it is from another on the clay and in the picture. Then whether it is sure: other cameras are known, and all
-        agree on at least half of it."""
-        if other is None:
-            miss = (self.marks - self.clay)[:, one]
-            far = np.linalg.norm(miss[0])
-            return far, len(miss) > 1 and (miss @ miss[0] >= far ** 2 / 2).all()
+    def off(self, one):
+        """How far a mark misses, and whether that is sure: other cameras are known, and all agree on at least half of it."""
+        miss = (self.marks - self.clay)[:, one]
+        far = np.linalg.norm(miss[0])
+        return far, len(miss) > 1 and (miss @ miss[0] >= far ** 2 / 2).all()
+
+    def apart(self, one, other):
+        """How far apart two marks are on the clay and in the picture, and how much of the difference every camera agrees on: 1 for all of it, below 0 if
+        one says the opposite, and 0 with no other camera to ask."""
         clay, mark = (np.linalg.norm(at[:, one] - at[:, other], axis=1) for at in (self.clay, self.marks))
-        return clay[0], mark[0], len(clay) > 1 and ((mark - clay) * (mark - clay)[0] >= (mark - clay)[0] ** 2 / 2).all()
+        more = clay - mark
+        return clay[0], mark[0], (more * more[0]).min() / max(more[0] ** 2, 1e-18) if len(more) > 1 else 0
+
+    def way(self, one, other=None):
+        """What a mark misses along x, y and z, without depth. With two, only how much closer or further apart they have to be."""
+        miss = (self.marks - self.clay)[0]
+        if other is None:
+            return self.axes[0] @ miss[one]
+        clay, mark = (at[0, one] - at[0, other] for at in (self.clay, self.marks))
+        return self.axes[0] @ mark * (1 - np.linalg.norm(clay) / max(np.linalg.norm(mark), 1e-9))
+
+    def shows(self, way, one, other=None):
+        """Whether this picture misses the same marks in the same way as another one, which found this way: True, False, or None when it cannot tell."""
+        miss, least = (self.marks - self.clay)[:, one], self.least
+        if other is not None:
+            miss, least = miss - (self.marks - self.clay)[:, other], 2 * least
+        seen = way @ self.axes
+        long = np.linalg.norm(seen, axis=1)
+        if long[0] < ALIKE * np.linalg.norm(way):
+            return None
+        share = (miss * seen).sum(1) / long ** 2
+        if share[0] >= 0.5 and share[0] * long[0] > least:
+            return True
+        return False if len(share) > 1 and (share < 0.5).all() and long[0] > 2 * self.least else None
+
+
+def doubted(moves, others, *names):
+    """What the other pictures say about a miss of one mark or of two: whether one shows it too, and the first that does not when none shows it."""
+    way, said = moves.way(*(moves.names.index(name) for name in names)), {}
+    for title, other in others:
+        if set(names) <= set(other.names):
+            said.setdefault(other.shows(way, *(other.names.index(name) for name in names)), (title, other))
+    return True in said, None if True in said else said.get(False)
 
 
 def measured(found, size, off=None):
@@ -488,7 +535,27 @@ def measured(found, size, off=None):
         clay.append(places @ camera.axes()[:, :2])
         marks.append(there @ camera.axes()[:, :2])
     off = max(OFF * np.linalg.norm(np.ptp(pixels, 0)), 1) if off is None else build_clay.numbers('"off" of a picture', off, least=0)
-    return Moves(names, np.array(clay), np.array(marks), ways, off * found.camera.height / size[1])
+    return Moves(names, np.array(clay), np.array(marks), ways, off * found.camera.height / size[1], np.array([camera.axes()[:, :2] for camera in (found.camera, *found.others)]))
+
+
+def measured_too(args, parts, marks, given):
+    """The same for the other pictures in the marks file that can be placed, each with its name."""
+    known, all_parts, found = getattr(args, "known", {}), every_part(args, parts), []
+    files = [args.marks.parent / one["file"] for one in marks["pictures"]]
+    for number, (one, file, name) in enumerate(zip(marks["pictures"], files, picture_names(files))):
+        if one is given:
+            continue
+        if number not in known:
+            try:
+                with Image.open(file) as picture:
+                    size = picture.size
+                there = argparse.Namespace(**{"others": [], **place(args, all_parts, size, marks, one)})
+                known[number] = measured(there, size, one.get("off")) if len(there.marks) > 2 else None
+            except (Unreadable, OSError):  # it says so itself when its turn comes
+                known[number] = None
+        if known[number]:
+            found.append((name, known[number]))
+    return found
 
 
 def millimeters(most):
@@ -497,46 +564,71 @@ def millimeters(most):
     return lambda v: f"{round(v * 1000, digits) + 0.0:.{digits}f}"
 
 
-def each_move(moves):
-    """Every mark that the clay misses, the farthest first: its name, how far in millimeters, whether that is sure, and the way there in words."""
+def likely_wrong(pairs):
+    """The marks to blame for these distances between two: those in more than one of them, and both of a distance that shares none with another."""
+    count = Counter(name for pair in pairs for name in pair)
+    return {name for pair in pairs for name in pair if count[name] > 1 or max(count[one] for one in pair) == 1}
+
+
+def each_move(moves, others=(), check=()):
+    """Every mark that the clay misses, the farthest first: its name, how far in millimeters, whether that is sure, and the way there in words. It is not
+    sure when another picture does not show it, or when the mark is one to `check`."""
     far = {i: moves.off(i) for i in range(len(moves.names))}
     wrong = sorted((i for i, (long, _) in far.items() if long > moves.least), key=lambda i: -far[i][0])
     write, found = millimeters(far[wrong[0]][0] if wrong else 1), []
     for i in wrong:
         right, up = (moves.marks - moves.clay)[0, i]
         ways = [f"{way} {write(abs(v))}" for v, way in sorted(((up, "up" if up > 0 else "down"), (right, "right" if right > 0 else "left")), key=lambda t: -abs(t[0])) if float(write(abs(v)))]
-        found.append((moves.names[i], write(far[i][0]), far[i][1], f"{', '.join(ways)} (x {write(moves.ways[i][0])}, y {write(moves.ways[i][1])}, z {write(moves.ways[i][2])})"))
+        found.append((moves.names[i], write(far[i][0]), far[i][1] and moves.names[i] not in check and not doubted(moves, others, moves.names[i])[1], f"{', '.join(ways)} (x {write(moves.ways[i][0])}, y {write(moves.ways[i][1])}, z {write(moves.ways[i][2])})"))
     return found
 
 
-def say_moves(moves):
+def say_moves(moves, others=(), check=()):
     """What to move, in words, and by name how to draw it: its length and whether it is sure."""
-    said, wrong = [], each_move(moves)
+    said, wrong = [], each_move(moves, others, check)
     if wrong:
-        said.append("Move the clay like this (if the picture shows this exact design). In millimeters: as seen in the picture, then shortest move on the model (a picture shows no depth):")
+        said.append("Move clay like this (exact design only, mm as seen, then shortest move on the model; pictures show no depth):")
         said += [f"  {name}: {way}" for name, _, sure, way in wrong if sure]
         if doubt := [f"  {name}: {way}" for name, _, sure, way in wrong if not sure]:
             said += ["Less sure (a slightly different camera or one wrong mark could explain half or more):", *doubt]
     return said, {name: (long, sure) for name, long, sure, _ in wrong}
 
 
-def say_distances(moves, pairs):
-    """The distances between marks that differ, the most for their length first."""
+def say_distances(moves, pairs, others=()):
+    """The distances between marks that differ, the sure ones first, then the most for their length. One is sure when no other camera explains half of it,
+    nor two careful marks, or when another picture shows it too. Those that another picture does not show come apart, as marks to check. One that another
+    camera turns around says nothing, so it is only there when the marks ask for it. Also gives the marks that are likely wrong."""
     number = {name: i for i, name in enumerate(moves.names)}
     named = combinations(number, 2) if pairs is None else [pair for pair in pairs if all(name in number for name in pair)]
-    found = [(pair, *moves.off(*(number[name] for name in pair))) for pair in named]
-    wrong = sorted((f for f in found if abs(f[2] - f[1]) > 2 * moves.least and (f[3] or pairs is not None)), key=lambda f: -abs(f[2] - f[1]) / max(f[1:3]))
-    if pairs is None:  # one mark that is off changes its distance to every other
-        some, wrong, seen = wrong, [], Counter()
-        for f in some:
-            if len(wrong) < DISTANCES and max(seen[name] for name in f[0]) < 2:
-                wrong.append(f)
-                seen.update(f[0])
-    if not wrong:
-        return []
-    write = millimeters(max(max(f[1:3]) for f in wrong) / 10)
-    return ["Distances as seen in the picture (millimeters):", *(f"  {a} to {b}: {write(clay)} on the clay, {write(mark)} in the picture" + ", less sure" * (not sure)
-                                                                  for (a, b), clay, mark, sure in wrong)]
+    wrong, doubtful = [], []
+    for pair in named:
+        clay, mark, agreed = moves.apart(*(number[name] for name in pair))
+        if (off := abs(mark - clay)) > 2 * moves.least and (agreed >= 0 or pairs is not None):
+            shown, against = doubted(moves, others, *pair)
+            sure = shown or agreed >= 0.5 and off > 2 * 2 ** 0.5 * moves.least
+            (doubtful if against else wrong).append((not sure and not against, -off / max(clay, mark), pair, clay, mark, against))
+
+    def worst(some, most):
+        """One mark that is off changes its distance to every other, so each is named twice at most."""
+        some, few, seen = sorted(some, key=lambda f: f[:2]), [], Counter()
+        for f in some if pairs is None else ():
+            if len(few) < most and max(seen[name] for name in f[2]) < 2:
+                few.append(f)
+                seen.update(f[2])
+        return sorted(few if pairs is None else some, key=lambda f: (f[0], -abs(f[3] - f[4]) / max(f[4], 1e-9)))
+    wrong, doubtful, said = worst(wrong, DISTANCES), worst(doubtful, DOUBTED), []
+    write = millimeters(max([max(f[3:5]) for f in wrong + doubtful], default=1) / 10)
+    if wrong:
+        said.append("Mark distances, sure first then worst (exact design only, mm as seen, clay vs picture):")
+    for unsure, _, (a, b), clay, mark, _ in wrong:
+        share = f"{abs(clay / mark - 1):.0%} " if mark > moves.least else ""  # of nearly nothing it would say nothing
+        said.append(f"  {a} to {b}: {share}too {'large' if clay > mark else 'small'} ({write(clay)} vs {write(mark)}){', less sure' * unsure}")
+    if doubtful:
+        said.append("Check these marks first (another picture does not show this miss, mm as seen, clay vs picture):")
+    for _, _, (a, b), clay, mark, (name, other) in doubtful:
+        there = other.apart(other.names.index(a), other.names.index(b))
+        said.append(f"  {a} to {b}: {write(clay)} vs {write(mark)}, but {write(there[0])} vs {write(there[1])} in {name}")
+    return said, likely_wrong([f[2] for f in doubtful])
 
 
 def named_pairs(marks):
@@ -582,7 +674,7 @@ def compare_traced(args, marks, given, parts, found, size, wide):
     both = {name: traced.across(lines[name], smooth(camera.project(own[name], size)[:, :2])) for name in inner if name in own}
     said, drawn = [], []
     pixel = lambda spot: f"pixel {wide - spot[0] if wide else spot[0]:.0f} {spot[1]:.0f}"
-    for misses, head in ((outer, "Clay edge vs traced outlines (exact design only, mm, single curls smoothed):"), (both, "Model lines vs picture lines (mm):")):
+    for misses, head in ((outer, "Traced edge only, nothing inside it (clay vs outline, exact design only, mm, single curls smoothed):"), (both, "Model lines vs picture lines (mm):")):
         if misses:
             said.append(head)
             every = np.concatenate([lines[name] for name in misses])
@@ -606,7 +698,7 @@ def compare_traced(args, marks, given, parts, found, size, wide):
                 some = slice(first, last + 1)
                 edge = miss.spots[some] + miss.out[some] * miss.far[some, None]
                 drawn.append((miss.spots[some], edge, far > 0 if misses is outer else None, how if misses is outer else f"{name}: {how.removeprefix('move it ')}"))
-            text = f"  {name}: {write(np.nanmean(np.abs(miss.far)) * each)} mean; " + (", ".join(words) if words else "within tolerance") + f" (up to {write(allowed * each)} ignored)."
+            text = f"  {name}: {write(np.nanmean(np.abs(miss.far)) * each)} mean; " + (f"{', '.join(words)} (up to {write(allowed * each)} ignored)." if words else f"no miss over {write(allowed * each)}.")
             if counts.mean() < 0.9:
                 text += f" Only {counts.mean():.0%} measured: no clay edge near the rest, mostly at the {traced.mostly(miss.spots[~counts], low, high)} (inner line, or clay far off)."
             said.append(text)
@@ -617,7 +709,7 @@ def compare_traced(args, marks, given, parts, found, size, wide):
     if gone := [name for name in inner if name not in own and name in (marks.get("lines") or {})]:
         said.append(f"Drawn only (not measured): {listed(gone)} (on parts not in this model).")
     if only := [name for name in inner if name not in own and name not in gone]:
-        said.append(f'Drawn only (not measured): {listed(only)}. Add matching model places under "lines" beside "points" to measure them.')
+        said.append(f"Drawn only (not measured): {listed(only)}. {MEASURE}")
     return said, drawn
 
 
@@ -756,14 +848,18 @@ def every_picture(args, parts, tool):
     if len(files) > 1 and (one := next((name for name in ("around", "lines", "box") if getattr(args, name, None)), None)):
         raise Unreadable(f"--{one} works on one picture at a time. " + ("Pass --reference to choose which picture." if len({f.resolve() for f in files}) == len(files) else
                          "One picture is listed for several views, so put the marks of the view you want in a marks file of its own."))
+    known = {}  # how far the marks of each picture are off, which the others ask for too
     for number, (file, name) in enumerate(zip(files, picture_names(files))):
         try:
-            sheet, words, _ = tool(argparse.Namespace(**{**vars(args), "reference": file, "number": number}), parts)
+            sheet, words, _ = tool(argparse.Namespace(**{**vars(args), "reference": file, "number": number, "known": known}), parts)
         except Unreadable as e:
             if len(files) == 1:
                 raise
             sheet, words = Image.new("RGB", (1, 1), PAPER), str(e)
         rows.append([(sheet, name if sheet.width > 1 else (f"{name}: {words}", TROUBLE))])
+        for text in (f"{TRACED}\n", f" {MEASURE}"):  # once is enough
+            if any(text in one for one in said):
+                words = words.replace(text, "")
         said.append(f"{name}: {words.removeprefix(f'{args.out}: ')}")
     return (sheet, words, True) if len(files) == 1 else (page("Every picture", [], rows), f"{args.out}:\n" + "\n\n".join(said), True)
 
@@ -799,8 +895,11 @@ def reference_overlay(args, parts):
         missed, strips = compare_traced(args, *marks, parts, found, reference.size, reference.info["mirrored"])
     if len(found.marks) > 2:
         moves = measured(found, reference.size, marks[1].get("off"))
-        told, drawn = say_moves(moves)
-        apart = say_distances(moves, named_pairs(marks[0]))
+        if getattr(args, "known", None) is not None:
+            args.known[args.number] = moves
+        others = measured_too(args, parts, *marks)
+        apart, check = say_distances(moves, named_pairs(marks[0]), others)
+        told, drawn = say_moves(moves, others, check)
     said = [found.fitted.replace(found.largest, "").strip() if told else found.fitted, found.sizes]
     if cut.any():
         lost = "" if args.box else " and ".join(np.array(["width", "height"])[cut.reshape(2, 2).any(0)])
@@ -819,7 +918,7 @@ def reference_overlay(args, parts):
     if lines:
         lines = {name: (line - area[:2]) * zoom for name, line in lines.items()}
         _, outside = (draw_lines(picture, lines) for picture in pictures[:2])
-        notes.append("Lines traced on the reference are drawn at the same place on the model. A wrong camera, fit or pose shifts them all." + f" Outside this area: {', '.join(outside)}." * bool(outside))
+        notes.append(TRACED + f" Outside this area: {', '.join(outside)}." * bool(outside))
         draw_misses(pictures[2], strips, area[:2], zoom)
     if args.spot:
         want, places = np.split(np.array(args.spot), [2], 1)
@@ -847,7 +946,7 @@ def reference_overlay(args, parts):
         spots = {name: (found.marks[name] - area[:2]) * TALL / max(area[2] - area[0], area[3] - area[1]) for name in drawn}
         draw_moves(pictures[-1], spots, drawn)
         labels(pictures[-1], {f"{name} {long}": spots[name][0] for name, (long, _) in drawn.items()}, lines=[np.linspace(*ends, 9) for ends in spots.values()])
-    said = [note if isinstance(note, str) else note[0] for note in notes] + missed + told + apart
+    said = [note if isinstance(note, str) else note[0] for note in notes] + apart + missed + told
     sheet = page("Reference overlay", [*notes, view(camera)], in_rows(list(zip(pictures, names)), 3 if 3 * pictures[0].width <= WIDE else 2))
     return sheet, f"{args.out}: " + ("\n".join([*said, *found.more]) if args.marks else " ".join(said)), True
 

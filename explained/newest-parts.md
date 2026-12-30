@@ -4,7 +4,7 @@ A photo album is only right when it holds the latest picture of everyone. The jo
 
 ## What the tool checks
 
-It takes each part's approved file and looks for every point in the joined model—in the same place, with light falling on it the same way. If any point is missing or shaded differently, that part was changed, moved or left out after joining, and the finding names the part and the first spot.
+It takes each part's approved file and looks for every point in the joined model—in the same place, with light falling on it the same way. All parts may have shifted together by the same straight move (for instance, raising a whole figure so new boots stand on the ground); it passes then and says how far and which way everything moved. If a part moved differently from the rest, or anything was turned, scaled, reshaped, left out or shaded differently, it fails and names the part and the first spot.
 
 ## What the reviewer judges
 

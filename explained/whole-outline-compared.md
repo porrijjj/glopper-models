@@ -16,10 +16,10 @@ Attach the marks file from Reference overlay as supporting material, along with 
 
 ## What no picture shows
 
-If part of the outline (up to a fifth of one side) or one whole side is missing from every picture, say so in the marks file with the reason. The tool repeats each reason in the finding for the reviewer to weigh and draws unseen stretches in gray; a whole unseen side is left off the sheet (both sides cannot be unseen).
+If part of the outline (up to a fifth of one side) or one side is missing from the pictures, say so in the marks file with the reason. If a side picture shows only one part (such as a head), that part is compared and the same side-level reason covers only what lies beyond the marked area—any gap inside what the picture shows still fails. At least one of the two sides must be compared whole. The tool lists both what was compared and each unseen reason for the reviewer to weigh, drawing unseen stretches in gray and leaving a wholly unseen side off the sheet.
 
 - A stretch: `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` in the picture.
-- A whole side: `"unseen": {"side": "the only picture shows the front"}` beside `"pictures"`.
+- A whole side, or the rest of a side beyond a partial picture: `"unseen": {"side": "only the head is shown from the side"}` beside `"pictures"`.
 
 ## What the reviewer judges
 

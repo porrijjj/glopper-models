@@ -387,9 +387,9 @@ def placed(parts, picture, camera):
     return onto, lay, scale, np.linalg.norm(lay(picture.pixels) - onto, axis=1)
 
 
-def one_side(parts, side, pictures):
+def one_side(parts, side, pictures, rest=None):
     """What is left out on one side of the model, in words, which pictures do not fit, what the maker says cannot be seen, the pictures it was
-    compared with, and a drawing of it."""
+    compared with, a drawing of it, and whether it needed `rest`: why no picture shows what lies beyond the marked area of these."""
     wrong, faults, laid, names, spots, near = [], [], [], [], [], []
     views, tried = {}, sorted(pictures, key=lambda one: -one.length)
     for picture in tried:
@@ -405,7 +405,7 @@ def one_side(parts, side, pictures):
     main = (near or tried)[0]
     camera, solid, loops = views[main.yaw, main.elevation]
     places = np.concatenate(loops)
-    size, used = np.linalg.norm(np.ptp(places, 0)), []
+    size, used, marked = np.linalg.norm(np.ptp(places, 0)), [], np.zeros(len(places), bool)
     for picture in near:
         if apart(picture, main) > NEARBY:
             continue
@@ -415,6 +415,8 @@ def one_side(parts, side, pictures):
         used.append((picture, len(names)))
         names += picture.points
         spots += [*onto]
+        area = np.concatenate([onto, *laid[-len(picture.lines):]])
+        marked |= ((places > area.min(0) - BESIDE * size) & (places < area.max(0) + BESIDE * size)).all(1)
     fine = beside(loops, laid, BESIDE * size) if laid else np.zeros(len(places), bool)
     said, excused, starts = [], np.zeros(len(places), bool), np.cumsum([0, *(len(loop) for loop in loops)])
     for picture, first in used:
@@ -430,8 +432,13 @@ def one_side(parts, side, pictures):
             begin, many = (a, ahead) if ahead <= count / 2 else (b, count - ahead)
             excused[starts[loop] + (begin - starts[loop] + np.arange(many + 1)) % count] = True
             said.append(f"{one['from']} to {one['to']} ({one['why']})")
+    beyond = "" if rest else f'; if no picture shows the rest of this side, explain why under "unseen": {{"{side}": "..."}} beside "pictures"'
     if (excused & ~fine).mean() > EXCUSED:
-        wrong.append(f"{(excused & ~fine).mean():.0%} of the outline from {SIDES[side]} is marked unseen (limit {EXCUSED:.0%}). Add an approved picture that shows more of it and trace its outline.")
+        wrong.append(f"{(excused & ~fine).mean():.0%} of the outline from {SIDES[side]} is marked unseen (limit {EXCUSED:.0%}). Add an approved picture that shows more of it and trace its outline{beyond}.")
+    lone = ~(marked | fine | excused) if rest and laid else np.zeros(len(places), bool)
+    if lone.any():
+        excused |= lone
+        said.append(f"{SIDES[side]} beyond {listed(list(dict.fromkeys(picture.name for picture, _ in used)), 4)} ({lone.mean():.0%} of the outline: {rest})")
     open_ = ~(fine | excused)
     gaps = sorted(((starts[k] + a, many, k) for k, loop in enumerate(loops) for a, many in stretches(~open_[starts[k]:starts[k + 1]])), key=lambda gap: -gap[1])
     long = [gap for gap in gaps if gap[1] > LONGEST * len(places)] or (gaps[:3] if open_.sum() > ALL * len(places) else [])
@@ -444,10 +451,10 @@ def one_side(parts, side, pictures):
         way = f"from {words[0]} to {words[-1]}" + f", past {listed(words[1:-1])}" * (len(words) > 2) if len(words) > 1 else f"near {words[0]}"
         wrong.append(f"Not compared from {SIDES[side]}: {way} ({many / len(places):.0%} of the outline).")
     if long and laid:
-        wrong.append('Trace it, or mark it under "unseen" with a reason if no picture shows it; if already traced, mark points there too so the line lands on the clay.')
+        wrong.append('Trace it, or mark it under "unseen" with a reason if no picture shows it; if already traced, mark points there too so the line lands on the clay' + beyond + ".")
     if not laid:
         wrong.append(f"The outline from {SIDES[side]} was not compared with any picture. Fix the marks or angle on a picture from {SIDES[side]}, or add one that fits.")
-    return wrong, faults, said, [picture.name for picture, _ in used], drawn(solid, loops, fine, excused, laid)
+    return wrong, faults, said, [picture.name for picture, _ in used], drawn(solid, loops, fine, excused, laid), lone.any()
 
 
 def drawn(solid, loops, fine, excused, laid, zoom=1.5):
@@ -468,11 +475,12 @@ def outline_compared(parts, asked):
     files, unseen, unread = marks_files(asked)
     pictures, faults = read_pictures(parts, files)
     faults += unread
-    wrong, said, rows, used = [], [], [], []
+    wrong, said, rows, used, open_sides = [], [], [], [], 0
     for side, words in SIDES.items():
         some = [picture for picture in pictures if picture.side == side]
         if some:
-            missing, unfit, hidden, compared, tile = one_side(parts, side, some)
+            missing, unfit, hidden, compared, tile, leaned = one_side(parts, side, some, unseen.get(side))
+            open_sides += leaned
             wrong += missing
             faults += unfit
             said += hidden
@@ -480,8 +488,11 @@ def outline_compared(parts, asked):
             used += compared
         elif side in unseen:
             said.append(f"{words} ({unseen[side]})")
+            open_sides += 1
         else:
             wrong.append(f'The outline from {words} was not compared with any picture. Mark and trace an approved picture from {words}, or explain why under "unseen".')
+    if open_sides == 2 and rows:
+        wrong.append('Both sides are partly or wholly unseen. Compare at least one side whole (front/back or a side).')
     if not rows and not wrong:
         wrong.append("No outline was compared with any picture. Mark and trace at least one approved front-or-back or side picture.")
     if rows:

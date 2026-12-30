@@ -20,9 +20,11 @@ An outline that is slightly off tells you something is wrong, not how far to fix
 
 Above, the clay's left hand and lantern were pushed down 55 mm on purpose. Each arrow starts where the clay sits and ends where it belongs, at true length, reading 51 mm and 50 mm—a few millimeters shy because the fit comes from the spots themselves.
 
-Next come distances between pairs of spots, such as lip height. They stay true even if the whole model sits slightly too high or too far left, and you can choose which pairs to check.
+Before those moves, it lists the worst distances between pairs of marked spots and by what percent each is too large or too small on the clay. Those sizes stay true even if the whole model sits slightly off to one side, and you can pick which pairs to check.
 
 **How sure is it?** Because the tool places and scales the model from your spots alone, far-off spots get less say so one bad mark cannot drag the rest along. The tool then re-checks with each spot dropped in turn and with slightly turned cameras that fit almost as well. Any gap that shrinks by half or more is marked **less sure** with a hollow arrow, though still listed at full size. When the whole camera is in doubt, every gap is less sure.
+
+A small slip matters most on short distances: in a small picture, a pixel or two can make a narrow span like lip height look a quarter off, so that distance is marked **less sure** too. If you marked the same spots in another picture from nearly the same side, the tool checks that picture as well. When both show the miss, it is sure; when the other does not, the distance moves under **Check these marks first**, because a mark is likely off or the two pictures disagree.
 
 **What it cannot know:** if every spot is off the same way—like a head that is too big all over—the tool thinks it fits. And a flat picture shows no depth.
 
