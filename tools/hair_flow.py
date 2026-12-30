@@ -66,7 +66,7 @@ class Flow:
         """The way up a value along the surface: at each point the slope that fits all of its edges best."""
         a, b = self.ends.T
         step = self.points[b] - self.points[a]
-        close = 1 / (step ** 2).sum(1)
+        close = 1 / np.maximum((step ** 2).sum(1), 1e-14)  # two points can share a place
         some, count = np.r_[a, b], len(self.points)
         add = lambda x: np.bincount(some, np.r_[x, x], count)
         rise_ = np.stack([add((value[b] - value[a]) * close * x) for x in step.T], 1)

@@ -18,8 +18,10 @@ Start a shirt with two numbers: the height of its hem and how far its sleeves go
 ## What it tells you
 
 - **What touches or crosses,** where, and how deep.
+- **Extra holes or missing openings:** where a garment has an unexpected hole or lacks its own opening (such as a neck, hem, armhole, sleeve or leg); the clothes are still saved.
 - **How close** each garment comes to the skin and the layers under it, and how much of it is hidden.
-- **Sizes clearly larger than asked:** the three worst heights or sleeve places that came out wider or deeper than requested and how many more there are, plus the smallest size that fits when what lies underneath needs more room.
+- **Sizes larger than asked or not measured:** the three worst heights or sleeve places (including cuffs) that came out wider or deeper than asked and how many more there are, the smallest size that fits when what lies underneath needs more room, and up to six places that could not be measured because they lie outside the garment or where a sleeve joins the trunk.
+- **When a neck opening is too wide:** on a sleeveless top, if it leaves too little cloth on the shoulders, the edge is kept back from the armholes (and when given as a number, the widest value that fits is shown).
 - **How far it misses** an outline you traced, in millimeters.
 
 ## When to use another way
