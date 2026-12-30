@@ -4,7 +4,7 @@
   "name": "Models",
   "version": "0.2.0",
   "about": "Make, revise or review 3D game assets in stages, with visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model.",
-  "needs": [{ "id": "glopper", "version": "0.0.0" }],
+  "needs": [{ "id": "glopper", "version": "0.1.0-beta.7" }],
   "guides": [
     { "id": "start", "name": "3D models", "about": "When you start any 3D model task: how to set up the asset, attach files, validate and review. Read this first.", "file": "guides/start.md" },
     { "id": "references", "name": "References", "about": "When you gather, match or review references for a 3D model.", "file": "guides/references.md" },
@@ -51,6 +51,7 @@
       "goal": "Match the silhouette and distribution of volume through the turn.",
       "done": "The model has its real size, faces front and stands on the ground at the origin; a skeletal mesh is in a neutral pose, whatever pose its pictures show, with everything held standing free beside it. Silhouette and volume distribution match the reference set through the turn for every part and the whole asset, keeping defining curves and peaks clear at any scale. Neighboring parts keep their contacts, joins and clearances. Every shape is a closed surface in one neutral, opaque clay with no painted color, textures or decoration. Only the big shapes that set outline and volume, what something fits against and the features of a close face belong here; treads, wrinkles, single locks and other smaller forms wait for Refinement.",
       "holds": "one",
+      "file_types": ["model"],
       "requires": ["models/reference-set", "models/body"]
     },
     {
@@ -58,35 +59,41 @@
       "name": "Refinement",
       "goal": "Shape medium and small forms, plane breaks and surface relief on the approved Blockout volumes.",
       "done": "Medium and small forms that show at the closest camera distance are present, run the right way and match the reference over the approved Blockout. The approved outline, proportions, contacts, expression and, on a skeletal mesh, neutral pose are kept, apart from changes the Blockout review notes asked for. Every shape remains a closed surface in one neutral, opaque clay, what waits for Materials is written down, and what to bake is decided at Game mesh.",
-      "holds": "one"
+      "holds": "one",
+      "file_types": ["model"],
+      "parts_wait_for": "whole"
     },
     {
       "id": "mesh",
       "name": "Game mesh",
       "goal": "Make the light mesh a game draws and moves, matching the approved clay.",
       "done": "The bare mesh keeps the approved form, contacts, gaps and, on a skeletal mesh, neutral pose, with triangles spent where they show and smooth and sharp edges stored in the file. Whatever bends or turns holds up when posed, and no camera or pose looks inside through an open edge. The mesh is one neutral, opaque clay with no textures or painted color, every note passed forward is settled, and what to bake is written down.",
-      "holds": "one"
+      "holds": "one",
+      "file_types": ["model"]
     },
     {
       "id": "surface",
       "name": "Materials",
       "goal": "Give every surface its color, fine detail and shine, matching the reference in any light.",
       "done": "The model looks like the reference in color and surface at the closest and the usual camera distance, and every surface acts like what it is as the light moves. Textures lie on it without unplanned stretch, jumps in sharpness, mirrored letters or visible seams, and everything on the bake list shows the right way round. The approved mesh keeps its shape and every point, apart from cuts along its edges. One file holds the mesh and its maps, every note passed forward is settled, and a short note says how to set it up in an engine.",
-      "holds": "one"
+      "holds": "one",
+      "file_types": ["model"]
     },
     {
       "id": "rig",
       "name": "Rigging",
       "goal": "Give the model a skeleton that moves it well through the whole range of every joint.",
       "done": "In poses that together cover the range of every joint, alone and combined, the body keeps its form, hard parts stay whole and nothing comes through. The ranges come from what the user wants it to do and how the body is built. One file holds the approved model at rest, unchanged, with its skeleton, weights and attachment points, every note passed forward is settled, and a short note says what the file cannot carry.",
-      "holds": "one"
+      "holds": "one",
+      "file_types": ["model"]
     },
     {
       "id": "lod",
       "name": "LODs",
       "goal": "Make lighter copies of the finished model for when it is small on screen.",
       "done": "Each level is clearly lighter than the one before and takes over at a stated size on screen without a visible jump, at rest and in extreme poses. All levels share the maps, the origin, the size and the bones of the full model, and a short note lists triangles, swap sizes and what was left out.",
-      "holds": "several"
+      "holds": "several",
+      "file_types": ["model"]
     }
   ],
   "properties": [
@@ -619,7 +626,7 @@
     {
       "id": "clay-brush",
       "name": "Clay brush",
-      "use": "Pushes, pulls, swells, sinks or smooths local spots with a soft edge, or presses sharp creases and pinches sharp ridges along a path, on a plain clay model while leaving the rest untouched. Use it to fix small local faults (like a dent or flat cheek) or to sculpt folds, wrinkles, seams and crisp plane edges without reshaping the whole model; for wrong overall proportions or straight seams on hard surfaces, reshape or cut in Clay from shapes.",
+      "use": "Pushes, pulls, swells, sinks or smooths local spots, lays blended cloth folds and stitched seams or hems, and presses sharp creases or ridges along a path on plain clay while leaving the rest untouched. Use it to fix local faults or sculpt cloth folds, hems, seams, eyelid lines, wrinkles and sharp ridges without reshaping the whole model; for wrong proportions or crisp hard-surface panels, use Clay from shapes.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb STROKES.json --out NEW.glb --show strokes.png",
@@ -627,6 +634,8 @@
         { "path": "explained/clay-brush.md", "name": "How it works" },
         { "path": "explained/brush-belly-before-after.png", "name": "Belly before and after" },
         { "path": "explained/brush-falloff-and-reach.png", "name": "Soft fade and reach" },
+        { "path": "explained/brush-folds.png", "name": "Folds behind a knee" },
+        { "path": "explained/brush-seam-hem.png", "name": "Seam around a coat corner" },
         { "path": "explained/brush-crease.png", "name": "Scarf fold and sharp ridge" },
         { "path": "explained/brush-cannot-fix-boxy.png", "name": "Rounder, but lumpy" }
       ],
@@ -687,7 +696,7 @@
     {
       "id": "reference-overlay",
       "name": "Reference overlay",
-      "use": "Finds the camera of any reference picture from matching marked points (read right off saved clay sheets), from straight direction lines in the picture (even before any clay exists), or from both together; places the reference, a matched camera render and an outline overlay side by side; and can draw inner lines traced on the picture over the clay from the same camera. For one exact design, it also reports in millimeters where the clay edge misses each traced outline (too large or too small), how far and which way to move each missed point, off point-to-point distances, and less-sure readings; marks follow automatically as you reshape a mesh. Use it to find a picture's camera for any tool, to compare points, outlines and inner lines on one exact design after every edit, or to view side-by-side matched renders for photos of different individuals (ignoring where overlays land); manual camera angles and two-spot alignment still work.",
+      "use": "Finds a reference picture's camera from marked points, straight direction lines (even before clay exists) or both, and places the reference, matched clay, outline overlay and traced inner lines side by side (marks follow as you reshape a mesh). For one exact design, it reports wrong mark-to-mark distances in percent (cross-checked across pictures), point moves and outline misses in millimeters, which readings are less sure, and a close-up sheet of worst marks so bad marks are fixed before moving clay. Use it to find cameras, check points, outlines and inner lines after every edit, or compare photos of different individuals side by side.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "args": "MODEL.glb --marks marks.json --out match.png",
@@ -746,7 +755,7 @@
     {
       "id": "join-parts",
       "name": "Join parts",
-      "use": "Combines separate part files into one model file, naming each part after its file and leaving the clay untouched. Use it to attach the whole multi-part asset as one file. With --only, it does the reverse: extracts selected parts from one file (such as a fitted person's head) into their own file.",
+      "use": "Combines separate part files into one model, naming each part after its file without reshaping anything or moving parts against each other. Pass --ground to shift the whole onto height 0 (omit for models that do not stand); differing plain clays are matched automatically. Use it to attach a multi-part whole, or with --only to extract selected parts into their own file.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh"],
       "filter": { "tags": "models/multi-part" },

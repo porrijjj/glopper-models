@@ -21,7 +21,7 @@ If another part covers the one you want to see, name yours with --only.
 
 Reference pictures beside the clay (--marks):
 
-  Every picture in the marks file is shown once, beside clay seen from its own angle, at the same place and size. The file
+  Every picture in the marks file that shows the spot appears once, beside clay from the same angle, place and size. The file
   is the one glopper tool reference-overlay uses, so marks you already have are enough. For a new picture, mark two or more places
   that show in it and on the clay, far apart, such as an eye corner and the nose tip, or two far corners of a machine
   (a chin has no firm point from the side). Give the pixels of both, and the side the picture is seen from as
@@ -36,8 +36,9 @@ Reference pictures beside the clay (--marks):
   far off often gets a red warning, most of all with three or more points, but not always. So compare how both are turned
   and adjust it. A third number in "angle" turns the clay clockwise, for a tilted head or picture. All four numbers, [yaw,
   elevation, roll, lens], keep a camera exactly.
-  If one picture shows several views, list it once for each. The sheet shows the area the marks cover, so with marks
-  near each other add --around to see more, and --angle adds clay from other sides. About four to six pictures in one
+  If one picture shows several views, list it once for each. The sheet frames the marked area (capped at the whole model),
+  so add --around to widen or focus it and --angle for extra clay views. With --around, pictures that cannot see the spot
+  are left out and named; if none sees it, the sheet warns and shows only the clay. About four to six pictures in one
   marks file keep the sheet readable. If a place or size looks off, glopper tool reference-overlay with the same file puts
   a ring on every mark. After larger changes to the clay, mark it again on a new sheet.
   Photos of other animals or designs work too: there the marks only give place, size and angle, and a difference from the
@@ -51,16 +52,22 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from camera import NotHere, every_part, open_marks, picture_names, side
+from camera import NotHere, between, every_part, open_marks, picture_names, side
 from cross_sections import colors
-from model import Unreadable, read, told_apart
-from picture import LIGHT, OTHER_LIGHT, PAPER, TROUBLE, Camera, angle, close, close_up, command, draw_all, frame, in_rows, legend, length, on_paper, page, ruler, run, solid
+from model import Unreadable, bounds, listed, read, told_apart
+from picture import LIGHT, OTHER_LIGHT, PAPER, TROUBLE, Camera, angle, close, close_up, closeness, command, draw_all, frame, in_rows, legend, length, on_paper, page, pixels_deep, ruler, run, solid
 from picture import shown as views_of
 from reference_overlay import load_marked, place, title, window
 
 LEVEL = [(yaw, 0) for yaw in range(0, 360, 45)]
 RAISED = [(yaw, 30) for yaw in range(45, 360, 90)]
 LARGE = 694  # pixels
+SQUARE = 90  # pixels, for looking whether a picture sees a place
+WAYS = [(0, 0), (90, 0), (180, 0), (270, 0), (0, 90), (0, -90)]
+SPOT = 0.1  # of the height of a close-up: the clay this near to its place counts as it
+SHOWS = 0.002  # of that clay: a picture that sees less of it is left out. In the trials those that see it show 0.004 or more, and the others nothing
+NEARLY = 0.2  # degrees: an --angle this near to that of a picture is the same view, as captions are rounded
+NEAR = 5  # degrees, for an --angle written in the marks too, from which the camera for 8 or more points can move a little
 ENDS = [(0, 90), (0, -90), (45, -30), (225, -30)]
 OUTLINES = LEVEL[:4] + RAISED  # opposite level views have the same outline, mirrored
 
@@ -72,9 +79,42 @@ def read_earlier(name, files, only):
         raise Unreadable(f"{name}: {e}") from None  # its files often have the same names as the current ones
 
 
-def beside(args, parts):
+def seen_near(parts, camera, size, point, tall):
+    """How far from this place the clay is that a camera sees around it, for every pixel of a small square."""
+    x, y, close = camera.project(point[None], size)[0]
+    half = tall / 2 / camera.height * size[1] * (close if camera.fov else 1)
+    area = x - half, y - half, x + half, y + half
+    deep = closeness(parts, camera, size, area, (SQUARE, SQUARE)) / pixels_deep(camera, size, SQUARE / (2 * half))
+    down, across = np.nonzero(np.isfinite(deep))
+    places = [camera.place((area[0] + (i + 0.5) * 2 * half / SQUARE, area[1] + (j + 0.5) * 2 * half / SQUARE), deep[j, i], size) for j, i in zip(down, across)]
+    return np.linalg.norm(np.array(places).reshape(-1, 3) - point, axis=1)
+
+
+def that_see(parts, cameras, point, tall):
+    """Which of these cameras, each with the size of its picture, see the clay at this place. Seen at a flat angle, or with a part of it free, is enough."""
+    point = np.array(point, float)
+    seen = [seen_near(parts, camera, size, point, tall) for camera, size in cameras]
+    around = [seen_near(parts, Camera(*way, tuple(point), tall), (SQUARE, SQUARE), point, tall) for way in WAYS]
+    far = SPOT * tall + min((some.min() for some in [*seen, *around] if len(some)), default=0)  # a place inside the clay means the outside nearest to it
+    return [(some < far).sum() > SHOWS * np.pi * (far / tall * SQUARE) ** 2 for some in seen]
+
+
+def around_all(parts, found, point):
+    """How tall a frame around this place has to be for the whole model and every mark, from the camera of each picture."""
+    points, most = np.concatenate([p.points[np.unique(p.faces)] for p in parts]), 0
+    for _, picture, seen in found:
+        camera, size = seen["camera"], picture.size
+        middle, spots = camera.project(np.array([point]), size)[0], camera.project(points, size, clay=True)[:, :2]
+        spots = np.concatenate([spots[np.isfinite(spots[:, 0])], [want for want, _ in seen["marks"].values()]])
+        most = max(most, 2 * np.abs(spots - middle[:2]).max() * camera.height / size[1] / (middle[2] if camera.fov else 1))
+    return 1.08 * most
+
+
+def beside(args, parts, versions):
     """The pictures in the marks that show the place, and for each the camera that its marks give, the size of the whole picture, the piece of it to
-    draw and a caption. Then the place, height and words of this close-up, and what to say about the marks."""
+    draw and a caption. Then the place, height and words of this close-up, what to say about the marks, and which of the angles asked for these pictures
+    already have clay from. `versions` has the parts of every version drawn."""
+    already = {}
     whole, marks, found, shown, shots, notes = every_part(args, parts), open_marks(args.marks, twice=True), [], [], [], []
     files = [args.marks.parent / given["file"] for given in marks["pictures"]]
     for file, name, given in zip(files, picture_names(files), marks["pictures"]):
@@ -88,37 +128,48 @@ def beside(args, parts):
             continue
         except Unreadable as e:
             raise Unreadable(str(e) if file.name in str(e) else f"{file.name}: {e}") from None
-        found.append((name, picture, seen))
+        found.append((name, picture, seen | {"angle": tuple(given.get("angle", ()))[:2]}))
     if not found:
         raise Unreadable(notes[0][0])
     places = np.concatenate([seen["places"] for *_, seen in found])
-    point, tall, words = close(parts, args.around or [*(places.min(0) + places.max(0)) / 2, 1.6 * np.ptp(places, 0).max()])
-    for name, picture, seen in found:
+    middle, tall = (places.min(0) + places.max(0)) / 2, 1.6 * np.ptp(places, 0).max()  # with room, as marks often cover only a face
+    if not args.around and (most := around_all(versions, found, center := np.mean(bounds(versions), 0))) < tall:  # they cover all of it
+        middle, tall = center, most
+    point, tall, words = close(parts, args.around or [*middle, tall])
+    hidden, free = [], that_see(parts, [(seen["camera"], picture.size) for _, picture, seen in found], point, tall) if args.around else [True] * len(found)
+    for (name, picture, seen), shows in zip(found, free):
         camera, size = seen["camera"], picture.size
         x, y, near = camera.project(np.array([point]), size)[0]
         high = tall / camera.height * size[1] * (near if camera.fov else 1)  # in the picture's pixels
-        if not (0 <= x < size[0] and 0 <= y < size[1] and 1 <= high <= 4 * max(size)):
-            notes.append((f"{name} does not show this place.", TROUBLE))
+        if not (shows and 0 <= x < size[0] and 0 <= y < size[1] and 1 <= high <= 4 * max(size)):
+            hidden.append(name)
             continue
         notes += [f"{name}: {seen['fitted']}", *((f"{name}: {text}", TROUBLE) for text in seen["wrong"])]
+        for way in map(tuple, args.angle):
+            if between(camera, Camera(*way), np.array(point)) < (NEAR if way == seen["angle"] else NEARLY):
+                already.setdefault(way, name)
         left, top, label = x - high / 2, y - high / 2, Camera(*side(camera, np.array(point))).label
         piece = window(picture, (left, top, left + high, top + high), (LARGE, LARGE))
         piece.info["views"] = views_of(piece.size, (left, top, LARGE / high), None, picture.info["mirrored"])
         shown.append((on_paper(piece), f"{name}{title(picture).removeprefix('Reference')}  {label}"))
         shots.append((camera, size, (left, top, LARGE / high, LARGE, LARGE), label) if camera.fov else (replace(camera, center=point, height=tall), (LARGE, LARGE), None, label))
-    if not shown:
-        raise Unreadable("No picture in the marks shows this place. Choose another with --around.")
-    return shown, shots, point, tall, words, notes
+    if hidden and shown:
+        notes.append(f"Left out (spot hidden or outside the picture): {listed(hidden)}.")
+    elif not shown:
+        notes.append(("No picture in the marks shows this spot, so only the clay is shown.", TROUBLE))
+    if already:
+        notes.append(f"Drawn once, beside the picture from the same angle: {listed([f'{angle(*way)} ({name})' for way, name in already.items()])}.")
+    return shown, shots, point, tall, words, notes, already
 
 
 def turnaround_sheet(args, parts):
-    pictures, shots, point, tall, words, about = beside(args, parts) if args.marks else ([], [], None, None, "", [])
     names, versions = [""], [parts]
     if args.earlier:
         names = told_apart([*args.earlier, args.models])
         versions = [*(read_earlier(n, files, args.only) for n, files in zip(names, args.earlier)), parts]
         parts = sum(versions, [])
-    more = [tuple(a) for a in args.angle]
+    pictures, shots, point, tall, words, about, already = beside(args, versions[-1], parts) if args.marks else ([], [], None, None, "", [], {})
+    more = [tuple(a) for a in args.angle if tuple(a) not in already]
     large = pictures or more and (args.around or args.earlier)
     views = more if large else [*more, *LEVEL, *RAISED, *ENDS]
     if args.around or pictures:

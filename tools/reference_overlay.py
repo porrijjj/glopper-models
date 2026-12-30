@@ -32,7 +32,10 @@ Find the camera with --marks (normal way):
   5. Inspect match-marks.png (past 15 marks, match-marks-2.png): per picture it pairs up to 3 worst-missing marks (plus
      up to 2 most-reshaped when carrying marks) up close at one scale, showing only the worse of a left/right pair. It
      does not judge (fitting marks appear too), so verify each mark before moving clay. Refine marks off match-marks.png
-     or match.png ([across, down, "match-marks.png"] works for clay and picture), saving to a new output file. Add
+     or match.png ([across, down, "match-marks.png"] works for clay and picture), saving to a new output file. When carrying
+     marks from "model", a mark read again off a sheet of the current clay counts on that clay, and the output prints its matching
+     spot on "model" so it keeps following later edits. If nothing needs checking, no match-marks.png is written (any older
+     one for that --out is removed). Add
      --around ACROSS DOWN HEIGHT to zoom in without refitting.
   6. After editing the clay, run the same marks again. If you only move mesh points without adding, removing or reordering
      any, set "model" beside "points" to the file you marked so each mark follows its spot on the surface (not the feature,
@@ -83,8 +86,9 @@ Traced lines (compare outlines and inner forms):
   points are marked, and its whole "outline" (optional on a transparent background). Put anything no picture shows under
   "unseen": a stretch in a picture (up to 20% of one side), such as [{"from": "hip", "to": "knee", "why": "behind the
   coat"}] between two of its points, or a side beside "pictures", such as {"side": "only the head shows from the side"}
-  (covers a wholly unseen side, or only what lies beyond the marked area of a partial side picture; gaps inside that
-  picture still fail, and at least one side must be compared whole).
+  (covers a wholly unseen side, or everything beyond the marked area of a partial side picture; gaps inside that area
+  still fail, and at least one side must be compared whole). The tool cannot verify a reason, so the finding opens with
+  what was left out and why for the reviewer to check against the picture.
 
 Direction lines (find the angle without relying on the clay):
 
@@ -124,22 +128,20 @@ not transparent, or pass --spot twice to align two firm points when one mis-size
 import hold_back  # noqa: F401, before NumPy
 
 import argparse
-import warnings
 from collections import Counter
-from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from itertools import combinations
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageColor, ImageDraw, ImageFilter, ImageOps
+from PIL import Image, ImageColor, ImageDraw, ImageFilter
 
 import build_clay
 import close_ups
 import traced
 from camera import OFF, SURE, TURNS, Search, between, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, places_of, read_pair, short, without
 from model import Unreadable, bounds, listed
-from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, font, in_rows, labels, mark, on_paper, page, pen_over, run, shown
+from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, font, in_rows, labels, mark, on_paper, page, pen_over, run, shown, upright
 from traced import lines_on_model, smooth
 
 OUTLINE, MISSING, SPOT, LINE = "#ff1f6b", "#1677d2", "#12a150", "#00b4d8"
@@ -157,20 +159,8 @@ DOUBTED = 3    # the most of those that another picture does not show
 ALIKE = np.cos(np.radians(30))  # how much of a change a second picture has to see, to say anything about it. From further around, depth can explain it
 
 
-@contextmanager
-def opened(path):
-    """A picture turned the right way up. A problem with it ends in one plain sentence."""
-    try:
-        with warnings.catch_warnings(action="ignore"), Image.open(path) as picture:
-            yield ImageOps.exif_transpose(picture)
-    except Image.DecompressionBombError:
-        raise Unreadable(f"{path.name} is too large. Make a smaller copy first.") from None
-    except (OSError, SyntaxError, ValueError):
-        raise Unreadable(f"Could not read the picture {path.name}.") from None
-
-
 def load(path):
-    with opened(path) as picture:
+    with upright(path) as picture:
         if picture.mode[0] in "IF":  # more than 8 bits of gray, which Pillow would clip
             gray = np.asarray(picture, float)
             full = 65535 if picture.mode[0] == "I" else max(gray.max(), 1)
@@ -555,11 +545,11 @@ def measured_too(args, parts, marks, given):
             continue
         if number not in known:
             try:
-                with Image.open(file) as picture:
+                with upright(file) as picture:
                     size = picture.size
                 there = argparse.Namespace(**{"others": [], **place(args, all_parts, size, marks, one)})
                 known[number] = measured(there, size, one.get("off")) if len(there.marks) > 2 else None
-            except (Unreadable, OSError):  # it says so itself when its turn comes
+            except Unreadable:  # it says so itself when its turn comes
                 known[number] = None
         if known[number]:
             found.append((name, known[number]))
@@ -888,13 +878,27 @@ def from_lines(args, reference):
 
 def with_close_ups(args, parts):
     """The sheet, and the marks to check up close on sheets of their own: beside all the rest they would be too small to see."""
-    args.close = argparse.Namespace(tiles=[], trail={})  # what every picture adds to
+    args.close = argparse.Namespace(tiles=[], trail={}, names={})  # what every picture adds to
     sheet, words, fine = reference_overlay(args, parts)
     sheets = [page("Marks up close", [LOOK], rows) for rows in in_rows(in_rows(args.close.tiles, 2 * ACROSS), DOWN)]
     names = ["-marks" + f"-{i}" * (i > 1) for i in range(1, len(sheets) + 1)]
+    if again := placed_again(args, args.close.names, parts):
+        words = f"{again}\n{words}"
     if sheets:
         words = f"{listed([args.out.with_stem(args.out.stem + name).name for name in names])}: {LOOK}\n{words}"
     return [("", sheet), *zip(names, sheets)], words, fine
+
+
+def placed_again(args, names, parts):
+    """What to say of marks that were placed again on this clay while the rest follow from an earlier file. This clay is in no later marks, so it gives
+    their spots on that file, from where they follow too."""
+    marks = open_marks(args.marks, twice=True) if names else {}
+    if "model" not in marks or not any(isinstance(marks["points"][name][-1], str) for name in names):
+        return ""
+    again = {}
+    places_of(args.marks, marks, list(names), every_part(args, parts), {}, again=again)
+    spots = ", ".join(f'"{name}": [{", ".join(f"{v:.6g}" for v in np.round(at, 6) + 0.0)}]' for name, at in again.items())
+    return f"Re-placed on this clay: {listed(again)}. To keep following later edits, put the matching spot on {short(marks['model'])} under \"points\": {spots}." if again else ""
 
 
 def marks_up_close(args, parts, reference, found, marks, missed):
@@ -973,6 +977,8 @@ def reference_overlay(args, parts):
             for spot in (spots - area[:2]) * zoom:
                 mark(picture, spot[None], SPOT)
     if "model" in marks[0]:
+        if getattr(args, "close", None):
+            args.close.names |= dict.fromkeys(found.marks)
         notes.append(f"The marks follow from {short(marks[0]['model'])}.")
     marks = {name: (spots - area[:2]) * zoom for name, spots in found.marks.items()}
     marks = {name: spots for name, spots in marks.items() if (spots > 0).all() and (spots < pictures[0].size).all()}
@@ -1002,4 +1008,4 @@ if __name__ == "__main__":
     ap = command(__doc__, models="*")
     line_up_options(ap, several=True)
     ap.add_argument("--lines", type=Path, metavar="LINES.json", help="inner lines traced on the reference (pixels) to draw over the clay from the same camera, instead of what is traced in the marks file")
-    run(with_close_ups, ap)
+    run(with_close_ups, ap, more=r"-marks(-\d+)?")

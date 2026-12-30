@@ -56,7 +56,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from build_clay import save
 from model import Part, Unreadable, facing, listed, many, named, unit
-from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, seen
+from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, seen, upright
 from rig import WAYS, Joint, Pose, Rig, doubts, still
 from surface import EXACT, crossings
 
@@ -363,8 +363,9 @@ def parts_size(parts):
 def reference(folder, pose, tall):
     """The picture beside a pose, as tall as the pose is drawn."""
     try:
-        picture = ImageOps.exif_transpose(Image.open(folder / pose.picture)).convert("RGB")
-    except (OSError, SyntaxError, ValueError):
+        with upright(folder / pose.picture) as picture:
+            picture = picture.convert("RGB")
+    except Unreadable:
         raise Unreadable(f"The picture of {pose.name}, {pose.picture}, could not be read. Give its path from the poses file.") from None
     return ImageOps.contain(picture, (2 * tall, tall))
 

@@ -5,7 +5,7 @@ Everything here follows glTF: meters, Y up, and the front of the model facing +Z
 import json
 import struct
 import zlib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 from functools import cached_property
 from os.path import commonprefix
@@ -16,6 +16,7 @@ import numpy as np
 KINDS = {5120: "i1", 5121: "u1", 5122: "<i2", 5123: "<u2", 5125: "<u4", 5126: "<f4"}
 WIDTH = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 FEW = 12    # names in one message
+BLOCKS = 48  # along the longest side of a part, for leaving out what lies outside a picture
 ALIKE = 0.7  # of 1, for two names to be near each other
 UNNAMED = "Unnamed"  # the same in every file, so a model and its poses still match
 CAN_IGNORE = {"KHR_materials_unlit", "KHR_mesh_quantization", "KHR_texture_transform"}
@@ -99,6 +100,31 @@ class Part:
         """The same, but flat where the file says nothing usable, as glTF asks."""
         flat = np.repeat(unit(facing(self.points, self.faces))[:, None], 3, 1)
         return flat if self.normals is None else np.where(np.abs(self.normals).max(2, keepdims=True) > 0, self.normals, flat)
+
+    @cached_property
+    def blocks(self):
+        """Which block of faces that lie together each face is in, and the middle of every block and how far it reaches from there."""
+        corners = self.points[self.faces]
+        cell = max(np.ptp(self.points, 0).max() / BLOCKS, 1e-300)
+        block = np.unique(np.floor((corners.mean(1) - self.points.min(0)) / cell).astype(int) @ (1, 1 << 20, 1 << 40), return_inverse=True)[1].ravel()
+        low, high = np.full((block.max() + 1, 3), np.inf), np.full((block.max() + 1, 3), -np.inf)
+        np.minimum.at(low, block, corners.min(1))
+        np.maximum.at(high, block, corners.max(1))
+        return block, (low + high) / 2, np.linalg.norm(high - low, axis=1) / 2
+
+    def within(self, camera, size):
+        """The part with only the blocks that can show in this picture without perspective, however near or far they are. It draws the same, and a close-up
+        of a few millimeters of fine clay much sooner."""
+        block, middle, reach = self.blocks
+        off = np.abs((middle - camera.center) @ camera.axes()[:, :2]) - reach[:, None]
+        rows = np.flatnonzero((off < np.array([size[0] / size[1], 1]) * camera.height * 0.501).all(1)[block])
+        if 2 * len(rows) > len(self.faces):
+            return self
+        used = np.zeros(len(self.points), bool)
+        used[self.faces[rows]] = True
+        some = replace(self, points=self.points[used], faces=(np.cumsum(used) - 1)[self.faces[rows]], normals=None, two_sided=None)
+        some.__dict__ |= {"shading": self.shading[rows], "fine_behind": self.fine_behind[rows], "stamp": self.stamp}
+        return some
 
     def corner_values(self, number, name):
         """What the file stores under this name for every corner of the faces of one surface, or None."""

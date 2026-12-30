@@ -12,15 +12,19 @@ class Clay:
         self.points, self.faces = points, faces
         self.shading = normals_to_write(points, faces) if shading is None else shading
 
-    def split(self, side, edges, long, wanted):
-        """Halve the longest edge of these triangles, and whatever that asks of their neighbors, so no gap opens and none get thin."""
+    def split(self, side, edges, long, wanted, free=True):
+        """Halve the longest edge of these triangles, and whatever that asks of their neighbors, so no gap opens and none get thin. Only
+        `free` edges get a point. Returns how many triangles changed. The new ones come last."""
         order = ranked(long)
         longest = side[np.arange(len(side)), order[side].argmax(1)]
         marked = np.zeros(len(edges), bool)
+        free = np.broadcast_to(free, len(edges))
         marked[longest[wanted]] = True
-        while not marked[more := longest[marked[side].any(1)]].all():
+        marked &= free
+        while not marked[more := (more := longest[marked[side].any(1)])[free[more]]].all():
             marked[more] = True
         self.divide(side, edges, order, np.where(marked, 0.5, 0))
+        return int(marked[side].any(1).sum())
 
     def divide(self, side, edges, order, at):
         """Put a point on every edge where `at` is above 0, that share of the way from its first end to its second. `order` ranks them by length."""
@@ -81,10 +85,13 @@ class Clay:
         self.divide(side, edges, ranked(long), crossed())
         return np.append(left, np.zeros(len(self.points) - len(left)))
 
-    def swap(self, near):
-        """Where two of these triangles lie flat together, swap the edge they share if that makes them less thin. Thin ones cannot follow a curve."""
-        points, near = self.points, np.flatnonzero(near)
-        flat = 2e-6 * np.abs(points).max()
+    def swap(self, near, flat=None):
+        """Where two of these triangles lie flat together, swap the edge they share if that makes them less thin. Thin ones cannot follow a curve.
+
+        With `flat`, they may be that far from flat, and shading does not matter.
+        """
+        points, near, loose = self.points, np.flatnonzero(near), flat is not None
+        flat = flat or 2e-6 * np.abs(points).max()
         self.faces, self.shading = self.faces.copy(), self.shading.copy()
         for _ in range(50):
             faces = self.faces[near]
@@ -103,7 +110,7 @@ class Clay:
             better = wide.sum(0) < -1e-6
             better &= (np.abs(((tips - points[a]) * level).sum(2)) < flat).all(0)
             better &= ((np.concatenate([now, then]) * level).sum(2) > 0).all(0)
-            better &= ((at_a * on_a).sum(1) > 0.99) & ((at_b * on_b).sum(1) > 0.99)  # no crease between them
+            better &= loose | ((at_a * on_a).sum(1) > 0.99) & ((at_b * on_b).sum(1) > 0.99)  # no crease between them
             across = np.minimum(c, d) * len(points) + np.maximum(c, d)
             better &= ~np.isin(across, edges @ [len(points), 1])
             # No triangle or new edge can take part in two swaps at once.
@@ -204,6 +211,8 @@ class Clay:
             axes = np.column_stack([*np.linalg.svd(way[None])[2][1:], way])
             off = middle - spot
             by = close[(off ** 2).sum(1) - (off @ way) ** 2 <= size]  # the line can only go through these
+            if not len(by):
+                continue
             high, face = cast(corners[by] @ axes, (spot @ axes)[:2])
             for k in np.flatnonzero(high < spot @ way - 1e-6 * most)[:1]:
                 ends[i], other[i] = spot + (high[k] - spot @ way) * way, by[face[k]]

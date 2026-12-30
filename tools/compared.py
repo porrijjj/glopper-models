@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 from build_clay import opened
 from camera import find_camera, open_marks, places_of, read_pair, read_point
 from model import Unreadable, bounds, listed, on_face, unit
-from picture import TROUBLE, Camera, in_rows, page, save_sheet, seen
+from picture import TROUBLE, Camera, in_rows, page, save_sheet, seen, upright
 from traced import even
 
 ACROSS = 600      # pixels, the square view the outline is taken from
@@ -322,7 +322,7 @@ def followed(name, colors, lines, pixels):
 def read_picture(parts, path, marks, given):
     """One picture, or None without an outline that can be used, and what is wrong with single lines of it."""
     name = Path(given["file"]).name
-    with Image.open(given["file"]) as picture:
+    with upright(Path(given["file"])) as picture:
         alpha = np.asarray(picture.convert("RGBA"))[..., 3] if "A" in picture.getbands() or "transparency" in picture.info else None
         colors = np.asarray(picture.convert("RGB"), float)
     lines, own = lines_of(given, colors, alpha, path)
@@ -388,8 +388,8 @@ def placed(parts, picture, camera):
 
 
 def one_side(parts, side, pictures, rest=None):
-    """What is left out on one side of the model, in words, which pictures do not fit, what the maker says cannot be seen, the pictures it was
-    compared with, a drawing of it, and whether it needed `rest`: why no picture shows what lies beyond the marked area of these."""
+    """What is left out on one side of the model, in words, which pictures do not fit, what was not compared for a reason of the maker (see `told`), the
+    pictures it was compared with, a drawing of it, and whether it needed `rest`: why no picture shows what lies beyond the marked area of these."""
     wrong, faults, laid, names, spots, near = [], [], [], [], [], []
     views, tried = {}, sorted(pictures, key=lambda one: -one.length)
     for picture in tried:
@@ -430,15 +430,19 @@ def one_side(parts, side, pictures, rest=None):
             count = len(loops[loop])
             ahead = (b - a) % count
             begin, many = (a, ahead) if ahead <= count / 2 else (b, count - ahead)
-            excused[starts[loop] + (begin - starts[loop] + np.arange(many + 1)) % count] = True
-            said.append(f"{one['from']} to {one['to']} ({one['why']})")
+            stretch = np.zeros(len(places), bool)
+            stretch[starts[loop] + (begin - starts[loop] + np.arange(many + 1)) % count] = True
+            if (alone := stretch & ~fine & ~excused).any():
+                said.append((alone.mean(), side, f"{one['from']} to {one['to']} in {picture.name}", one["why"], [picture.name]))
+            excused |= stretch
     beyond = "" if rest else f'; if no picture shows the rest of this side, explain why under "unseen": {{"{side}": "..."}} beside "pictures"'
     if (excused & ~fine).mean() > EXCUSED:
         wrong.append(f"{(excused & ~fine).mean():.0%} of the outline from {SIDES[side]} is marked unseen (limit {EXCUSED:.0%}). Add an approved picture that shows more of it and trace its outline{beyond}.")
     lone = ~(marked | fine | excused) if rest and laid else np.zeros(len(places), bool)
     if lone.any():
         excused |= lone
-        said.append(f"{SIDES[side]} beyond {listed(list(dict.fromkeys(picture.name for picture, _ in used)), 4)} ({lone.mean():.0%} of the outline: {rest})")
+        shown = list(dict.fromkeys(picture.name for picture, _ in used))
+        said.append((lone.mean(), side, f"beyond what is marked in {listed(shown, 4)}", rest, shown))
     open_ = ~(fine | excused)
     gaps = sorted(((starts[k] + a, many, k) for k, loop in enumerate(loops) for a, many in stretches(~open_[starts[k]:starts[k + 1]])), key=lambda gap: -gap[1])
     long = [gap for gap in gaps if gap[1] > LONGEST * len(places)] or (gaps[:3] if open_.sum() > ALL * len(places) else [])
@@ -471,6 +475,21 @@ def drawn(solid, loops, fine, excused, laid, zoom=1.5):
     return picture
 
 
+def told(said):
+    """What was not compared: its share of the outline, the side, where, the maker's reason and the pictures that can show whether it is true."""
+    each = [f"{'all' if share == 1 else 'less than 1%' if share < 0.01 else f'{share:.0%}'} of the outline from {SIDES[side]}{where and f', {where}'} (maker's reason: {why})"
+            for share, side, where, why, _ in said]
+    return f"Not compared: {'; '.join(each)}."
+
+
+def to_judge(said):
+    """Where a reviewer can see whether the reasons are true. No tool can know that."""
+    files = list(dict.fromkeys(name for *_, names in said for name in names))
+    sides = [SIDES[side] for _, side, *_, names in said if not names]
+    return " ".join([*[f"Open {listed(files, 6)} and judge whether {'that is' if len(said) == 1 else 'each reason is'} true."] * bool(files),
+                     *(f"Check that no approved picture shows {side}." for side in sides)])
+
+
 def outline_compared(parts, asked):
     files, unseen, unread = marks_files(asked)
     pictures, faults = read_pictures(parts, files)
@@ -487,7 +506,7 @@ def outline_compared(parts, asked):
             rows += in_rows([(tile, f"From {words}"), *((picture.drawing, picture.name) for picture in some)], 3)
             used += compared
         elif side in unseen:
-            said.append(f"{words} ({unseen[side]})")
+            said.append((1, side, "", unseen[side], []))
             open_sides += 1
         else:
             wrong.append(f'The outline from {words} was not compared with any picture. Mark and trace an approved picture from {words}, or explain why under "unseen".')
@@ -497,6 +516,10 @@ def outline_compared(parts, asked):
         wrong.append("No outline was compared with any picture. Mark and trace at least one approved front-or-back or side picture.")
     if rows:
         save_sheet(page("Outline compared with the pictures", ["Blue: traced lines laid on the model. Red: not compared. Gray: marked unseen."], rows), Path("outline.png"))
-    hidden = f" Not compared, the maker says: {'; '.join(said)}." if said else ""
-    finding = " ".join([*faults, *wrong]) if wrong else f"The whole outline was compared with {listed(list(dict.fromkeys(used)), 6)}."
-    return {"outcome": "fail" if wrong else "pass", "finding": finding + hidden, **({"evidence": ["outline.png"]} if rows else {})}
+    said.sort(key=lambda one: -one[0])
+    hidden, pair = [told(said)] if said else [], listed(list(dict.fromkeys(used)), 6)
+    if wrong:
+        finding = [*faults, *wrong, *hidden]
+    else:
+        finding = [*hidden, to_judge(said), f"The rest was compared with {pair}."] if said else [f"The whole outline was compared with {pair}."]
+    return {"outcome": "fail" if wrong else "pass", "finding": " ".join(finding), **({"evidence": ["outline.png"]} if rows else {})}

@@ -143,17 +143,18 @@ def renamed(part, then, parts):
     return now[0] if len(before) == len(now) == 1 else None
 
 
-def places_of(path, marks, names, parts, absent=None, trail=None):
-    """Where the points of these names are on the model. Those marked on an earlier model, "model" in the marks, stay on the same spot of the same
-    triangle, wherever that is now. A saved part of that model lacks the rest: `absent` takes the names of the points there, with what their part is
-    called. Without it they are refused. `trail` takes where each point was, and its part as it was and as it is now."""
-    folder = path.parent
-    if "model" not in marks:
-        return {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names}
-    then = read([folder / marks["model"]])
-    at = np.array([read_point(f'"{name}" on the model', marks["points"][name], folder, then, same=True) for name in names]).reshape(-1, 3)
-    if not len(at):
-        return {}
+def shows_only(at, folder, parts, then):
+    """Whether a mark was read off a sheet of these parts, and not of the ones before."""
+    if not (isinstance(at, list) and len(at) == 3 and isinstance(at[2], str)):
+        return False
+    stamps = [set(*shows[2:3]) for *_, shows, _ in on_sheet(numbers("a mark", at[:2], 2), folder / at[2], True)]  # older sheets have none
+    now, before = ({p.stamp for p in some} for some in (parts, then))
+    return bool(stamps) and all(some and some <= now and not some <= before for some in stamps)
+
+
+def followed(names, at, then, parts, model):
+    """Where these places on one version of a model are on another: on the same spot of the same triangle. Gives them by name, each with its place on the
+    first, its part there and its part here. Then the points whose part has other triangles here, and those whose part is not here at all."""
     corners = np.concatenate([p.points[p.faces] for p in then])
     middle, faces, on = corners.mean(1), [], []
     reach = np.linalg.norm(corners - middle[:, None], axis=2).max(1)
@@ -167,30 +168,55 @@ def places_of(path, marks, names, parts, absent=None, trail=None):
     on = np.array(on)
     away = np.linalg.norm(on - at, axis=1)
     if (most := away.max()) > max(OFF * np.linalg.norm(np.ptp(at, 0)), 1e-6):
-        raise Unreadable(f'"{names[away.argmax()]}" is {length(most, 2)} off the clay of {short(marks["model"])} ("model"). Mark it on the clay, or set "model" to the unchanged file it was marked on.')
-    starts, found, lost = np.cumsum([0, *(len(p.faces) for p in then)]), {}, {}
+        raise Unreadable(f'"{names[away.argmax()]}" is {length(most, 2)} off the clay of {short(model)} ("model"). Mark it on the clay, or set "model" to the unchanged file it was marked on.')
+    starts, found, changed, gone = np.cumsum([0, *(len(p.faces) for p in then)]), {}, {}, {}
     for name, place, face in zip(names, on, faces):
         number = np.searchsorted(starts, face, "right") - 1
         part = then[number]
         twins = sum(p.path[1:] == part.path[1:] for p in then[:number])  # before it, with the same name
         now = next(iter([p for p in parts if p.path[1:] == part.path[1:]][twins:]), None) or renamed(part, then, parts)
-        if now is None and absent is not None:
-            absent[name] = part.title
-            continue
-        if now is None or not same_triangles(now, part):
-            lost[name] = part.title, now is None
-            continue
-        beside = corners[face] - place
-        much = np.linalg.lstsq(np.vstack([beside.T / max(np.abs(beside).max(), 1e-12), np.ones(3)]), np.array([0, 0, 0, 1.0]), rcond=None)[0]
-        found[name] = much @ now.points[now.faces[face - starts[number]]]
-        if trail is not None:
-            trail[name] = place, part, now
-    if lost:
-        gone, other = ([title for title, missing in dict.fromkeys(lost.values()) if missing == which] for which in (True, False))
-        why = f"No part named {listed(gone)} (nor another part with the same triangles). " * bool(gone) + f"{listed(other)} {'has' if len(other) == 1 else 'have'} different triangles now. " * bool(other)
-        raise Unreadable(f"{listed(lost) if found else 'The marks'} cannot follow from {short(marks['model'])}. {why}"
-                         'Re-mark every point on a sheet of this model and remove "model"' + (f", or drop {'that point' if len(lost) == 1 else 'those points'}") * bool(found) + ".")
-    return found
+        if now is None:
+            gone[name] = part.title
+        elif not same_triangles(now, part):
+            changed[name] = part.title
+        else:
+            beside = corners[face] - place
+            much = np.linalg.lstsq(np.vstack([beside.T / max(np.abs(beside).max(), 1e-12), np.ones(3)]), np.array([0, 0, 0, 1.0]), rcond=None)[0]
+            found[name] = much @ now.points[now.faces[face - starts[number]]], place, part, now
+    return found, changed, gone
+
+
+def places_of(path, marks, names, parts, absent=None, trail=None, again=None):
+    """Where the points of these names are on the model. Those marked on an earlier model, "model" in the marks, stay on the same spot of the same
+    triangle, wherever that is now. One read off a sheet of this model as it is now is right where the sheet shows it. A saved part of that model lacks
+    the rest: `absent` takes the names of the points there, with what their part is called. Without it they are refused. `trail` takes where each point
+    was, and its part as it was and as it is now. `again` takes where those read off this model are on the earlier one."""
+    folder = path.parent
+    if "model" not in marks:
+        return {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names}
+    then = read([folder / marks["model"]])
+    here = {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names if shows_only(marks["points"][name], folder, parts, then)}
+    if here and again is not None:
+        again |= {name: there for name, (there, *_) in followed(list(here), np.array(list(here.values())), parts, then, marks["model"])[0].items()}
+    old = [name for name in names if name not in here]
+    at = np.array([read_point(f'"{name}" on the model', marks["points"][name], folder, then, same=True) for name in old]).reshape(-1, 3)
+    if not len(at):
+        return here
+    found, changed, gone = followed(old, at, then, parts, marks["model"])
+    if absent is not None:
+        absent |= gone
+        gone = {}
+    if trail is not None:
+        trail |= {name: way for name, (_, *way) in found.items()}
+    if lost := {**changed, **gone}:
+        why = f"No part named {listed(dict.fromkeys(gone.values()))} (nor another part with the same triangles). " * bool(gone)
+        if changed:
+            other = list(dict.fromkeys(changed.values()))
+            why += f"{listed(other)} {'has' if len(other) == 1 else 'have'} different triangles now. "
+        lost = [name for name in old if name in lost]
+        raise Unreadable(f"{listed(lost) if found or here else 'The marks'} cannot follow from {short(marks['model'])}. {why}"
+                         'Re-mark every point on a sheet of this model and remove "model"' + (f", or drop {'that point' if len(lost) == 1 else 'those points'}") * bool(found or here) + ".")
+    return {name: here[name] if name in here else found[name][0] for name in names if name in here or name in found}
 
 
 def drawn(parts, paths, few, mark):

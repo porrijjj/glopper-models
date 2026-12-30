@@ -11,7 +11,11 @@ names of their own.
 A model with hundreds of shapes, such as hair, takes a few minutes, and all its pages in one run up to a quarter of an hour.
 Name the parts you need with --only to make it quick.
 
-Spots appear in priority order (up to 8 per page; use --page for more, or --only to focus on specific parts):
+By default, every page with pairs that matter (1 to 3 below) is drawn. The rest (4 below) is only listed in words, without
+locations, and the output says how many pages were not drawn and which --page gets them. Pass --page to draw only the pages
+you name.
+
+Spots appear in priority order (up to 8 per page; use --only to focus on specific parts):
   1. Open ends that stop short: flat cut ends (such as a hair lock root or strap end) stopping just short of another part
      with a visible gap.
   2. Parts touching nothing, shown beside their nearest neighbor. That is right for what is meant to hang or turn free.
@@ -20,8 +24,10 @@ Spots appear in priority order (up to 8 per page; use --page for more, or --only
      narrowest and widest gap and the shallowest and deepest overlap come here, with any few that stand apart from the
      rest. So does everything that comes out on the other side, as a knee through cloth or a pin through a plate.
   4. All other pairs between the same parts, such as the rest of forty locks of hair on one head. The page says where they
-     start and what they do. Skim them too, all in one run with --page 6-12: a rivet in the wrong place looks like all
-     others here. Many are drawn small on a page, beside those that do the same. Name two parts with --only to see them large.
+     start and what they do. When there are more than eight, they are grouped by part in the printed list (showing the
+     smallest and largest gap or depth), and a text file beside the picture lists every pair on its own line. Skim them too,
+     all in one run with --page 6-12: a rivet in the wrong place looks like all others here. Many are drawn small on a page,
+     beside those that do the same. Name two parts with --only to see them large.
 
 A line "Not near ..." names the few shapes of a part that stay away from what the rest of it meets, as one lifted scale of
 many. That is right for what sits on its own part, as the sole of a boot. To see one, name both with --only and a larger
@@ -308,7 +314,7 @@ def few(things):
 
 def unlike(some, states, sizes):
     """Which of the pairs between two parts are unlike the rest. `some` is sorted by size. What at most a quarter of them do comes whole. Of what more
-    do, both ends come, with the few beyond a clear jump."""
+    do, both ends come, with the few beyond a clear jump, and any few in the middle with a clear jump on both sides."""
     found = []
     for state, name in enumerate(STATES):
         alike = [pair for pair in some if states[pair] == state]
@@ -320,6 +326,8 @@ def unlike(some, states, sizes):
             for line in (alike, alike[::-1]):
                 jumps = [max(a, b) / min(a, b) for a, b in pairwise(sizes[pair] for pair in line[:few(alike) + 1])]
                 found += line[:max((n for n, jump in enumerate(jumps, 1) if jump > JUMP), default=1)]
+            jumps = [0, *(n for n, (a, b) in enumerate(pairwise(sizes[pair] for pair in alike), 1) if b > JUMP * a), len(alike)]
+            found += [pair for a, b in pairwise(jumps) if b - a <= few(alike) for pair in alike[a:b]]
     return found
 
 
@@ -399,8 +407,8 @@ def close_ups(pair, found, whole, paint=COLORS, size=SIZE, like=None, wide=None)
 
     def both_shown(view):
         """How much of the part that shows least is in sight, where 1 is enough."""
-        size = (48, 48)
-        one, two = (closeness([p], Camera(*view, tuple(middle), wide), size, (0, 0, *size), size) for p in pair)
+        camera, size = Camera(*view, tuple(middle), wide), (48, 48)
+        one, two = (closeness([p.within(camera, size)], camera, size, (0, 0, *size), size) for p in pair)
         # Enough is a twentieth of the picture, or all of a part that is smaller than that. A part too thin to draw here is not counted as hidden.
         return min([1, *((a > b).sum() / min(np.isfinite(a).sum(), a.size / 20) for a, b in ((one, two), (two, one)) if np.isfinite(a).any())])
 
@@ -409,7 +417,7 @@ def close_ups(pair, found, whole, paint=COLORS, size=SIZE, like=None, wide=None)
         camera, size = Camera(*view, tuple(middle), close or 3 * tall), (96, 96)
         spots = camera.project(rim, size)
         spots = spots[((spots[:, :2] >= 0) & (spots[:, :2] < 96)).all(1)]
-        near = closeness(pair, camera, size, (0, 0, *size), size)
+        near = closeness([p.within(camera, size) for p in pair], camera, size, (0, 0, *size), size)
         seen = spots[:, 2] * 96 / camera.height > near[spots[:, 1].astype(int), spots[:, 0].astype(int)] - 1.5
         return seen.sum() / len(rim) - 0.3 * abs(way @ camera.axes()[:, 2])
 
@@ -424,7 +432,7 @@ def close_ups(pair, found, whole, paint=COLORS, size=SIZE, like=None, wide=None)
     across = across * (1 if across @ camera.axes()[:, 2] >= 0 else -1)  # from the same side as the clay
     side = Camera(np.degrees(np.arctan2(across[0], across[2])), 0, tuple(middle), tall)
     ends = np.stack([here, there])
-    tile = on_paper(draw(pair, camera, (size, size), paint=paint))
+    tile = on_paper(draw([p.within(camera, (size, size)) for p in pair], camera, (size, size), paint=paint))
     mark(tile, camera.project(ends, tile.size))
 
     near, cuts = size // 20, []
@@ -700,7 +708,7 @@ def across_poses(args, parts):
     shown = [(key, sorted(some, key=lambda one: -one[0])) for key, some in changes.items()]
     shown = list(enumerate(sorted(shown, key=lambda one: (one[0][0], -one[1][0][0])), 1))
     pages = in_rows(shown, WORST) or [[]]
-    start, stop = asked_pages(args.page, len(pages))
+    start, stop = asked_pages(args.page or 1, len(pages))
 
     count = Counter(kind for _, ((kind, _), _) in shown)
     says = [(0, "hidden end shows", "hidden ends show"), (1, "part comes out through another", "parts come out through others"), (2, "contact is lost", "contacts are lost"),
@@ -822,7 +830,12 @@ def part_contacts(args, parts):
     large = len(shown) - len(same) if len(same) > PAIRS else len(shown)
     numbered = list(enumerate(shown, 1))
     pages = [*in_rows(numbered[:large], PAIRS), *in_rows(numbered[large:], SMALL)] or [[]]
-    start, stop = asked_pages(args.page, len(pages))
+    matter = sum(page[0][0] <= max(len(shown) - len(same), 1) for page in pages if page) or 1  # up to where the rest starts
+    start, stop = asked_pages(args.page or f"1-{matter}", len(pages))
+    listed_only = {} if args.page else dict(sum(pages[stop:], []))  # found, and named without a picture
+    drawn_now = dict(sum(pages[start - 1:stop], []))
+    ordinary = {n for n, _ in numbered[large:]} & {*drawn_now, *listed_only}  # so many that the printed list puts them together by part
+    one_by_one = args.out.with_name(f"{args.out.stem}-pairs.txt")
 
     def called(some):
         """The names of a piece: a part whose shapes are all in it once, and otherwise each shape."""
@@ -833,6 +846,22 @@ def part_contacts(args, parts):
     def both(pair):
         """The two parts of the asset that a pair is between."""
         return " + ".join(dict.fromkeys(parts[n].group[1] for n in sorted(pair)))
+
+    def together(some):
+        """One line for many ordinary pairs of the same two parts: what they do, from the smallest to the largest, and how many with each shape of the part that has fewer."""
+        alike, sides = {}, {}
+        for number, pair, amount, state in some:
+            alike.setdefault(state, []).append((amount, pair))
+            for n in pair:
+                sides.setdefault(parts[n].group, set()).add(n)
+        fewer = min((side for side in sides.values() if len(side) > 1), key=len)
+        says = []
+        for state, these in alike.items():
+            low, high = (length(end, 2) for end in (min(these)[0], max(these)[0]))
+            size = "" if state == "touching" else f", {f'{low} to ' * (low != high)}{high} {'gap' if state == 'only near' else 'deep'}"
+            each = Counter(n for _, pair in these for n in pair if n in fewer).most_common()
+            says.append(f"{len(these)} {state}{size}" + f" ({listed([f'{names[n]}: {count}' for n, count in each])})" * (2 * len(fewer) <= len(some)))
+        return f"{some[0][0]}-{some[-1][0]}. {both(some[0][1])}, {len(some)} of {len(between[frozenset(sides)])} pairs: {'; '.join(says)}"
     facts, size = [], Counter(p.group for p in parts)
     if short:
         facts.append((f"{len(short)} open {'end stops' if len(short) == 1 else 'ends stop'} just short of another part with a visible gap (shown first, even if left on purpose for moving parts).", TROUBLE))
@@ -850,25 +879,49 @@ def part_contacts(args, parts):
         facts.append(f"The first {len(shown) - len(same)} show what is unlike the rest between every two parts: what only a few of them do, the narrowest and widest gap, the shallowest and "
                      f"deepest overlap, and all that comes out on the other side. The other {len(same)} start with number {len(shown) - len(same) + 1} on page {at}: "
                      f"{', '.join(f'{rest[n] or 'none'} {state}' for n, state in enumerate(STATES))}."
-                     + f" Add --page {at}-{len(pages)} to see them all in one run, which measures only once." * (at < len(pages)))
+                     + (f" {len(pages) - stop} {'page' if len(pages) - stop == 1 else 'pages'} with {'the last' if at == stop else 'all'} {len(listed_only)} of them {'is' if len(pages) - stop == 1 else 'are'} "
+                        f"not drawn, only listed. Add --page {f'{stop + 1}-' * (len(pages) - stop > 1)}{len(pages)} to draw them." if listed_only else
+                        f" Add --page {at}-{len(pages)} to see them all in one run, which measures only once." * (at < len(pages))))
     if held := [f"{name} ({count})" for (_, name), count in inside.most_common() if count > 1]:
         facts.append(f"Shapes inside the same part are not compared: {listed(held, 4)}. Add --only PART to compare the shapes inside one part.")
     if len(solids) < len(parts):
         facts.append(not_measured([name for number, name in enumerate(names) if number not in solids]))
     words, spots = [f if isinstance(f, str) else f[0] for f in facts], {}
     if len(pages) > 1:
-        words.append(f"Page {start} of {len(pages)}." + (f" Add --page {start + 1} for the next pairs." if start < len(pages) else "") if start == stop else
+        words.append(f"Page {start} of {len(pages)}." + (f" Add --page {start + 1} for the next pairs." if start < len(pages) and args.page else "") if start == stop else
                      f"Pages {start} to {stop} of {len(pages)} are in {args.out.stem}-{start}.png to {args.out.stem}-{stop}.png.")
-    for number, ((i, j), end) in sum(pages[start - 1:stop], []):
-        key = min((i, j), (j, i))
-        found = end or met.get(key) or contact(solids[i], solids[j], near)
+    printed, complete, kinds, saves = [], [], {}, ordinary or one_by_one.exists()  # one of an earlier run would no longer be right
+    for number, ((i, j), end) in numbered if saves else [*drawn_now.items(), *listed_only.items()]:
+        key, shown_now = min((i, j), (j, i)), number in drawn_now
+        # How far apart two parts are is known by now. Where exactly takes seconds on fine clay, so that is only looked for where it is drawn.
+        found = end or met.get(key) or (contact(solids[i], solids[j], near) if shown_now else (sizes[key] * (states[key] == 0), None, None, 0))
         within = [which for which, m, n in (("first", i, j), ("second", j, i)) if found[3] and states[key] == 3 and (solids[m] - solids[n]).is_empty()]
         seen = f"open end stops about {length(found[0], 2)} short" if end else fact(found[0], found[3], within and within[0])
         out, some = through.get(key, {}), between.get(frozenset(parts[n].group for n in (i, j)), ())
-        words.append(f"{number}. {names[i]} + {names[j]}: {seen}, near {place((found[1] + found[2]) / 2)}"
-                     + "".join(f"; {names[n]} comes out on the other side near {listed([place(spot) for spot in spots], 4)}" for n, spots in out.items())
-                     + f" (one of {len(some)} between {both((i, j))}, {sum(states[pair] == states[key] for pair in some)} of them {STATES[states[key]]})" * (len(some) > 3))
-        spots[number] = [parts[i], parts[j]], found, f"{number}. {names[i]} + {names[j]}", seen + "".join(f", {names[n]} comes out on the other side" for n in out)
+        name = f"{number}. {names[i]} + {names[j]}"
+        line = (f"{name}: {seen}" + (f", near {place((found[1] + found[2]) / 2)}" if found[1] is not None else "")
+                + "".join(f"; {names[n]} comes out on the other side near {listed([place(spot) for spot in where], 4)}" for n, where in out.items()))
+        among = f" (one of {len(some)} between {both((i, j))}, {sum(states[pair] == states[key] for pair in some)} of them {STATES[states[key]]})" * (len(some) > 3)
+        complete.append(line + among)
+        if number in ordinary:
+            kinds.setdefault(frozenset(parts[n].group for n in key), []).append((number, key, abs(found[0]), STATES[states[key]], f"{name}: {seen}"))
+        elif shown_now:
+            printed.append(line + among * (args.page is not None or not ordinary))  # the lines for many pairs say it once for all of them
+        elif number in listed_only:
+            printed.append(f"{name}: {seen}")
+        if shown_now:
+            spots[number] = [parts[i], parts[j]], found, name, seen + "".join(f", {names[n]} comes out on the other side" for n in out)
+    if ordinary:
+        words.append(f"All {len(shown)} pairs are listed one by one in {one_by_one.name}; the ordinary ones below are grouped by part.")
+    words += printed
+    for some in kinds.values():
+        words += [together([one[:4] for one in some])] if len(some) > 3 else [said for *_, said in some]
+    if saves:
+        try:
+            one_by_one.parent.mkdir(parents=True, exist_ok=True)
+            one_by_one.write_text("\n".join(complete) + "\n", "utf-8")
+        except OSError as e:
+            raise Unreadable(f"Could not save {one_by_one.name}: {e.strerror or e}.") from None
 
     def drawn(number):
         """One page. The rest is smaller, so that many of a kind are side by side."""
@@ -896,5 +949,5 @@ if __name__ == "__main__":
     ap = command(__doc__)
     ap.add_argument("--near", type=float, metavar="METERS", help="skip pairs farther apart than this (default: one hundredth of the model's longest side)")
     ap.add_argument("--posed", type=Path, nargs="+", default=[], metavar="POSE.glb", help="compare the model with these poses of it, each saved as a still model with the same part names, and list what changed between its parts")
-    ap.add_argument("--page", default="1", metavar="PAGE", help="which page of contacts to list and draw, or several at once, such as 6-12. Several are saved as contacts-6.png, contacts-7.png and so on")
+    ap.add_argument("--page", metavar="PAGE", help="which page of contacts to list and draw, or several at once, such as 6-12. Several are saved as contacts-6.png, contacts-7.png and so on (default: every page with pairs that matter, or page 1 with --posed)")
     run(part_contacts, ap)

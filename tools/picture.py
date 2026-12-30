@@ -8,6 +8,7 @@ import json
 import math
 import re
 import sys
+import warnings
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import astuple, dataclass
@@ -16,7 +17,7 @@ from itertools import combinations, pairwise, product
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageColor, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageOps
 from PIL.PngImagePlugin import PngInfo
 
 from hold_back import THREADS
@@ -384,6 +385,19 @@ def covered(deep, flat):
     return found[:tall, :wide]
 
 
+@contextmanager
+def upright(path):
+    """A picture turned the way up that its file says. Phones save a photo lying down with a note to turn it, and marks count on what people see. So every
+    tool opens pictures here, also when it only needs the size. A problem with one ends in one plain sentence."""
+    try:
+        with warnings.catch_warnings(action="ignore"), Image.open(path) as picture:
+            yield ImageOps.exif_transpose(picture)
+    except Image.DecompressionBombError:
+        raise Unreadable(f"{path.name} is too large. Make a smaller copy first.") from None
+    except (OSError, SyntaxError, ValueError):
+        raise Unreadable(f"Could not read the picture {path.name}.") from None
+
+
 def shown(size, crop, camera=None, whole=None):
     """What a picture shows, kept in its file so a pixel of it can be found on the model, or without a camera in the reference. `whole` is the size of
     the whole picture, or for a reference that was turned back from its mirror image, how wide it is."""
@@ -731,18 +745,36 @@ def save_sheet(sheet, file):
         raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
 
 
-def run(tool, ap, moves=False):
-    """Run a tool that draws a picture, or several, each with what to add to the name of its file. `moves` is for one that says itself how a model moves."""
+def left_from_before(out, more, made):
+    """Pictures of ours beside this one that an earlier run saved with it and this run did not make again. `more` is what their names can end in."""
+    def ours(file):
+        try:
+            with Image.open(file) as picture:
+                return "views" in picture.info
+        except (OSError, SyntaxError, ValueError):
+            return False
+    return [file for file in out.parent.glob("*.png") if re.fullmatch(re.escape(out.stem) + more, file.stem) and file not in made and ours(file)] if more else []
+
+
+def run(tool, ap, moves=False, more=""):
+    """Run a tool that draws a picture, or several, each with what to add to the name of its file. `moves` is for one that says itself how a model moves.
+    `more` is what it can add to the name. Such a picture from an earlier run goes when this run has none, as it shows what is no longer so."""
     def drawn(args):
         if args.out.suffix.lower() != ".png":
             raise Unreadable("Name the picture something.png.")
         parts = read(args.models, args.only)
         sheets, words, fine = tool(args, parts)
         files = {args.out.with_stem(args.out.stem + page): sheet for page, sheet in ([("", sheets)] if isinstance(sheets, Image.Image) else sheets)}
-        for file in files:
+        old = left_from_before(args.out, more, files)
+        for file in [*files, *old]:
             spare(args, ["out"], {"out": file})
         for file, sheet in files.items():
             save_sheet(sheet, file)
+        for file in old:
+            try:
+                file.unlink()
+            except OSError as e:
+                raise Unreadable(f"Could not remove {file.name} from an earlier run: {e.strerror or e}. Delete it, as it no longer fits this clay.") from None
         print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)
     start(drawn, ap)
