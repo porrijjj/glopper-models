@@ -4,11 +4,14 @@ Yaw 0 looks at the front. Yaw 90 looks at the model's own left side, 180 at its 
 Elevation is how far the camera is raised: 90 looks straight down.
 """
 import argparse
+import glob
 import json
 import math
+import os
 import re
 import sys
 import warnings
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import astuple, dataclass
@@ -21,7 +24,8 @@ from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageOps
 from PIL.PngImagePlugin import PngInfo
 
 from hold_back import THREADS
-from model import Unreadable, at_rest, bounds, facing, read, spread, unit
+from model import Unreadable, at_rest, bounds, facing, listed, read, spread, unit
+from openness import open_at
 
 PAPER, INK, QUIET, TROUBLE = "#f5f5f3", "#1f2428", "#6b7278", "#d92d20"
 CLAY = np.array([186, 180, 172.0])
@@ -33,6 +37,7 @@ SMOOTH = 2          # drawn this many times larger, then shrunk
 NEAREST = 0.98      # how much of the way to the camera clay can lie and still be seen
 AT_ONCE, FACES, ROWS = 50_000, 2_000, 64  # pixels, faces and rows of pixels worked on together. Windows clears new memory for every array over half a megabyte
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
+DEEP, LEAST = 0.3, 0.3  # a place that less light than this share reaches gets darker, down to this at the bottom of a deep hole
 WAYS, STEPS = 6, 6   # how many ways each pixel looks for that clay, and how often along each
 # The pixels of a 4 by 4 block in an order that keeps numbers close to each other apart
 ORDER = sorted(product(range(4), repeat=2), key=lambda p: (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[p[0] * 4 + p[1]])
@@ -90,8 +95,8 @@ class Camera:
     def place(self, pixel, closeness, size):
         """The place that `project` puts there."""
         near, deep = (closeness, self.away * (1 - 1 / closeness)) if self.fov else (1, closeness)
-        across, up = (np.asarray(pixel) - np.divide(size, 2)) * (1, -1) * self.height / size[1] / near
-        return self.center + self.axes() @ [across, up, deep]
+        across, up = ((np.asarray(pixel) - np.divide(size, 2)) * (1, -1) * self.height / size[1]).T / near
+        return self.center + (self.axes() @ np.stack([across, up, deep])).T
 
     def ruler(self):
         """What a ruler along the picture's bottom reads, and one up its side: the model's own axis where it runs along one."""
@@ -295,7 +300,13 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
                 tint[mine] = np.divide(ImageColor.getrgb(paint[number]), CLAY)
         before += len(part.faces)
     depth = (np.log(near[hit]) if camera.fov else near[hit]) * pixels_deep(camera, size, zoom / SMOOTH)
-    light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w))[:, None]) ** 2 if hollows else 1
+    light_in = 1
+    if hollows:
+        one = np.flatnonzero((row % SMOOTH == 0) & (column % SMOOTH == 0))
+        spot = camera.place(np.stack([column[one] + 0.5, row[one] + 0.5], 1) / zoom + (left, top), near[hit[one]], size)
+        middle = camera.place(np.add((left, top), np.divide((w, h), 2 * zoom)), 1 if camera.fov else 0, size)
+        light = open_at(parts, middle, max(w, h) / zoom * camera.height / size[1], row[one] // SMOOTH, column[one] // SMOOTH, spot, flat[one], DEEP) if len(one) else 1
+        light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w), one, light)[:, None]) ** 2
     pictures = []
     for light, wear in looks:
         over, much = wear(places, normal) if wear else (0, 0)
@@ -317,15 +328,16 @@ def draw_all(jobs):
         return list(pool.map(lambda job: draw_each(*job), jobs))
 
 
-def covered_at(row, column, depth, flat, shape):
+def covered_at(row, column, depth, flat, shape, one, light):
     """How much the clay around them covers these pixels. It is worked out for one of the pixels that are shrunk into one. Beside an edge, the others
     take it from the neighbor that lies about as deep and faces about the same way, so from the same form."""
-    one = (row % SMOOTH == 0) & (column % SMOOTH == 0)
     low, high = np.divide((row, column), SMOOTH).astype(int), np.ceil(np.divide((row, column), SMOOTH)).astype(int)
     small = [-(-n // SMOOTH) for n in shape]
     deep, faces = np.full(small, -np.inf), np.zeros((*small, 3))
     deep[tuple(low[:, one])], faces[tuple(low[:, one])] = depth[one], flat[one]
     covers = covered(deep, faces)
+    lit = np.clip(light / DEEP, 0, 1)
+    covers[tuple(low[:, one])] = np.maximum(covers[tuple(low[:, one])], 1 - np.sqrt(LEAST + (1 - LEAST) * lit * lit * (3 - 2 * lit)))
 
     def apart(some, at):
         """In pixels. Facing square to each other counts as 8."""
@@ -734,47 +746,110 @@ def read_by(given, folder=None):
             pass
 
 
-def save_sheet(sheet, file):
-    """Save a sheet with the cameras of its views, so places can be marked on it."""
-    note = PngInfo()
-    note.add_text("views", json.dumps(sheet.info.get("views", ()), default=float))
+def save_sheet(sheet, file, made=()):
+    """Save a sheet with the cameras of its views, so places can be marked on it, or a text. `made` says which run it is from, for `from_before`."""
+    text = isinstance(sheet, str)
+    made = json.dumps({**dict(made), "name": file.name, "holds": zlib.crc32(sheet.encode() if text else sheet.tobytes())})
     try:
         file.parent.mkdir(parents=True, exist_ok=True)
-        sheet.save(file, pnginfo=note)
+        if text:
+            file.write_text(f"{sheet}\n{made}\n", "utf-8")
+        else:
+            note = PngInfo()
+            note.add_text("views", json.dumps(sheet.info.get("views", ()), default=float))
+            note.add_text("made", made)
+            sheet.save(file, pnginfo=note)
     except OSError as e:
         raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
 
 
-def left_from_before(out, more, made):
-    """Pictures of ours beside this one that an earlier run saved with it and this run did not make again. `more` is what their names can end in."""
-    def ours(file):
-        try:
+def made_by(file):
+    """What `save_sheet` noted in this file of the run it is from. Nothing for any other file, a copy with another name, or one that was changed since."""
+    try:
+        if file.suffix.lower() == ".png":
             with Image.open(file) as picture:
-                return "views" in picture.info
-        except (OSError, SyntaxError, ValueError):
-            return False
-    return [file for file in out.parent.glob("*.png") if re.fullmatch(re.escape(out.stem) + more, file.stem) and file not in made and ours(file)] if more else []
+                made, holds = json.loads(picture.info["made"]), picture.tobytes()
+        else:
+            text, _, made = file.read_text("utf-8").removesuffix("\n").rpartition("\n")
+            made, holds = json.loads(made), text.encode()
+        return made if made["holds"] == zlib.crc32(holds) and os.path.normcase(made["name"]) == os.path.normcase(file.name) else {}
+    except (OSError, SyntaxError, ValueError, KeyError, TypeError, Image.DecompressionBombError):
+        return {}
 
 
-def run(tool, ap, moves=False, more=""):
-    """Run a tool that draws a picture, or several, each with what to add to the name of its file. `moves` is for one that says itself how a model moves.
-    `more` is what it can add to the name. Such a picture from an earlier run goes when this run has none, as it shows what is no longer so."""
+def beside(out):
+    """The pictures and texts whose names start with that of --out."""
+    return [file for file in out.parent.glob(glob.escape(out.stem) + "-*") if file.suffix.lower() in (".png", ".txt")]
+
+
+def from_before(ap, out, files):
+    """Those of the files that earlier runs of this tool saved for the same --out, each with a number for every file it was made from."""
+    return {file: made["from"] for file in files if (made := made_by(file)).get("tool") == ap.prog and os.path.normcase(made["out"]) == os.path.normcase(out.name)}
+
+
+def saved_as(out, page):
+    """The file of a page, which is what the tool adds to the name after --out. One that ends in a dot and a type is a text."""
+    return out.with_name(out.stem + page + out.suffix * (not Path(page).suffix))
+
+
+def will_save(args, *pages, maybe=None):
+    """For a tool to call as soon as it knows the names of its files, so that a run that cannot save them stops before the long work. `maybe` is what else
+    it could add to the name, as a pattern: that is only said, as the run can be fine without."""
+    if check := getattr(args, "check", None):
+        check([saved_as(args.out, page) for page in pages], maybe)
+
+
+def as_they_are(args):
+    """A number for each file these options lead to, which changes with anything in it."""
+    def number(path):
+        try:
+            return zlib.crc32(path.read_bytes())
+        except (OSError, ValueError):  # not a file
+            return None
+    return sorted({number(path) for path in {*read_by([value for option, value in vars(args).items() if option != "out"])}} - {None})
+
+
+def run(tool, ap, moves=False):
+    """Run a tool that draws a picture, or several, each with what to add to the name of its file, see `saved_as`. `moves` is for
+    a tool that says itself how a model moves. A file of an earlier run for the same --out goes once it was made from a file that is another now, as it shows
+    what is no longer so. The rest stays: pages of the same model can be asked for one after the other. Nothing else beside --out is replaced or removed."""
     def drawn(args):
         if args.out.suffix.lower() != ".png":
             raise Unreadable("Name the picture something.png.")
+        now = as_they_are(args)
+
+        def taken(files):
+            there = [file for file in files if file != args.out and file.exists()]
+            mine = from_before(ap, args.out, there)
+            return [file.name for file in there if file not in mine]
+
+        def taken_by(others):
+            one = len(others) == 1
+            return f"Will not overwrite {listed(others)}: {'it was' if one else 'they were'} not made by an earlier run with this --out, or {'was' if one else 'were'} changed since."
+
+        def check(files, maybe=None):
+            for file in files:
+                spare(args, ["out"], {"out": file})
+            if others := taken(files):
+                raise Unreadable(f"{taken_by(others)} Choose a different --out path.")
+            if maybe and (others := taken([file for file in beside(args.out) if re.fullmatch(maybe, file.name[len(args.out.stem):])])):
+                print(f"{taken_by(others)} If this run needs {'that name' if len(others) == 1 else 'any of those names'}, it will stop later and save nothing—"
+                      "you can stop now and choose a different --out path.", file=sys.stderr, flush=True)
+        args.check = check
         parts = read(args.models, args.only)
         sheets, words, fine = tool(args, parts)
-        files = {args.out.with_stem(args.out.stem + page): sheet for page, sheet in ([("", sheets)] if isinstance(sheets, Image.Image) else sheets)}
-        old = left_from_before(args.out, more, files)
-        for file in [*files, *old]:
-            spare(args, ["out"], {"out": file})
+        files = {saved_as(args.out, page): sheet for page, sheet in ([("", sheets)] if isinstance(sheets, Image.Image) else sheets)}
+        old = [file for file, made_from in from_before(ap, args.out, [args.out, *beside(args.out)]).items() if file not in files and not {*made_from} <= {*now}]
+        check([*files, *old])
         for file, sheet in files.items():
-            save_sheet(sheet, file)
+            save_sheet(sheet, file, {"tool": ap.prog, "out": args.out.name, "from": now})
         for file in old:
             try:
                 file.unlink()
             except OSError as e:
                 raise Unreadable(f"Could not remove {file.name} from an earlier run: {e.strerror or e}. Delete it, as it no longer fits this clay.") from None
+        if old:
+            words += f"\nRemoved {listed(file.name for file in old)} from an earlier run (input files changed)."
         print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
         raise SystemExit(0 if fine else 1)
     start(drawn, ap)

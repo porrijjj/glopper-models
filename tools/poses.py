@@ -56,7 +56,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from build_clay import save
 from model import Part, Unreadable, facing, listed, many, named, unit
-from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, seen, upright
+from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, seen, upright, will_save
 from rig import WAYS, Joint, Pose, Rig, doubts, still
 from surface import EXACT, crossings
 
@@ -709,6 +709,7 @@ def outputs(args, poses, ranges, more):
             raise Unreadable(f"{option} would overwrite {path.name}, an input file. Choose another {'folder' if option == '--stills' else 'name'}.")
         if (other := taken.setdefault(str(path.resolve()).casefold(), what)) is not what:  # capitals alone make no other file on many computers
             raise Unreadable(f"{other} and {what} would both be saved as {path.name}. Rename one.")
+    will_save(args, *(page for _, page in pages))
     return [page for _, page in pages], stills
 
 

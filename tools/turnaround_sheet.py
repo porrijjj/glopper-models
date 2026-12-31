@@ -5,44 +5,41 @@ glopper tool turnaround-sheet MODEL.glb --around 0.1 0.45 0.2 0.25 --out elbow.p
 glopper tool turnaround-sheet ROUND-3.glb --earlier ROUND-1.glb --earlier ROUND-2.glb --out rounds.png [--angle 40 10]
 glopper tool turnaround-sheet MODEL.glb --marks marks.json --out beside.png [--earlier BLOCKOUT.glb] [--around 0.1 0.45 0.2 0.25]
 
-Yaw 0 is the front and 90 is the model's own left side. Elevation 90 looks straight down.
-With --earlier, every view draws all versions side by side from the same camera at one scale, oldest first and the current
-one last. Give --earlier once per version; several files after one --earlier are parts of that single version.
-When --angle is combined with --around or --earlier, only the named angles are drawn, at double size; with --marks, the
-sheet draws each picture's angle and any --angle views at double size. With --around or --marks, each angle is drawn twice,
-first lit from the left and then lit from the right, because one light can hide a form or make it look the wrong way round;
-a form that shows under only one light is still there.
-Red is a face seen from behind. The back of an open surface is not red if its material is marked two-sided, but a face in it
-that is turned against the rest still is.
+Yaw 0 is front, 90 is the model's own left, and elevation 90 looks straight down.
+With --earlier, every view puts all versions side by side from one camera at one scale, oldest first and current last
+(repeat --earlier per version; several files after one --earlier are parts of that version).
+--angle with --around or --earlier draws only those angles at double size; --marks draws each picture's angle plus any
+--angle at double size. With --around or --marks, each angle is lit from left and right, since one light can hide or flip a
+form (a form showing under one light is still there).
+Red is a face seen from behind. Two-sided open surfaces show plain backs, though a face turned against the rest stays red.
 --triangles draws the triangles of a game mesh over the surface.
-Hollows and places beside other parts are drawn darker, and on large triangles that can look like bad shading. To inspect the
-shading of the mesh itself, add --no-hollows: then all light and dark comes from the way its surface is saved to face.
+Hollows and places beside other parts are darkened on the model by how much light nearby clay blocks (keeping about a third
+of brightness at the deepest spots so shape still shows): deep openings read clearly darker than shallow ones of the same
+width. Look at nostrils from below (seen level from the front, their inner wall stays lighter than in real light), and use a
+close-up (--around) for very small holes, which can be too small to measure on a whole model. On large triangles this can
+look like bad shading; add --no-hollows to turn all of it off and inspect the mesh's own saved shading.
 If another part covers the one you want to see, name yours with --only.
 
 Reference pictures beside the clay (--marks):
 
-  Every picture in the marks file that shows the spot appears once, beside clay from the same angle, place and size. The file
-  is the one glopper tool reference-overlay uses, so marks you already have are enough. For a new picture, mark two or more places
-  that show in it and on the clay, far apart, such as an eye corner and the nose tip, or two far corners of a machine
-  (a chin has no firm point from the side). Give the pixels of both, and the side the picture is seen from as
-  "angle": [yaw, elevation]:
+  Every picture in the marks file showing the spot appears once beside clay from the same angle, place and size (same file
+  as glopper tool reference-overlay). For a new picture, mark 2+ far-apart shared points (e.g. eye corner and nose tip, or
+  two machine corners; a chin has no firm side point) with pixels for both and "angle": [yaw, elevation]:
 
     {"points": {"eye corner": [448, 190, "turn.png"], "nose tip": [412, 233, "turn.png"]},
      "pictures": [{"file": "front.jpg", "angle": [0, 10], "points": {"eye corner": [576, 97], "nose tip": [541, 148]}},
                   {"file": "side.jpg", "angle": [90, 0], "points": {"eye corner": [310, 180], "nose tip": [232, 240]}}]}
 
-  With 8 or more points, "angle" is only where the search for the camera starts, and can be left out; the tool then finds
-  roll and perspective too (such views have no --ruler). With fewer, the angle is kept, without perspective. One that is
-  far off often gets a red warning, most of all with three or more points, but not always. So compare how both are turned
-  and adjust it. A third number in "angle" turns the clay clockwise, for a tilted head or picture. All four numbers, [yaw,
-  elevation, roll, lens], keep a camera exactly.
-  If one picture shows several views, list it once for each. The sheet frames the marked area (capped at the whole model),
-  so add --around to widen or focus it and --angle for extra clay views. With --around, pictures that cannot see the spot
-  are left out and named; if none sees it, the sheet warns and shows only the clay. About four to six pictures in one
-  marks file keep the sheet readable. If a place or size looks off, glopper tool reference-overlay with the same file puts
-  a ring on every mark. After larger changes to the clay, mark it again on a new sheet.
-  Photos of other animals or designs work too: there the marks only give place, size and angle, and a difference from the
-  clay is no fault by itself. Look for what all the photos share.
+  With 8+ points, "angle" only starts the camera search (optional), finding roll and perspective too (no --ruler). Fewer
+  points keep the given angle without perspective; a bad angle often warns in red (mostly with 3+ points), but not always,
+  so check how both turn and adjust. A 3rd number turns clay clockwise for a tilt; 4 numbers [yaw, elevation, roll, lens]
+  lock the camera.
+  List a multi-view picture once per view. The sheet frames the marked area (up to the whole model); add --around to reframe
+  and --angle for extra views. With --around, pictures hiding the spot are skipped and named (if none sees it, the sheet
+  warns and shows only clay). 4 to 6 pictures keep the sheet readable. If a spot looks off, glopper tool reference-overlay
+  rings every mark; re-mark after large edits.
+  Photos of other animals or designs work too: marks set only place, size and angle, so a difference is no fault alone—look
+  for what all photos share.
 """
 import hold_back  # noqa: F401, before NumPy
 

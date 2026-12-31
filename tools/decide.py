@@ -121,14 +121,16 @@ def plain_clay(asked):
 
 
 def moves(parts, whole, near):
-    """The straight moves that bring pieces of the parts onto pieces of the same size in the whole, those that the most pieces agree on first."""
+    """The straight moves that bring pieces of the parts onto pieces of the same size in the whole, those that the most pieces agree on first. Each is what one
+    piece moved by, the middle one of those that agree, so that it is exact however small it is, and not that of a piece that changed a little beside them."""
     def boxes(files):
         return np.array([[rows[:, :3].min(0), rows[:, :3].max(0)] for file in files for rows in pieces(file)])
     own, there = boxes(parts), boxes([whole])
     fits = np.abs(np.ptp(own, 1)[:, None] - np.ptp(there, 1)[None]).max(2) < 2 * near
     found = np.r_[(there[None, :, 0] - own[:, None, 0])[fits], [there[:, 0].min(0) - own[:, 0].min(0)]]  # the last one for a whole that is one piece
-    first, votes = np.unique(np.floor(found / (8 * near)), axis=0, return_index=True, return_counts=True)[1:]
-    return found[first[np.argsort(-votes, kind="stable")]]
+    alike, votes = np.unique(np.round(found / (8 * near)), axis=0, return_inverse=True, return_counts=True)[1:]
+    some = [found[alike.ravel() == n] for n in np.argsort(-votes, kind="stable")[:TRIED]]
+    return [one[np.abs(one - np.median(one, 0)).max(1).argmin()] for one in some]
 
 
 def far(move, near):
@@ -138,8 +140,8 @@ def far(move, near):
 
 def shift(parts, whole, near):
     """The straight move after which the whole holds the most of these files, and what is still wrong then, one text for each file it does not hold."""
-    tried, likely = [], [move if np.abs(move).max() > near else np.zeros(3) for move in moves(parts, whole, near)[:TRIED]]
-    for move in [*likely, np.zeros(3)]:
+    tried = []
+    for move in [*moves(parts, whole, near), np.zeros(3)]:
         tried.append((move, [text for part in parts for text in differs(part, whole, move)]))
         if not tried[-1][1]:
             break

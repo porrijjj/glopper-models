@@ -582,7 +582,7 @@
     {
       "id": "hair-cards",
       "name": "Hair cards",
-      "use": "Lays hair cards over closed hair clay with one matte strand texture, a dark inner layer, and optional drawn curls or a ponytail (the clay sets only overall shape and hairline). Use it in Game mesh (--bare for plain clay) and Materials; shine comes from the game engine. Works best on straight, short and tied hair; refuses long loose hair, leaves tight curls rough up close, cannot find curls by itself, and makes no fur or plaits.",
+      "use": "Lays hair cards over closed hair clay with one matte strand texture, a dark inner layer, and optional drawn curls or a ponytail (the clay sets only overall shape and hairline). Use it in Game mesh (--bare for plain clay) and Materials; shine comes from the game engine. Works best on straight, short and tied hair (also tried on a mane); refuses long loose hair, leaves tight curls rough up close, cannot find curls by itself, and makes no fur or plaits.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh", "surface"],
       "filter": { "tags": "models/hair-and-fur" },
