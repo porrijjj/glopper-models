@@ -346,8 +346,8 @@ class Taken(dict):
         return self[old]
 
 
-def still(file):
-    """The bytes of a plain model of this file as it stands: no skeleton, clips or shapes, but the same parts, names, materials and pictures."""
+def still(file, by=None):
+    """The bytes of a plain model of this file as it stands: no skeleton, clips or shapes, but the same parts, names, materials and pictures. `by` is what it says made it."""
     doc, data, views, lists = file.json, [], [], []
 
     def store(raw, **more):
@@ -396,4 +396,5 @@ def still(file):
     roots = [add(number) for number in file.roots if number in kept]
     same = {k: moved(doc[k], to) for k in ("images", "samplers", "textures", "materials") if k in doc}
     more = {k: doc[k] for k in ("asset", "extensionsUsed", "extensionsRequired", "extensions", "extras") if k in doc}
+    more |= {"asset": {**more["asset"], "generator": by}} if by else {}
     return tidied({**more, "scene": 0, "scenes": [{"nodes": roots}], "nodes": nodes, "meshes": meshes, **same, "accessors": lists, "bufferViews": views}, b"".join(data))

@@ -34,7 +34,7 @@ The "nose wing" line follows the crease from the top of the nostril's side, arou
 
 ## Every nostril is different
 
-Some are long and slanted, some round, some teardrop-shaped. Seen level from the front, each opening is only a thin slit. To shape your character's own, use a picture from below where the whole edge shows and trace the "nostril" line once around each opening: start at the end near the nose tip, go out along the wing, around the back, and along the middle to the start.
+Some are long and slanted, some round, some teardrop-shaped. Trace the "nostril" line around every opening you can see—in level front, side and angled pictures too (a view from below helps, but is not needed)—on the first fit, alongside "nose wing" (the wing sets width, the nostril sets opening height). Trace from the end near the nose tip, out along the wing, around the back, and back along the middle, placing the upper edge where the wing ends above the opening and the lower edge on the rim where skin turns in.
 
 ## It cannot bend a joint
 

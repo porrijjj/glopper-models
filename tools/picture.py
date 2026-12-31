@@ -5,6 +5,7 @@ Elevation is how far the camera is raised: 90 looks straight down.
 """
 import argparse
 import glob
+import io
 import json
 import math
 import os
@@ -37,7 +38,10 @@ SMOOTH = 2          # drawn this many times larger, then shrunk
 NEAREST = 0.98      # how much of the way to the camera clay can lie and still be seen
 AT_ONCE, FACES, ROWS = 50_000, 2_000, 64  # pixels, faces and rows of pixels worked on together. Windows clears new memory for every array over half a megabyte
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
-DEEP, LEAST = 0.3, 0.3  # a place that less light than this share reaches gets darker, down to this at the bottom of a deep hole
+DEEP, LEAST = 0.4, 0.3  # a place that less light than this share reaches gets darker, down to this at the bottom of a deep hole
+BESIDE, RIM = 0.6, 0.95  # beside a deep opening, one that less than this reaches, and up to which share it is no lighter than clay that faces the viewer, or the rim would shine
+OPENING = 0.25       # what counts as deep there
+AWAY = 0.04          # how far that goes from what is deep, as a share of the picture's longer side
 WAYS, STEPS = 6, 6   # how many ways each pixel looks for that clay, and how often along each
 # The pixels of a 4 by 4 block in an order that keeps numbers close to each other apart
 ORDER = sorted(product(range(4), repeat=2), key=lambda p: (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[p[0] * 4 + p[1]])
@@ -304,8 +308,9 @@ def draw_each(parts, camera, size, looks, crop=None, paint=None, triangles=False
     if hollows:
         one = np.flatnonzero((row % SMOOTH == 0) & (column % SMOOTH == 0))
         spot = camera.place(np.stack([column[one] + 0.5, row[one] + 0.5], 1) / zoom + (left, top), near[hit[one]], size)
-        middle = camera.place(np.add((left, top), np.divide((w, h), 2 * zoom)), 1 if camera.fov else 0, size)
-        light = open_at(parts, middle, max(w, h) / zoom * camera.height / size[1], row[one] // SMOOTH, column[one] // SMOOTH, spot, flat[one], DEEP) if len(one) else 1
+        level = np.median(near[hit[one]]) if len(one) else 0  # as deep as most of what is seen: the middle of the frame can lie anywhere before or behind it
+        middle = camera.place(np.add((left, top), np.divide((w, h), 2 * zoom)), level, size)
+        light = open_at(parts, middle, max(w, h) / zoom * camera.height / size[1] / (level if camera.fov else 1), row[one] // SMOOTH, column[one] // SMOOTH, spot, flat[one], RIM) if len(one) else 1
         light_in = (1 - covered_at(row, column, depth, flat @ axes, (h, w), one, light)[:, None]) ** 2
     pictures = []
     for light, wear in looks:
@@ -328,6 +333,20 @@ def draw_all(jobs):
         return list(pool.map(lambda job: draw_each(*job), jobs))
 
 
+def softened(values, reach):
+    """Each the mean of what lies about this many pixels around it, with less from farther away."""
+    for axis in 0, 1, 0, 1:
+        sums = np.cumsum(np.pad(values, [(reach + 1, reach) if n == axis else (0, 0) for n in (0, 1)]), axis)
+        ends = np.arange(values.shape[axis]) + 2 * reach + 1
+        values = (sums.take(ends, axis) - sums.take(ends - 2 * reach - 1, axis)) / (2 * reach + 1)
+    return values
+
+
+def eased(share):
+    """From 0 to 1 without a bend at either end, or a line would show there."""
+    return share * share * (3 - 2 * share)
+
+
 def covered_at(row, column, depth, flat, shape, one, light):
     """How much the clay around them covers these pixels. It is worked out for one of the pixels that are shrunk into one. Beside an edge, the others
     take it from the neighbor that lies about as deep and faces about the same way, so from the same form."""
@@ -336,8 +355,15 @@ def covered_at(row, column, depth, flat, shape, one, light):
     deep, faces = np.full(small, -np.inf), np.zeros((*small, 3))
     deep[tuple(low[:, one])], faces[tuple(low[:, one])] = depth[one], flat[one]
     covers = covered(deep, faces)
-    lit = np.clip(light / DEEP, 0, 1)
-    covers[tuple(low[:, one])] = np.maximum(covers[tuple(low[:, one])], 1 - np.sqrt(LEAST + (1 - LEAST) * lit * lit * (3 - 2 * lit)))
+    dark = np.zeros(small)
+    dark[tuple(low[:, one])] = np.clip((OPENING - light) / (OPENING / 2), 0, 1)
+    by = softened(dark, round(AWAY * max(small)))[tuple(low[:, one])]
+    by = by / (by + 0.06)  # also a narrow one counts
+    lit, shine = np.clip(light / (DEEP + (BESIDE - DEEP) * by), 0, 1), 1 - by * eased(np.clip((RIM - light) / (RIM - BESIDE), 0, 1))
+    plain, tone = (shade(n, LIGHT + OTHER_LIGHT)[:, 0] for n in (np.array([(0, 0, 1.0)]), flat[one]))
+    too_light = (1 - shine) * np.maximum(1 - plain / tone, 0)
+    deeper = 1 - np.sqrt((LEAST + (1 - LEAST) * eased(lit)) * (1 - too_light))
+    covers[tuple(low[:, one])] = np.minimum(np.cbrt(covers[tuple(low[:, one])] ** 3 + deeper ** 3), 1)  # the larger of both, but without a line where they cross
 
     def apart(some, at):
         """In pixels. Facing square to each other counts as 8."""
@@ -746,19 +772,30 @@ def read_by(given, folder=None):
             pass
 
 
+AROUND = {".txt": (b"\n", b"\n"), ".json": (b',\n "made": ', b"\n}\n")}  # what stands before and after the note in a text, where it is the last line
+START, NOTED = 33, b"tEXtmade\0"  # where the first piece after the header of a PNG starts, and how one with our note does
+
+
 def save_sheet(sheet, file, made=()):
-    """Save a sheet with the cameras of its views, so places can be marked on it, or a text. `made` says which run it is from, for `from_before`."""
-    text = isinstance(sheet, str)
-    made = json.dumps({**dict(made), "name": file.name, "holds": zlib.crc32(sheet.encode() if text else sheet.tobytes())})
+    """Save a sheet with the cameras of its views, so places can be marked on it, or a text, which for a JSON file is an object with a line for each of its
+    ends. `made` says which run it is from, for `from_before`. All else in the file is counted into it, so that any change shows."""
+    if isinstance(sheet, str):
+        before, after = AROUND[file.suffix.lower()]
+        data = sheet.encode().removesuffix(b"\n}" if before[:1] == b"," else b"")
+    else:
+        note, held = PngInfo(), io.BytesIO()
+        note.add_text("views", json.dumps(sheet.info.get("views", ()), default=float))
+        sheet.save(held, "PNG", pnginfo=note)
+        data = held.getvalue()
+    made = json.dumps({**dict(made), "name": file.name, "holds": zlib.crc32(data)}).encode()
+    if isinstance(sheet, str):
+        data += before + made + after
+    else:
+        piece = NOTED + made
+        data = data[:START] + (len(piece) - 4).to_bytes(4, "big") + piece + zlib.crc32(piece).to_bytes(4, "big") + data[START:]
     try:
         file.parent.mkdir(parents=True, exist_ok=True)
-        if text:
-            file.write_text(f"{sheet}\n{made}\n", "utf-8")
-        else:
-            note = PngInfo()
-            note.add_text("views", json.dumps(sheet.info.get("views", ()), default=float))
-            note.add_text("made", made)
-            sheet.save(file, pnginfo=note)
+        file.write_bytes(data)
     except OSError as e:
         raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
 
@@ -766,20 +803,23 @@ def save_sheet(sheet, file, made=()):
 def made_by(file):
     """What `save_sheet` noted in this file of the run it is from. Nothing for any other file, a copy with another name, or one that was changed since."""
     try:
+        data = file.read_bytes()
         if file.suffix.lower() == ".png":
-            with Image.open(file) as picture:
-                made, holds = json.loads(picture.info["made"]), picture.tobytes()
+            end = START + 8 + int.from_bytes(data[START:START + 4], "big")
+            made = data[START + 4:end].removeprefix(NOTED)
+            data = data[:START] + data[end + 4:]
         else:
-            text, _, made = file.read_text("utf-8").removesuffix("\n").rpartition("\n")
-            made, holds = json.loads(made), text.encode()
-        return made if made["holds"] == zlib.crc32(holds) and os.path.normcase(made["name"]) == os.path.normcase(file.name) else {}
-    except (OSError, SyntaxError, ValueError, KeyError, TypeError, Image.DecompressionBombError):
+            before, after = AROUND[file.suffix.lower()]
+            data, _, made = data.replace(b"\r\n", b"\n").removesuffix(after).rpartition(before)  # Git can change how lines end
+        made = json.loads(made)
+        return made if made["holds"] == zlib.crc32(data) and os.path.normcase(made["name"]) == os.path.normcase(file.name) else {}
+    except (OSError, ValueError, KeyError, TypeError):
         return {}
 
 
 def beside(out):
     """The pictures and texts whose names start with that of --out."""
-    return [file for file in out.parent.glob(glob.escape(out.stem) + "-*") if file.suffix.lower() in (".png", ".txt")]
+    return [file for file in out.parent.glob(glob.escape(out.stem) + "-*") if file.suffix.lower() in (".png", *AROUND)]
 
 
 def from_before(ap, out, files):
@@ -800,18 +840,20 @@ def will_save(args, *pages, maybe=None):
 
 
 def as_they_are(args):
-    """A number for each file these options lead to, which changes with anything in it."""
-    def number(path):
+    """A number for each file these options lead to, which changes with its name and anything in it."""
+    numbers = {}
+    for path in {*read_by([value for option, value in vars(args).items() if option != "out"])}:
         try:
-            return zlib.crc32(path.read_bytes())
+            path = path.resolve()
+            numbers[path] = zlib.crc32(path.read_bytes(), zlib.crc32(path.name.encode()))
         except (OSError, ValueError):  # not a file
-            return None
-    return sorted({number(path) for path in {*read_by([value for option, value in vars(args).items() if option != "out"])}} - {None})
+            pass
+    return sorted(numbers.values())
 
 
 def run(tool, ap, moves=False):
     """Run a tool that draws a picture, or several, each with what to add to the name of its file, see `saved_as`. `moves` is for
-    a tool that says itself how a model moves. A file of an earlier run for the same --out goes once it was made from a file that is another now, as it shows
+    a tool that says itself how a model moves. A file of an earlier run for the same --out goes once it was made from other files than now, as it shows
     what is no longer so. The rest stays: pages of the same model can be asked for one after the other. Nothing else beside --out is replaced or removed."""
     def drawn(args):
         if args.out.suffix.lower() != ".png":
@@ -839,7 +881,7 @@ def run(tool, ap, moves=False):
         parts = read(args.models, args.only)
         sheets, words, fine = tool(args, parts)
         files = {saved_as(args.out, page): sheet for page, sheet in ([("", sheets)] if isinstance(sheets, Image.Image) else sheets)}
-        old = [file for file, made_from in from_before(ap, args.out, [args.out, *beside(args.out)]).items() if file not in files and not {*made_from} <= {*now}]
+        old = [file for file, made_from in from_before(ap, args.out, [args.out, *beside(args.out)]).items() if file not in files and made_from != now]
         check([*files, *old])
         for file, sheet in files.items():
             save_sheet(sheet, file, {"tool": ap.prog, "out": args.out.name, "from": now})

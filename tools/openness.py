@@ -1,4 +1,5 @@
 """How open a place on the clay is: which share of all the light around the model reaches it."""
+from collections import namedtuple
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 
@@ -7,9 +8,10 @@ import numpy as np
 from hold_back import THREADS
 
 LINES, ACROSS = 64, 224  # how many lines the model is looked at along, each from both ends, and how many steps its longest side has
-CLOSE, BESIDE = 0.4, 0.5  # what share of the model a close-up shows at most, and how much around it can cover something, as a share of what it shows
+CLOSE, BESIDE = 0.4, 0.25  # what share of the model a close-up shows at most, and how much around it can cover something, as a share of what it shows
+FINE = 6  # how many steps of a space clay has to be away at least, to be measured with it
 GRID = 180  # how many places across a picture it is worked out for
-SPREAD = 1, 2, 4  # each time it is evened out, how many of those places apart the neighbors are
+SPREAD = 2, 1  # each time it is evened out, how many of those places apart the neighbors are. Last the ones side by side, or a grid would stay
 
 
 def lines():
@@ -58,20 +60,34 @@ def spots(corners, step):
 def fill(deep):
     """Close gaps of one step between places that lie on both sides of it, or light would leak through the clay there."""
     inner = deep[1:-1, 1:-1]
-    sides = (deep[1:-1, :-2], deep[1:-1, 2:]), (deep[:-2, 1:-1], deep[2:, 1:-1]), (deep[:-2, :-2], deep[2:, 2:]), (deep[:-2, 2:], deep[2:, :-2])
-    np.maximum(inner, np.max([np.minimum(*pair) for pair in sides], 0), out=inner)
+    most = np.minimum(deep[1:-1, :-2], deep[1:-1, 2:])
+    for one, other in (deep[:-2, 1:-1], deep[2:, 1:-1]), (deep[:-2, :-2], deep[2:, 2:]), (deep[:-2, 2:], deep[2:, :-2]):
+        np.maximum(most, np.minimum(one, other), out=most)
+    np.maximum(inner, most, out=inner)
+
+
+Clay = namedtuple("Clay", "middle size step places")  # places all over the clay in a space, `step` apart and seen from its middle
+
+
+def sampled(parts, low, high, step):
+    """The clay between two corners."""
+    middle, size = (low + high) / 2, high - low
+    corners = []
+    for p in parts:
+        off = p.points - middle
+        beside = np.where(off < -size / 2, (1, 2, 4), 0) + np.where(off > size / 2, (8, 16, 32), 0)  # one number for each side a point lies beyond
+        a, b, c = beside.sum(1).astype("u1")[p.faces].T
+        corners.append(within(off[p.faces[a & b & c == 0]].astype("f4"), size / 2))  # not the faces that lie beyond one side with all corners
+    places = spots(np.concatenate(corners), step)
+    return Clay(middle, size, step, places[(np.abs(places) <= size / 2 + step).all(1)])
 
 
 class Openness:
-    """How far the clay between two corners of a space reaches along each line, in both ways."""
+    """How far the clay in a space reaches along each line, in both ways, and so how open places on it are."""
 
-    def __init__(self, parts, low, high):
-        self.middle, self.size, self.step = (low + high) / 2, high - low, max((high - low).max() / ACROSS, 1e-9)
-        faces = [within((p.points[p.faces] - self.middle).astype("f4"), self.size / 2) for p in parts]
-        places = spots(np.concatenate(faces), self.step)
-        places = places[(np.abs(places) <= self.size / 2 + self.step).all(1)]
-        self.half = int(np.linalg.norm(high - low) / 2 / self.step) + 4
-        self.lines = lines()
+    def __init__(self, clay):
+        self.middle, self.size, self.step, places = clay
+        self.half = int(np.linalg.norm(self.size) / 2 / self.step) + 4
         self.reach = np.full((LINES, 2, (2 * self.half + 1) ** 2), -np.inf, "f4")
 
         def look(line, both):
@@ -81,44 +97,104 @@ class Openness:
             for one in both:
                 fill(one.reshape(2 * self.half + 1, -1))
         with ThreadPoolExecutor(THREADS) as pool:
-            list(pool.map(look, self.lines, self.reach))
-
-    def holds(self, places):
-        return (np.abs(places - self.middle) <= self.size / 2 + self.step).all(1)
+            list(pool.map(look, lines(), self.reach))
 
     def seen(self, q):
-        a, b = np.clip(np.rint(q[:, :2].T / self.step) + self.half, 0, 2 * self.half).astype("i4")
+        a, b = (np.clip(q[:, n] * (1 / self.step) + (self.half + 0.5), 0, 2 * self.half).astype("i4") for n in (0, 1))
         return a * (2 * self.half + 1) + b, q[:, 2]
 
-    def __call__(self, places, ways):
-        """For places on the clay and the way it faces there: from 0 where no light gets in to 1 where nothing is in the way."""
-        ways = ways.astype("f4")
-        at, free, most = (places - self.middle).astype("f4") + ways * 1.5 * self.step, 0, 0
-        for line, (far, near) in zip(self.lines, self.reach):
+    def free(self, places, ways, beyond):
+        """Along which lines nothing covers these places that lies farther than `beyond` from them. It gives a function for each line."""
+        at = (places - self.middle).astype("f4") + ways * min(1.5 * self.step, beyond / 4 or np.inf)  # a little above the clay, or it would cover itself
+
+        def along(number, line, facing):
             here, deep = self.seen(at @ line)
-            facing = ways @ line[:, 2]
-            free = free + np.where(facing > 0, far[here] < deep, near[here] < -deep) * np.abs(facing)
-            most = most + np.abs(facing)
-        return free / most
+            far, near = self.reach[number]
+            return np.where(facing > 0, far[here] < deep + beyond, near[here] < beyond - deep)
+        return along
+
+
+def openness(places, ways, spaces):
+    """For places on the clay and the way it faces there: from 0 where no light gets in to 1 where nothing is in the way. `spaces` are pairs of what
+    can cover them and how far away it has to be at least."""
+    ways, free, most = ways.astype("f4"), 0, 0
+    spaces = [space.free(places, ways, beyond) for space, beyond in spaces]
+    for number, line in enumerate(lines()):
+        facing = ways @ line[:, 2]
+        free = free + np.all([along(number, line, facing) for along in spaces], 0) * np.abs(facing)
+        most = most + np.abs(facing)
+    return free / most
 
 
 KEPT, ONE = [], Lock()
 
 
-def space(parts, middle, shown):
-    """The clay around a close-up, or the whole model if more of it shows, or if `shown` is 0. Every picture of the same place shares it."""
-    low, high = np.min([p.points.min(0) for p in parts], 0), np.max([p.points.max(0) for p in parts], 0)
-    if 0 < shown < CLOSE * (high - low).max():
-        near = np.maximum(low, middle - shown * (0.5 + BESIDE)), np.minimum(high, middle + shown * (0.5 + BESIDE))
-        low, high = near if (near[0] <= near[1]).all() else (low, high)  # it may show only what lies far behind its middle
+def known(parts):
+    """What was already measured of a model: the clay of all of it, and spaces by their name. Every picture of the same model shares it."""
     shapes = [a for p in parts for a in (p.points, p.faces)]
+    found = next((some for some in KEPT if len(some[0]) == len(shapes) and all(a is b for a, b in zip(some[0], shapes))), None)
+    if not found:
+        low, high = np.min([p.points.min(0) for p in parts], 0), np.max([p.points.max(0) for p in parts], 0)
+        found = shapes, sampled(parts, low, high, max((high - low).max() / ACROSS, 1e-9)), {}
+        KEPT[:] = [*KEPT[-3:], found]
+    return found[1:]
+
+
+def space(parts, low=None, high=None, step=None):
+    """The clay between two corners, in places `step` apart, or all of it."""
+    name = None if step is None else (*low, *high, step)
     with ONE:
-        for known, *box, clay in KEPT:
-            if len(known) == len(shapes) and all(a is b for a, b in zip(known, shapes)) and np.array_equal(box, (low, high)):
-                return clay
-        clay = Openness(parts, low, high)
-        KEPT[:] = [*KEPT[-3:], (shapes, low, high, clay)]
-        return clay
+        clay, spaces = known(parts)
+        if name in spaces:
+            return spaces[name]
+    if name:
+        ends = clay.middle - clay.size / 2, clay.middle + clay.size / 2
+        clay = sampled(parts, np.clip(low, *ends), np.clip(high, *ends), step)
+    with ONE:  # one after the other, as each keeps all threads busy
+        if name not in spaces:
+            for old in [n for n in spaces if n][:-7]:
+                del spaces[old]
+            spaces[name] = Openness(clay)
+        return spaces[name]
+
+
+def around(parts, middle, wide, beyond):
+    """What can cover the places at most `wide` from the middle on each axis from farther away than `beyond`, as pairs for `openness`. The farther away, the
+    coarser it is measured, but always so finely that the clay right beside a place does not count as something over it."""
+    with ONE:
+        coarse = known(parts)[0].step
+    if coarse <= beyond / FINE:
+        return [(space(parts), beyond)]
+    half = 1.5 ** np.ceil(np.log(12 * beyond) / np.log(1.5))
+    near = np.rint(middle / (half / 3)) * half / 3  # so that pictures of one place share it
+    return [(space(parts, near - half, near + half, 2 * half / ACROSS), beyond), *around(parts, middle, wide, half - half / 6 - wide)]
+
+
+def measuring(parts, middle, shown, places):
+    """How far apart the clay is measured for a picture that shows this much around the middle and these places, and a function that tells how open some of
+    them are. What lies far before or behind the middle gets spaces of its own."""
+    with ONE:
+        clay = known(parts)[0]
+    if shown >= CLOSE * clay.size.max():
+        return clay.step, lambda places, ways: openness(places, ways, [(space(parts), 0)])
+    found, left, wide = [], places, shown
+    while len(left):
+        near = np.abs(left - middle).max(1) <= wide
+        if near.any():
+            low, high = left[near].min(0), left[near].max(0)
+            found.append((low, high, [(space(parts, low - wide * BESIDE, high + wide * BESIDE, 2 * wide / ACROSS), 0), *around(parts, (low + high) / 2, wide, wide * BESIDE)]))
+            left = left[~near]
+        if len(left):
+            middle = left[np.abs(left - np.median(left, 0)).max(1).argmin()]
+            wide *= 1 + (len(found) > 1)  # so that a few are enough
+
+    def measure(places, ways):
+        light, todo = np.ones(len(places)), np.ones(len(places), bool)
+        for low, high, spaces in found:
+            inside = np.flatnonzero(todo & ((places >= low) & (places <= high)).all(1))
+            light[inside], todo[inside] = openness(places[inside], ways[inside], spaces), False
+        return light
+    return 2 * shown / ACROSS, measure
 
 
 def alike(places, ways, others, theirs, far):
@@ -128,34 +204,26 @@ def alike(places, ways, others, theirs, far):
 
 
 def open_at(parts, middle, shown, row, column, places, ways, deep):
-    """How open the clay is at these pixels of a picture that shows this much around `middle`. It changes slowly along a surface, so it is worked out for
+    """How open the clay is at these pixels of a picture that shows this much around `middle`, which has to lie as deep as what it shows. It changes slowly along a surface, so it is worked out for
     some of them and goes from there to the others. Only where less than `deep` gets in does it have to be exact."""
     parts = [p for p in parts if len(p.faces)]  # one that lies beside the picture has nothing left in it
     every = max(1, round(max(np.ptp(row), np.ptp(column)) / GRID))
     some = np.flatnonzero((row % every == 0) & (column % every == 0))
-    clay, rest = space(parts, middle, shown), None
+    step, measure = measuring(parts, middle, shown, places)
     edge = 2 * max(SPREAD)
     wide = column.max() // every + 2 + 2 * edge
     cells = (row.max() // every + 2 + 2 * edge) * wide
     at, way, light = np.zeros((cells, 3)), np.zeros((cells, 3)), np.ones(cells)
 
-    def measure(places, ways):
-        nonlocal rest
-        found, out = clay(places, ways), ~clay.holds(places)
-        if out.any():  # behind or in front of what the close-up shows
-            rest = rest or space(parts, middle, 0)
-            found[out] = rest(places[out], ways[out])
-        return found
-
     spot = (row[some] // every + edge) * wide + column[some] // every + edge
     at[spot], way[spot], light[spot] = places[some], ways[some], measure(places[some], ways[some])
-    far = 2 * clay.step
-    low = np.flatnonzero(light < 2 * deep)
+    far = 2 * step
+    low = np.flatnonzero(light < min(deep + 0.2, 1))
     for apart in SPREAD:
         total, count = 0, 1e-9
         for down, right in np.ndindex(5, 5):
             near = low + ((down - 2) * wide + right - 2) * apart
-            share = alike(at[low], way[low], at[near], way[near], far)
+            share = alike(at[low], way[low], at[near], way[near], far) * (3 - abs(down - 2)) * (3 - abs(right - 2))
             total, count = total + share * light[near], count + share
         light[low] = total / count
     (down, y), (right, x) = np.divmod(row, every), np.divmod(column, every)

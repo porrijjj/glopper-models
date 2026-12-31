@@ -124,6 +124,7 @@ SOFTER = 4                 # how much smaller a copy of the strand picture they 
 FINE = 0.0007              # meters in a pixel where holes are looked for
 FILL = 0.3                 # of the size that is worth saying, from which it fills a hole
 ROUNDS = 3                 # how often it looks for holes and fills them
+ALONGSIDE = 0.7            # how much a card has to be in line with a lock to run along it, from 0 to 1
 SAID = 6                   # places named in one message
 AROUND = [(yaw, 5) for yaw in range(0, 360, 45)] + [(yaw, 50) for yaw in (0, 120, 240)]  # where holes are looked for from
 SHOWN = [("front", 0, 0), ("right", -90, 0), ("left", 90, 0), ("back", 180, 0), ("high behind", 150, 30)]
@@ -183,12 +184,14 @@ def load(path):
             raise Unreadable(f"{what}: places mix different views. Put every place of one curl in one view or picture, or give all as [x, y, z].")
         if "wide" not in one:
             raise Unreadable(f'{what} is missing "wide": add the width of the whole lock.')
+        if "name" in one and not (isinstance(one["name"], str) and one["name"].strip()):
+            raise Unreadable(f'{what}: "name" must be non-empty text, such as "forelock". Leave it out for an unnamed curl.')
         if not isinstance(one.get("free", False), bool):
             raise Unreadable(f'{what}: "free" must be true or false.')
         if what in names:
             raise Unreadable(f"{what} is used twice. Give each curl a unique name.")
         names.add(what)
-        said["curls"].append({"name": what, "title": one.get("name", what), "places": places, "mirror": mirror, "wide": numbers(f'{what}: "wide"', one["wide"], above=0) * said["unit"], "free": one.get("free", False), "key": what if "name" in one else f"curl from {places[0]}",
+        said["curls"].append({"name": what, "title": one.get("name", what), "places": places, "mirror": mirror, "wide": numbers(f'{what}: "wide"', one["wide"], above=0) * said["unit"], "free": one.get("free", False), "key": what if "name" in one else f"curl from {places[0][1]} {places[0][2].tolist()}",
                               "color": color_of(f'{what}: "color"', one["color"]) if "color" in one else None})
     said["tail"], said["band"] = None, color_of('"band"', given["band"]) if "band" in given else None
     if "tail" in given:
@@ -843,16 +846,21 @@ def tail_start(tail):
 
 
 def tint(coat, some, curls):
-    """Locks that run beside a curl with a color of its own take that color, each a little farther or nearer."""
-    own = np.flatnonzero(np.isfinite(curls.color[:, 0]))
-    if len(own) and len(some):
-        places = curls.path[own][:, ::3]
-        near, far = nearest(some.path[:, ::6].reshape(-1, 3), places.reshape(-1, 3), most=0.05 * coat.k)
-        far, near = far.reshape(len(some), -1), near.reshape(len(some), -1)
-        best = far.argmin(1)
-        row = np.arange(len(some))
-        close = (far < 0.007 * coat.k * Luck(some.key, "tint").uniform(0.7, 1.3, 1)).mean(1) > 0.4  # one that only touches it keeps its own
-        some.color[close] = curls.color[own][near[row, best][close] // places.shape[1]]
+    """Cards that run along a drawn lock with a color of its own take that color, each from a little farther or nearer. Every lock is judged by itself, so
+    one that only crosses a card or touches it changes nothing."""
+    if not len(some):
+        return some
+    places, whole = some.path[:, ::6], unit(some.path[:, -1] - some.path[:, 0])[:, None]  # from end to end, since waves turn it here and there
+    reach = 0.007 * coat.k * Luck(some.key, "tint").uniform(0.7, 1.3, 1)
+    most, least = np.full(len(some), 0.4), np.full(len(some), np.inf)  # of a card that has to run along a lock, and how far away the best one is
+    for lock in np.unique(curls.drawn[np.isfinite(curls.color[:, 0])]):
+        own = curls.take(curls.drawn == lock)
+        far = nearest(places.reshape(-1, 3), own.path[:, ::3].reshape(-1, 3), most=0.05 * coat.k)[1].reshape(places.shape[:2])
+        middle = own.path.mean(0)
+        way = ways(middle[None])[0][nearest(places.reshape(-1, 3), middle)[0]].reshape(places.shape)
+        share, far = ((far < reach) & (np.abs((whole * way).sum(2)) > ALONGSIDE)).mean(1), np.minimum(far, reach).mean(1)
+        better = (share > most) | (share == most) & (far < least)
+        some.color[better], most[better], least[better] = own.color[0], share[better], far[better]
     return some
 
 

@@ -14,6 +14,7 @@ from soft_clay import Clay, along, between, closed, gap, onto, sides
 BEND = np.cos(np.radians(42))  # clay that turns more than this along an edge has a sharp edge there
 ACROSS = 16     # triangles across a fold
 FADES = 8       # a seam fades out over this many times its width
+LEANS = 0.45    # how much narrower one side of a fold gets, and the other wider, when it leans all the way
 SINKS = 0.9     # how much of its own mean height a group of folds sinks, so cloth keeps its width
 WALL = 1 / 3    # how much of a wall a seam may cut into
 
@@ -55,10 +56,10 @@ def within_reach(places, spots, most):
     return best, far
 
 
-def spread(lines, room):
-    """Places along all these lines, close enough to tell what is within the `room` of each, and that room for every place."""
+def spread(lines, room, what=None):
+    """Places along all these lines, close enough to tell what is within the `room` of each, and for every place that room, or `what` else."""
     rows = [even(line.line, room(line) / 3) for line in lines]
-    return np.concatenate(rows), np.concatenate([np.full(len(some), room(line)) for some, line in zip(rows, lines)])
+    return np.concatenate(rows), np.concatenate([np.full(len(some), (what or room)(line)) for some, line in zip(rows, lines)])
 
 
 # The clay and its edges
@@ -181,6 +182,7 @@ class Line:
 
     def __init__(self, clay, s, flip, say, land):
         self.s, self.flip, self.wide = s, flip, s["wide"]
+        self.broad = self.wide / (1 - LEANS * abs(s.get("lean", 0)))  # the gentle side of a fold that leans goes farther
         self.far = s.get("edge")
         self.inside = 0 if self.far is None else np.max(self.far)
         over, broad, ring = np.array([-1 if flip else 1, 1, 1]), self.wide * (8 if s["does"] == "seam" else 1), s["around"]
@@ -208,6 +210,8 @@ class Line:
                 rows = np.concatenate([rows[-2:], rows, rows[:3]])
         step = self.wide / 12 if s["does"] == "fold" else self.wide / 2
         rows = rows[np.r_[True, np.linalg.norm(np.diff(rows[:, :3], axis=0), axis=1) > 1e-9]]
+        if distances(rows)[-1] < self.wide / 20:
+            raise Unreadable(f"{s['where']}: all places land on the same spot near {say(rows[0, :3])}. Move them apart.")
         if ring and not closed(rows):
             line = curve(rows, step)
             first, last = (gap(line[:, :3], rows[[i], :3])[:, 0] for i in (2, 2 + count))
@@ -254,7 +258,7 @@ class Line:
         rim = crisp[wall[crisp]]
         points, room = np.unique(net.edges[rim]), np.maximum(2 * far, FADES * wide)
         away = gap(spots[:, :3], clay.points[points]) if len(points) else np.full((len(spots), 1), np.inf)
-        self.crisp = bool((away.min(1) < room).all())
+        self.crisp = bool((away.min(1) < room + max(far.max(), 3 * wide)).all())  # from as far as it would look like a round one
         dear = np.full(len(net.edges), 1.0)
         if self.crisp:
             dear[:], dear[rim], stops = 30, 1, points[away.argmin(1)]
@@ -396,6 +400,16 @@ def finer(clay, size, most):
         fresh = np.arange(stay, len(clay.faces))
         if len(clay.faces) > most:
             raise Unreadable(f"These folds and seams need more than {most:,} triangles. Make them wider or shorter.")
+        flat = fresh[thin_ones(clay, fresh)]
+        if len(flat):  # halving a long narrow triangle again and again would make needles
+            some = touching(clay, flat)
+            clay.swap(np.isin(np.arange(len(clay.faces)), some[some >= stay]))
+
+
+def thin_ones(clay, faces):
+    """Which of these faces are much longer than high."""
+    corners = clay.points[clay.faces[faces]]
+    return np.linalg.norm(facing(clay.points, clay.faces[faces]), axis=1) < 0.15 * np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1) ** 2
 
 
 def tidy(clay, near, small, held, thin):
@@ -406,9 +420,8 @@ def tidy(clay, near, small, held, thin):
     for again in range(60):
         some = fresh[clay.faces].any(1)
         if thin or again:
-            corners, rows = clay.points[clay.faces[some]], np.flatnonzero(some)
-            flat = np.linalg.norm(facing(clay.points, clay.faces[some]), axis=1) < 0.15 * np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1) ** 2
-            some = touching(clay, touching(clay, rows[flat]))
+            rows = np.flatnonzero(some)
+            some = touching(clay, touching(clay, rows[thin_ones(clay, rows)]))
             if not len(some):
                 return
         else:
@@ -546,7 +559,7 @@ def beside(net, ways, line, half, deep):
     k = np.minimum(at.astype(int), len(at_line) - 2)
     left, away = np.cross(way, unit(at_line[k + 1] - at_line[k])), np.linalg.norm(off, axis=1)
     near = (away < half) & (np.abs(up) < deep) & ((ways[rows] * way).sum(1) > 0)
-    rows, at, away, turn = rows[near], at[near], away[near], np.sign((off * left).sum(1))[near]
+    rows, at, away, turn = rows[near], at[near], away[near], np.where((off * left).sum(1) < 0, -1, 1)[near]  # what lies straight ahead of an end is as far off too
     keep = together(net, rows, away < max(0.15 * half, away.min(initial=0) * 1.01))
     return rows[keep], (away * turn)[keep], at[keep]
 
@@ -621,7 +634,7 @@ def seamed(clay, net, lines, say, said):
                 if not line.crisp:
                     k = np.minimum((at + a).astype(int), len(path) - 2)
                     out = line.out[nearest(points[rows], line.line)[0]]
-                    turn = np.sign((np.cross(out, unit(path[k + 1] - path[k])) * off).sum(1))
+                    turn = np.where((np.cross(out, unit(path[k + 1] - path[k])) * off).sum(1) < 0, -1, 1)
                     lean = np.sign((np.cross(line.out[nearest(spots, line.line)[0]], unit(path[1:] - path[:-1])[np.minimum(nearest(spots, path)[0], len(path) - 2)]) * (spots - path[nearest(spots, path)[0]])).sum(1).sum())
                     away = away * turn * lean
                 past = np.zeros(len(rows))
@@ -680,15 +693,15 @@ def folded(clay, net, lines):
     size, most = 0.6 * np.median(wide), 0.3 * np.median(wide)
     middle, faces, above, below = points[clay.faces].mean(1), np.zeros(len(clay.faces), bool), np.zeros(n), np.zeros(n)
     for line in lines:
-        s, half = line.s, 0.85 * line.wide
+        s, half = line.s, 0.85 * line.broad
         line.settle(clay, line.line, line.out)
         close = nearest(line.line, middle)[0]
         faces |= np.isin(sheet, sheet[close[(net.face[close] * line.out).sum(1) > 0.5]])
         rows, off, at = beside(net, ways, line, half, half)
-        x = 2 * off / line.wide * (1 + 0.45 * s["lean"] * np.sign(off))
+        x = 2 * off / line.wide * (1 + LEANS * s["lean"] * np.sign(off))
         amount = abs(s["fold"]) * np.interp(at, np.arange(len(line.full)), line.full) * np.maximum(np.exp(-(x / 0.62) ** 2) - np.exp(-(1.7 / 0.62) ** 2), 0)
         (above if s["fold"] > 0 else below)[rows] += np.expm1(amount / high)
-    spots, half = spread(lines, lambda line: 0.85 * line.wide)
+    spots, half = spread(lines, lambda line: 0.85 * line.broad)
     best, far = within_reach(points, spots, half.max() + 2.2 * size)
     near = 1 - rise(far - half[best], 1.2 * size, 2.2 * size)
     own, zone = np.zeros(n, bool), near > 0
@@ -713,29 +726,55 @@ def folded(clay, net, lines):
     order = rows[np.lexsort(np.floor(points[rows] / (4 * soft)).T)]
     for some in np.array_split(order, len(order) // 1500 + 1):
         close = ((spot > points[some].min(0) - 3 * soft) & (spot < points[some].max(0) + 3 * soft)).all(1)
-        weight = np.exp(-(gap(points[some], spot[close]) / (0.8 * soft)) ** 2) * (way[some] @ face[close].T > 0) + 1e-12
+        close = close if close.any() else slice(None)
+        far = (gap(points[some], spot[close]) / (0.8 * soft)) ** 2 + 1e6 * (way[some] @ face[close].T <= 0)
+        weight = np.exp(far.min(1, keepdims=True) - far)  # on coarse clay the nearest is far away, and it counts all the same
         lower[some] = weight @ level[close] / weight.sum(1)
     rises = (rises - SINKS * lower * near) * own
 
     # The other side of thin clay goes along, so a wall stays as thick as it is.
     other = np.flatnonzero(zone & ~own)
-    if len(other) and len(rows):
-        best, far = within_reach(points[other], points[rows], most)
-        best = rows[best]
+    if len(other) and len(faces):
+        used = np.unique(faces)
+        best, far = nearest(points[other], points[used], most / 3, most)
+        best = used[best]
         behind = (far < most) & ((ways[other] * way[best]).sum(1) < 0.5) & (((points[best] - points[other]) * way[best]).sum(1) > 0)
-        rises[other[behind]], way[other[behind]] = rises[best[behind]], way[best[behind]]
+        across = other[behind]
+        if len(across):
+            rises[across], way[across] = opposite(points, faces, best[behind], points[across], np.c_[rises, way])
+        moves = own.copy()
+        moves[across] = True
+        other = other[~moves[other] | (net.mean(~moves) > 0)[other]]  # the rest of it melts into what stays, but not where a wall is thinner than that
         for _ in range(6):
             rises[other] = net.mean(rises)[other]
         way[other] = unit(net.mean(way)[other])
     return rises[:, None] * way
 
 
+def opposite(points, faces, near, places, values):
+    """What the values come to on the clay straight across from some places, given the point of it nearest to each. The first value, and the others as a way."""
+    order = np.argsort(faces.ravel(), kind="stable")
+    count = np.bincount(faces.ravel(), minlength=len(points))
+    first, many = np.r_[0, count.cumsum()][near], count[near]
+    place = np.repeat(np.arange(len(near)), many)
+    face = faces[order[np.repeat(first - np.r_[0, many.cumsum()[:-1]], many) + np.arange(many.sum())] // 3]
+    spots, away = onto(points[face], places[place])
+    best = np.lexsort([away, place])[np.r_[0, many.cumsum()[:-1]]]
+    a, b, c = points[face[best]].transpose(1, 0, 2)
+    spot, whole = spots[best], facing(points, face[best])
+    size = np.maximum((whole ** 2).sum(1), 1e-300)
+    share = np.stack([(np.cross(c - b, spot - b) * whole).sum(1) / size, (np.cross(a - c, spot - c) * whole).sum(1) / size], 1)
+    share = np.clip(np.c_[share, 1 - share.sum(1)], 0, 1)
+    found = (share[:, :, None] * values[face[best]]).sum(1)
+    return found[:, 0], unit(found[:, 1:])
+
+
 def fold(clay, strokes, shape, most, say, land, freed):
-    """The clay with some folds and seams, how far each point moved, the shape each face belongs to if that was known, the line of each stroke and
-    what there is to say."""
-    lines, net, said = [], None, []
-    for s in strokes:
-        for flip in (False, True)[:1 + s["mirror"]]:
+    """The clay with some folds and seams, how far each point moved, the shape each face belongs to if that was known, the line of each stroke,
+    what there is to say, and which strokes have no place on the clay and why."""
+    lines, net, said, missed = [], None, [], []
+    for s, flip in [(s, flip) for s in strokes for flip in (False, True)[:1 + s["mirror"]]]:
+        try:
             line = Line(clay, s, flip, say, land)
             if line.far is not None:
                 low, high = (pick(line.spots[:, :3], 0) for pick in (np.min, np.max))
@@ -747,9 +786,13 @@ def fold(clay, strokes, shape, most, say, land, freed):
                 net = net or Net(clay)
                 line.follow(net, say)
             lines.append(line)
+        except Unreadable as e:
+            missed.append((s, e))
+    if not lines:
+        return clay, np.zeros_like(clay.points), shape, lines, said, missed
     folds, seams = ([line for line in lines if line.s["does"] == does] for does in ("fold", "seam"))
     usual = np.median([line.wide for line in folds]) if folds else 0
-    reach = [0.9 * line.wide + 1.4 * usual if line.s["does"] == "fold" else line.inside + 6 * line.wide + line.s["stitch"] for line in lines]
+    reach = [0.9 * line.broad + 1.4 * usual if line.s["does"] == "fold" else line.inside + 6 * line.wide + line.s["stitch"] for line in lines]
     small = 0.22 * min([line.wide for line in seams] or [usual / ACROSS])
     near, ids, held, piece = taken_out(clay, lines, reach)
     prepare(piece, folds, seams, small, held, most)
@@ -803,14 +846,15 @@ def fold(clay, strokes, shape, most, say, land, freed):
         named = np.full(len(begun), -1)
         named[own[:held]] = known[:held]
         shape = np.r_[shape[~near], named[own[faces[:, 0]]]] if (named[own] >= 0).all() else None
-    return made, by, shape, lines, said
+    return made, by, shape, lines, said, missed
 
 
 def prepare(clay, folds, seams, small, held, most):
     """Finer clay where a fold or seam goes, without thin triangles."""
-    spots, room = spread(folds + seams, lambda line: line.wide if line.s["does"] == "fold" else line.inside + 6 * line.wide)
+    spots, room = spread(folds + seams, lambda line: line.broad if line.s["does"] == "fold" else line.inside + 6 * line.wide)
     if folds:
-        paths, wides = spread(folds, lambda line: 0.75 * line.wide)
+        paths, wides = spread(folds, lambda line: 0.75 * line.broad)
+        grain = spread(folds, lambda line: 0.75 * line.broad, lambda line: line.wide / ACROSS)[1]
 
     def near(clay):
         best, far = within_reach(clay.points, spots, room.max())
@@ -822,7 +866,7 @@ def prepare(clay, folds, seams, small, held, most):
         if folds:
             for some in (long > wides.min(), long <= wides.min()):  # a long one can reach a fold from far away
                 best, far = within_reach(middle[some], paths, wides.max() + long[some].max(initial=0) / 2)
-                wanted[some] = np.where(far - long[some] / 2 * (long[some] > wides[best]) < wides[best], wides[best] / 0.75 / ACROSS, np.inf)
+                wanted[some] = np.where(far - long[some] / 2 * (long[some] > wides[best]) < wides[best], grain[best], np.inf)
         for line in seams:
             half, runs = line.wide / 2, [(line.line, 0, False)]
             if line.far is not None:
@@ -847,7 +891,7 @@ def even_out(clay, net, folds, seams):
     (a, b), long = net.edges.T, net.long
     grain = (np.bincount(a, long, net.count) + np.bincount(b, long, net.count)) / net.beside
     if folds:
-        spots, wide = spread(folds, lambda line: 0.7 * line.wide)
+        spots, wide = spread(folds, lambda line: 0.7 * line.broad)
         best, far = within_reach(points, spots, wide.max())
         touched[far < wide[best]] = 1
     for line in seams:

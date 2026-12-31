@@ -622,11 +622,14 @@ class Tube:
         hangs from there."""
         if self.asked is not None and (last := int(round(self.asked[0][-1]))) > begin:
             held, at, rows_ = self.half.copy(), self.asked[0], np.arange(len(self.line))
-            self.hang(begin if still is None else min(max(begin, still), last), last)
+            first = int(round(begin if still is None else min(max(begin, still), last)))
+            self.hang(first, last)
             self.half[last + 1:] = held[last + 1:]
-            a, b = (np.maximum(np.interp(rows_, at, asked), some) / own for asked, some, own in zip(self.asked[1:], spans(held), spans(self.half)))
-            between = (rows_ > at[0] - 1) & (rows_ < at[-1] + 1)
-            self.scaled(*(np.where(between, np.fmin(some, 1), 1) for some in (a, np.where(b == b, b, a))))
+            keeps, own = spans(held), spans(self.half)
+            above = [first] if first < at[0] else []  # from where it hangs it narrows down to the first of them
+            a, b = (np.interp(rows_, np.r_[above, at], np.r_[some[above], asked]) / has for asked, some, has in zip(self.asked[1:], keeps, own))
+            # Never narrower than it was, or it would step out right below the last of them.
+            self.scaled(*(np.fmin(np.fmax(some, was / has), 1) for some, was, has in zip((a, np.where(b == b, b, a)), keeps, own)))
             begin = last
         return self.hang(begin, end, flare)
 
@@ -704,7 +707,7 @@ class Cloth:
         self.boots = []  # the solid parts it is tucked into
         self.held, self.tucked, self.needed, self.arch = {}, False, None, None
         self.sized = said.get("size") is not None or bool(over)
-        self.over = over  # the sizes of what comes over it, less what that needs to lie on it
+        self.over = over  # the name and sizes of what comes over it, less what that needs to lie on it
         self.snug = None  # where sizes hold: heights, how far from them that is, and how much closer than usual the cloth lies there
         self.close = self.thick + 1.3 * CLEAR * self.m  # room where the cloth is gathered
         for some in under:
@@ -809,13 +812,17 @@ class Cloth:
     def slim(self, tube):
         """Give way to the sizes of what comes over it, and be nowhere smaller than what lies under it."""
         m, y, least = self.m, tube.line[:, 1], self.least_tube
-        rows_ = [given[given[:, 0].argsort()] for given in ([self.said["size"]] if self.said["size"] is not None else []) + list(self.over)]
+        rows_ = [given[given[:, 0].argsort()] for given in ([self.said["size"]] if self.said["size"] is not None else []) + [given for _, given in self.over]]
         for given in rows_[len(rows_) - len(self.over):]:
             past = np.maximum(np.maximum(given[0, 0] - y, y - given[-1, 0]), 0)
             most = [np.interp(y, given[:, 0], some) + SLOPES * past for some in given[:, 1:].T]
-            if self.said["size"] is not None:  # its own sizes hold where that one has none
+            if self.said["size"] is not None:  # its own sizes hold where that one has none, and it narrows from there
                 own = rows_[0]
-                most = [np.where((past > 0) & (y >= own[0, 0]) & (y <= own[-1, 0]), np.fmax(some, np.interp(y, own[:, 0], asked)), some) for some, asked in zip(most, own[:, 1:].T)]
+                off = np.maximum(np.maximum(own[0, 0] - y, y - own[-1, 0]), 0)
+                for k in range(2):
+                    keeps = np.interp(y, own[:, 0], own[:, k + 1]) - SLOPES * off
+                    keeps = np.where((off < tube.step) & (past > 2 * tube.step), keeps, np.minimum(keeps, most[k] + (1 - SLOPES) * np.maximum(past - 2 * tube.step, 0)))
+                    most[k] = np.where(past > 0, np.fmax(most[k], keeps), most[k])
             tube.scaled(*(np.fmin(some / own, 1) for some, own in zip(most, spans(tube.half))))
         away = np.minimum.reduce([np.maximum(np.maximum(given[0, 0] - y, y - given[-1, 0]), 0) for given in rows_])
         usual = least + self.thick + 1.3 * CLEAR * m
@@ -890,7 +897,8 @@ class Cloth:
                 small[called] = less, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}{self.why_small(tube, at, asked)}"
             if over > (0.003 * self.m if held else most):
                 size = [" x ".join(f"{some * 100:.3g}" for some in sizes[known_]) for sizes in (got, asked, least, np.array(self.across(self.every[0], tube, at, under=True)) if held else least)]
-                found[called] = over, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}" + f" (smallest fit over what is under it: {size[2]}; bare body: {size[3]})" * held
+                why = f" (smallest fit over what is under it: {size[2]}; bare body: {size[3]})" if held else self.beside_it(tube, at, asked, self.least())
+                found[called] = over, f"{('width', 'depth')[int(known_[1])]} " * bool(partly) + f"{size[0]} cm at {called} instead of {size[1]}{why}"
         worst = [text for _, text in sorted(found.values(), reverse=True)]
         said = [f'  Larger than asked in "size": {listed(worst, 3)}.'] if worst else []
         worst = [text for _, text in sorted(small.values(), reverse=True)]
@@ -905,6 +913,20 @@ class Cloth:
         ends = tube.line[i] + np.array([-half, half])[:, None] * tube.u[i]
         if half == half and self.off is not None and (self.grid.at(self.off, ends) > -0.002 * self.m).any():
             return " (an arm is in the way)"
+        for name, given in self.over:
+            given, y = given[given[:, 0].argsort()], tube.line[i, 1]
+            if any(np.interp(y, given[:, 0], some) + max(given[0, 0] - y, y - given[-1, 0], 0) < most for some, most in zip(given[:, 1:].T, asked)):
+                return f' (smaller "size" on {name} over it)'
+        return ""
+
+    def beside_it(self, tube, at, asked, least):
+        """What is under the cloth just above or below a size, and holds it out there too, if nothing at that height itself does."""
+        for off in range(1, int(0.04 / STEP) + 1):
+            for near in (at - off, at + off):
+                if 0 <= near <= len(tube.line) - 1:
+                    size, y = np.array(self.across(least, tube, near, under=True)), np.interp(near, np.arange(len(tube.line)), tube.line[:, 1])
+                    if (size > asked).any():
+                        return f" ({' x '.join(f'{some * 100:.3g}' for some in size[asked == asked])} cm is the smallest fit at {y / self.said['unit']:.3g})"
         return ""
 
     def miscounted(self):
@@ -1106,7 +1128,7 @@ class Cloth:
             away = np.maximum(np.maximum(low - y, y - high), 0) + 2 * np.maximum(np.abs(x - self.figure.x) - wide.max() - 0.01 * self.m, 0)  # not around an arm
             under = blurred(np.minimum.reduce([self.skin, *self.below]), 0.008 * self.m / self.grid.grain)
             close = under - self.close - 0.002 * self.m - 0.6 * away
-            self.level = both(self.level, close if self.said["size"] is None else np.minimum(close, self.kept_wide(trunk) - soft), soft)
+            self.level = both(self.level, close if self.said["size"] is None else np.minimum(close, self.kept_wide(trunk, 0.5) - soft), soft)
 
     def draw_in(self, trunk, limbs=()):
         """Where sizes hold, take back what rounding and raising the cloth have added to the trunk, but not where a sleeve begins."""
@@ -2097,7 +2119,7 @@ def over_it(later, body):
             low = other["hem"] if isinstance(other.get("hem"), float) else -np.inf
             rows_ = other["size"][(other["size"][:, 0] > low) & (other["size"][:, 0] < (upper(other, body) if other["kind"] in ("trousers", "skirt") else body.shoulder))]
             if len(rows_):
-                found.append(rows_ - (0, *[2 * ((other["thick"] or THICK * body.scale) + 1.3 * CLEAR * body.scale)] * 2))
+                found.append((other["name"], rows_ - (0, *[2 * ((other["thick"] or THICK * body.scale) + 1.3 * CLEAR * body.scale)] * 2)))
     return found
 
 
@@ -2129,12 +2151,19 @@ def trousers(cloth):
     cloth.form(seat.smooth(1), points, 6)
     seat.smooth(1)
     for tube, *_ in found:  # below the seat the legs begin as wide as it is, and narrow from there
-        k, i = int(round(seat.height(lower))), int(round(tube.height(lower)))
-        rim = seat.line[k] + seat.ring()[k][:, None] * (np.cos(TURNS)[:, None] * seat.u[k] + np.sin(TURNS)[:, None] * seat.v[k]) - tube.line[i]
-        side = np.sign(tube.line[i, 0] - body.x)
-        ways = np.cos(TURNS)[:, None] * tube.u[i] + np.sin(TURNS)[:, None] * tube.v[i]
-        more = np.maximum((rim[side * (rim[:, 0] + tube.line[i, 0] - body.x) > 0] @ ways.T).max(0) - tube.half[i], 0) * rise(side * ways[:, 0], -0.5, 0.2)
+        ring, side = seat.ring(), np.sign(tube.line[int(round(tube.height(lower))), 0] - body.x)
+
+        def wider(y):
+            """How much wider the seat is than this leg at a height, in every direction."""
+            k, i = int(round(seat.height(y))), int(round(tube.height(y)))
+            rim = seat.line[k] + ring[k][:, None] * (np.cos(TURNS)[:, None] * seat.u[k] + np.sin(TURNS)[:, None] * seat.v[k]) - tube.line[i]
+            ways = np.cos(TURNS)[:, None] * tube.u[i] + np.sin(TURNS)[:, None] * tube.v[i]
+            return np.maximum((rim[side * (rim[:, 0] + tube.line[i, 0] - body.x) > 0] @ ways.T).max(0) - tube.half[i], 0) * rise(side * ways[:, 0], -0.5, 0.2)
+        i, more = int(round(tube.height(lower))), wider(lower)
+        above = [np.minimum(more, wider(y)) for y in tube.line[:i, 1]] if said["size"] is not None else []  # where the seat is sized, a leg in it is no wider
         tube.half += more * (1 - rise(np.arange(len(tube.line)), i, i + 20))[:, None]
+        if len(above):
+            tube.half[:i] += above - more
     cloth.legs = [tube for tube, *_ in found]
     cloth.box([*found, (seat, 0, None)], low, top + 0.03 * m)
     fields = [tube.field(cloth.grid, max(begin, 0), soft=0.05) for tube, begin, _ in found]

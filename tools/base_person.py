@@ -34,9 +34,13 @@ Marking rules:
     even 2 mm off makes a calm face stern.
   - Trace "nose wing" along the crease from the top of the nostril's side, around its back, to its bottom: points alone
     flatten it.
-  - Trace "nostril" once around each opening where its whole edge shows, best from below (a level front view shows only a thin
-    slit): start at the end near the nose tip, go out along the wing, around the back, and along the middle to the start. Set
-    the picture's "angle" to match its tilt (e.g. [0, -40]).
+  - Trace "nostril" around each visible opening in every picture that shows it—level front, side and angled too (a picture
+    from below helps, but is not needed)—on the first fit, including Blockout (skipping it leaves openings ~2 mm too low and
+    hard to fix by hand later). Front: both; side: near one; angled: near one, plus far one only if the nose tip covers none
+    of its edge. Upper edge (most important): where the wing ends above the opening; lower edge: the rim where skin turns in,
+    not where shadow fades. Order: start near the nose tip, go out along the wing, around back, and back along the middle.
+    Trace "nose wing" too wherever its crease shows ("nose wing" sets width; "nostril" sets how high the opening sits). For a
+    picture from below, set "angle" to match its tilt (e.g. [0, -40]).
   - From below, place "chin bottom" and "jaw" where the chin turns under, not on the throat shadow.
   - Set "angle" on high/low views, plus lens for close photos (e.g. [0, -14, 0, 25]). A bent nose means wrong turn; one
     angled view alone leaves the profile guessed.
