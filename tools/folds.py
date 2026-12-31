@@ -385,7 +385,7 @@ def bulges(net, spots, wide):
 # Finer clay where one goes
 
 def finer(clay, size, most):
-    """Halve triangles until none is longer than `size` says for its middle, given how long it is."""
+    """Halve triangles until none is longer than `size` says for its middle, given how long it is. Stops and says no if that takes too many."""
     fresh = np.arange(len(clay.faces))
     while len(fresh):
         corners = clay.points[clay.faces[fresh]]
@@ -393,17 +393,18 @@ def finer(clay, size, most):
         wanted = np.zeros(len(clay.faces), bool)
         wanted[fresh] = long > size(corners.mean(1), long, unit(facing(clay.points, clay.faces[fresh])))
         if not wanted.any():
-            return
+            break
         side, edges = sides(clay.faces, len(clay.points))
         long = np.linalg.norm(np.subtract(*clay.points[edges].transpose(1, 0, 2)), axis=1)
         stay = len(clay.faces) - clay.split(side, edges, long, wanted, np.bincount(side.ravel()) > 1)
         fresh = np.arange(stay, len(clay.faces))
         if len(clay.faces) > most:
-            raise Unreadable(f"These folds and seams need more than {most:,} triangles. Make them wider or shorter.")
+            return False
         flat = fresh[thin_ones(clay, fresh)]
         if len(flat):  # halving a long narrow triangle again and again would make needles
             some = touching(clay, flat)
             clay.swap(np.isin(np.arange(len(clay.faces)), some[some >= stay]))
+    return True
 
 
 def thin_ones(clay, faces):
@@ -773,6 +774,9 @@ def fold(clay, strokes, shape, most, say, land, freed):
     """The clay with some folds and seams, how far each point moved, the shape each face belongs to if that was known, the line of each stroke,
     what there is to say, and which strokes have no place on the clay and why."""
     lines, net, said, missed = [], None, [], []
+
+    def too_fine(s):
+        return s, f"{s['where']} is too fine. With it, the folds and seams here need more than {most:,} triangles. Make it wider or shorter."
     for s, flip in [(s, flip) for s in strokes for flip in (False, True)[:1 + s["mirror"]]]:
         try:
             line = Line(clay, s, flip, say, land)
@@ -780,7 +784,9 @@ def fold(clay, strokes, shape, most, say, land, freed):
                 low, high = (pick(line.spots[:, :3], 0) for pick in (np.min, np.max))
                 room, count = max(line.inside, 2 * line.wide), len(clay.faces)
                 fine = Clay(clay.points, clay.faces, clay.shading)
-                finer(fine, lambda middle, long, way: np.where(((middle > low - room - long[:, None]) & (middle < high + room + long[:, None])).all(1), room, np.inf), most)
+                if not finer(fine, lambda middle, long, way: np.where(((middle > low - room - long[:, None]) & (middle < high + room + long[:, None])).all(1), room, np.inf), most):
+                    missed.append(too_fine(s))
+                    continue
                 if len(fine.faces) > count:  # an edge with few points has nothing to follow
                     clay, net, shape = fine, None, None
                 net = net or Net(clay)
@@ -795,7 +801,13 @@ def fold(clay, strokes, shape, most, say, land, freed):
     reach = [0.9 * line.broad + 1.4 * usual if line.s["does"] == "fold" else line.inside + 6 * line.wide + line.s["stitch"] for line in lines]
     small = 0.22 * min([line.wide for line in seams] or [usual / ACROSS])
     near, ids, held, piece = taken_out(clay, lines, reach)
-    prepare(piece, folds, seams, small, held, most)
+    need = prepare(piece, folds, seams, small, held, most)
+    if need is not None:  # without those that need the most, so what is wrong with the others is found too
+        order = np.argsort(-need)
+        count = 1 + np.flatnonzero(need.sum() - np.cumsum(need[order]) <= most)[0]
+        over = {id(s): s for s in ((folds + seams)[k].s for k in order[:count])}
+        *rest, missed = fold(clay, [s for s in strokes if id(s) not in over], shape, most, say, land, freed)
+        return *rest, missed + [too_fine(s) for s in over.values()]
     net, begun = Net(piece), piece.points.copy()
     even_out(piece, net, folds, seams)
     net = Net(piece)
@@ -850,8 +862,11 @@ def fold(clay, strokes, shape, most, say, land, freed):
 
 
 def prepare(clay, folds, seams, small, held, most):
-    """Finer clay where a fold or seam goes, without thin triangles."""
-    spots, room = spread(folds + seams, lambda line: line.broad if line.s["does"] == "fold" else line.inside + 6 * line.wide)
+    """Finer clay where a fold or seam goes, without thin triangles. If that takes too many, about how many each of them needs."""
+    def reach(line):
+        return line.broad if line.s["does"] == "fold" else line.inside + 6 * line.wide
+    spots, room = spread(folds + seams, reach)
+    owner = spread(folds + seams, reach, (folds + seams).index)[1].astype(int)
     if folds:
         paths, wides = spread(folds, lambda line: 0.75 * line.broad)
         grain = spread(folds, lambda line: 0.75 * line.broad, lambda line: line.wide / ACROSS)[1]
@@ -881,7 +896,13 @@ def prepare(clay, folds, seams, small, held, most):
                 aside = np.minimum(np.abs(far[here]), np.abs(np.abs(far[here]) - line.s["stitch"])) - long[here] / 2
                 wanted[here] = np.minimum(wanted[here], np.where(aside < 1.5 * half, 0.65, 1.2) * half)
         return wanted
-    finer(clay, size, most)
+    if not finer(clay, size, most):
+        some = clay.faces[::10]
+        corners = clay.points[some]
+        middle, long = corners.mean(1), np.linalg.norm(corners - np.roll(corners, 1, 1), axis=2).max(1)
+        need = 10 * np.maximum(long / size(middle, long, unit(facing(clay.points, some))), 1) ** 2
+        best, far = within_reach(middle, spots, room.max())
+        return np.bincount(owner[best], need * (far < np.inf), len(folds + seams))
     tidy(clay, near(clay), small, held, True)
 
 

@@ -34,13 +34,11 @@ Marking rules:
     even 2 mm off makes a calm face stern.
   - Trace "nose wing" along the crease from the top of the nostril's side, around its back, to its bottom: points alone
     flatten it.
-  - Trace "nostril" around each visible opening in every picture that shows it—level front, side and angled too (a picture
-    from below helps, but is not needed)—on the first fit, including Blockout (skipping it leaves openings ~2 mm too low and
-    hard to fix by hand later). Front: both; side: near one; angled: near one, plus far one only if the nose tip covers none
-    of its edge. Upper edge (most important): where the wing ends above the opening; lower edge: the rim where skin turns in,
-    not where shadow fades. Order: start near the nose tip, go out along the wing, around back, and back along the middle.
-    Trace "nose wing" too wherever its crease shows ("nose wing" sets width; "nostril" sets how high the opening sits). For a
-    picture from below, set "angle" to match its tilt (e.g. [0, -40]).
+  - Trace "nostril" on the first fit (Blockout too; skipping leaves openings ~2 mm low) in every picture showing it—front,
+    side or angled (below helps, not needed; set "angle", e.g. [0, -40]). Front: both; side: near; angled: near, plus far
+    if over half shows (follow the visible edge even if the tip hides its inner edge; skip slivers). Upper edge (key): where
+    the wing ends above it; lower: the rim where skin turns in, not shadow fade. Order: near nose tip, out along wing, around
+    back, back along middle. Trace "nose wing" too where its crease shows (wing sets width; nostril sets opening height).
   - From below, place "chin bottom" and "jaw" where the chin turns under, not on the throat shadow.
   - Set "angle" on high/low views, plus lens for close photos (e.g. [0, -14, 0, 25]). A bent nose means wrong turn; one
     angled view alone leaves the profile guessed.
@@ -91,6 +89,24 @@ def stored(who):
             other = np.r_[np.arange(middle), np.arange(len(half), 2 * len(half) - middle)]
             parts[name] = (np.concatenate([half, half[middle:] * FLIP]), np.concatenate([faces, other[faces][:, ::-1]]), *(np.r_[some, some[middle:]] for some in (hidden, along)))
         return parts, data[f"{who}_neck"]
+
+
+def quads(who, name):
+    """The quads that a part was made from, which run around the eyes, the mouth, every finger and every joint. They name its points, and then the few
+    more that come with them, inside the nostrils. Also which point each one on the left has for its mirror image."""
+    key, right = name.split()[0].lower(), name.endswith(" R")
+    with np.load(PEOPLE) as data:
+        half, middle, rows = len(data[f"{who}_{key}_points"]), int(data[f"{key}_middle"]), np.cumsum(data[f"{key}_quads"], 0)
+        more = np.cumsum(data[f"{who}_{key}_inner"], 0) * STEP if f"{who}_{key}_inner" in data else np.empty((0, 3))
+    if not middle:
+        return rows[:, [0, 3, 2, 1]] if right else rows, more, np.arange(half)
+    whole = 2 * half - middle
+    left = np.where(rows < half, rows, rows - half + whole)
+    other = np.r_[np.arange(middle), np.arange(half, whole), whole + len(more) + np.arange(len(more))]
+    turned = other[rows][:, [0, 3, 2, 1]]
+    three = rows[:, 0] == rows[:, 3]  # one with three sides names its first point again at the end
+    turned[three] = other[rows[three]][:, [0, 2, 1, 0]]
+    return np.concatenate([left, turned]), np.concatenate([more, more * FLIP]), other
 
 
 def sized(parts, neck, height):

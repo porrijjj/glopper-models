@@ -4,7 +4,7 @@
   "name": "Models",
   "version": "0.2.0",
   "about": "Make, revise or review 3D game assets in stages, with visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model.",
-  "needs": [{ "id": "glopper", "version": "0.1.0-beta.7" }],
+  "needs": [{ "id": "glopper", "version": "0.1.0-beta.8" }],
   "guides": [
     { "id": "start", "name": "3D models", "about": "When you start any 3D model task: how to set up the asset, attach files, validate and review. Read this first.", "file": "guides/start.md" },
     { "id": "references", "name": "References", "about": "When you gather, match or review references for a 3D model.", "file": "guides/references.md" },
@@ -612,7 +612,7 @@
     {
       "id": "fit-to-marks",
       "name": "Fit to marks",
-      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or in Refinement for small fixes without losing detail; it cannot add new parts, and a single straight-on picture leaves depth unchanged.",
+      "use": "Bends a finished base model of the same kind (head, hand, animal, boot) to fit reference pictures from marked points, lines and outlines, finding each camera on its own. Use it in Blockout to set overall proportions in one step before shaping by hand, or with --only to adjust one small feature (such as nostrils, eyelids or lips) on finished clay in Blockout or Refinement while holding the rest unchanged; a full fit moves the whole model, it cannot add new parts, and a single straight-on picture leaves depth unchanged.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks marks.json --out NEW.glb --show fit.png",
@@ -622,6 +622,19 @@
         { "path": "explained/fit-with-and-without-outline.png", "name": "With and without an outline" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/fit_to_marks.py"]
+    },
+    {
+      "id": "mesh-from-loops",
+      "name": "Mesh from loops",
+      "use": "Lays good edge loops from a fitted Blockout base person, a base woman or man, or a quad OBJ onto refined clay and spends triangles where the shape needs them up to your budget (coarse under hair or clothes, optionally removing mesh behind parts like eyes). Use it in Game mesh for faces, hands, bodies and animals (with a quad mesh of that animal) instead of rebuilding loops by hand; check deep nostrils carved after Blockout, shallow nails and open ends where parts join.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "args": "CLAY.glb --part Head --loops BLOCKOUT.glb --triangles 36000 --out HeadMesh.glb --show mesh.png",
+      "files": [
+        { "path": "explained/mesh-from-loops.md", "name": "How it works" },
+        { "path": "explained/mesh-from-loops.png", "name": "With and without loops" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/mesh_from_loops.py"]
     },
     {
       "id": "clay-brush",

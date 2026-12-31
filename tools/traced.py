@@ -19,6 +19,8 @@ STEEP = 1                    # sideways for each step along: an edge that leaves
 LEAP = 0.08                  # of an outline's size: an edge that starts this much further off than the one beside it is another edge, such as that of a neck under a jaw
 OFF = 0.01                   # of the span of the marks: careful marks can be this far off
 ENOUGH = 1 / 3               # of an outline: with an edge of the clay near less of it, the line is no outline
+SHORT = 0.9                  # of the clay's line: a traced one shorter than this shows only a part of it. Left as whole, it bends the clay even with 85% of the line traced
+AGREE = 0.15                 # of the clay's line: how far the length of such a part can differ from where its ends lie
 BACK = 1.5                   # times as long as in the picture: a line on the clay that runs back and forth
 STRETCHES = 3
 WHERE = ("upper left", "top", "upper right"), ("left", "middle", "right"), ("lower left", "bottom", "lower right")
@@ -141,15 +143,28 @@ def against(depth, line, span, each):
     return Miss(spots, out, calm, float(np.sqrt(np.nanmean(off ** 2))) if np.isfinite(off).any() else 0, step)
 
 
+def shown_part(line, other):
+    """Which places of the clay's line, seen in the picture, the traced one shows: all of them, or a stretch if it is clearly shorter and both of its ends lie
+    beside one that long. A closed line is always whole, as nothing says where a part of it starts."""
+    gone, long = np.r_[0, np.cumsum(np.linalg.norm(np.diff(other, axis=0), axis=1))], np.linalg.norm(np.diff(line, axis=0), axis=1).sum()
+    if long < SHORT * gone[-1] and np.linalg.norm(other[0] - other[-1]) > CLOSE * gone[-1]:
+        first, last = (np.linalg.norm(other - end, axis=1).argmin() for end in (line[0], line[-1]))
+        if first < last and abs(gone[last] - gone[first] - long) < AGREE * gone[-1]:
+            return slice(first, last + 1)
+    return slice(None)
+
+
 def across(line, other):
-    """The same for two lines that show one thing, such as a seam traced on the picture and on the clay. They start and end at the same places, so only how
-    far the other lies to the side counts. None if the other runs back and forth, as a line does that has slipped into a fold."""
+    """The same for two lines that show one thing, such as a seam traced on the picture and on the clay. They start and end at the same places, or the traced
+    one shows a stretch of the other, so only how far the other lies to the side counts. None if the other runs back and forth, as a line does that has slipped
+    into a fold."""
+    if np.linalg.norm(other[0] - line[0]) + np.linalg.norm(other[-1] - line[-1]) > np.linalg.norm(other[-1] - line[0]) + np.linalg.norm(other[0] - line[-1]):
+        other = other[::-1]
+    other = other[shown_part(line, other)]
     long = [np.linalg.norm(np.diff(some, axis=0), axis=1).sum() for some in (line, even(other, 25))]
     if long[1] > BACK * long[0]:
         return None
     spots = even(line, 101)
-    if np.linalg.norm(other[0] - line[0]) + np.linalg.norm(other[-1] - line[-1]) > np.linalg.norm(other[-1] - line[0]) + np.linalg.norm(other[0] - line[-1]):
-        other = other[::-1]
     out, step = ways_across(spots), np.linalg.norm(np.diff(line, axis=0), axis=1).sum() / 100
     return Miss(spots, out, ((even(other, 101) - spots) * out).sum(1), 0, step)
 

@@ -731,7 +731,7 @@ def outputs(args, poses, ranges, more):
             raise Unreadable(f"{other} and {what} would both be saved as {path.name}. Rename one.")
     if others := [path.name for path in stills.values() if path.exists() and not (path.is_file() and is_ours(path))]:
         one = len(others) == 1
-        raise Unreadable(f"Will not overwrite {listed(others)}: {'it was' if one else 'they were'} not saved by an earlier run with --stills, or {'was' if one else 'were'} changed since. "
+        raise Unreadable(f"Will not overwrite {listed(others)}: {'it was' if one else 'they were'} not saved by this version with --stills, or {'was' if one else 'were'} changed since. "
                          "Choose a different --stills folder.")
     will_save(args, *(page for _, page in pages), maybe=re.escape(SUGGESTED) if more else None)
     return [page for _, page in pages], stills

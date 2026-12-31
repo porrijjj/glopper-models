@@ -2,6 +2,7 @@
 import json
 from collections import Counter
 from dataclasses import replace
+from functools import lru_cache
 from itertools import product
 from pathlib import Path
 
@@ -186,6 +187,12 @@ def followed(names, at, then, parts, model):
     return found, changed, gone
 
 
+@lru_cache(1)
+def marked_on(file, changed):
+    """The earlier model of the marks, read once for all their pictures unless it has `changed`."""
+    return read([file])
+
+
 def places_of(path, marks, names, parts, absent=None, trail=None, again=None):
     """Where the points of these names are on the model. Those marked on an earlier model, "model" in the marks, stay on the same spot of the same
     triangle, wherever that is now. One read off a sheet of this model as it is now is right where the sheet shows it. A saved part of that model lacks
@@ -194,7 +201,7 @@ def places_of(path, marks, names, parts, absent=None, trail=None, again=None):
     folder = path.parent
     if "model" not in marks:
         return {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names}
-    then = read([folder / marks["model"]])
+    then = marked_on(file := folder / marks["model"], file.exists() and file.stat().st_mtime_ns)
     here = {name: read_point(f'"{name}" on the model', marks["points"][name], folder, parts) for name in names if shows_only(marks["points"][name], folder, parts, then)}
     if here and again is not None:
         again |= {name: there for name, (there, *_) in followed(list(here), np.array(list(here.values())), parts, then, marks["model"])[0].items()}
@@ -240,8 +247,8 @@ def drawn(parts, paths, few, mark):
 
 
 def every_part(args, parts):
-    """The marks lie on the whole model. --only decides just what is drawn."""
-    return read(args.models) if getattr(args, "only", None) else parts
+    """The marks lie on the whole model. --only decides just what is drawn. It was read with them, as reading a large one again takes long and much memory."""
+    return parts[0].file.model if getattr(args, "only", None) else parts
 
 
 def read_pair(path, marks, given, parts, wide):

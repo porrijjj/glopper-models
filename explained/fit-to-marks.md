@@ -46,6 +46,12 @@ A dot off by a pixel or two will not make a face lopsided: a mirrored model stay
 
 A ball in a socket should stay round while the clay around it bends. Name that part and it moves in one piece, with the surrounding clay fitted back onto it. Parts inside each other, like an eyeball and its iris, move together as one.
 
+## Changing just one feature
+
+Normally every mark in the file pulls, so a fit moves the whole model. To reshape just one small feature on finished clay—such as nostrils, eyelids or lips—name only those points or lines. Only that feature and the clay close around it move (the tool says how far the change reaches), while the rest of the clay and every other part stay exactly where they were. Points on a named line move with it, and on a mirrored model the other side moves too.
+
+Keep the rest of your marks in the file so the tool can still find the cameras and see where the feature belongs, with at least some marks right beside it (without nearby marks, a traced line changes shape while its middle stays put). Clay resting on another part, such as an eyelid on its eyeball, slides along it—check contacts afterward when editing eyelids or lips. This mode is for small features (on a big form like a jaw line it can square off nearby areas, so look from all sides) and cannot be combined with holding rigid parts, fixing two-point distance, or untangling crossings.
+
 ## What is left for you
 
 A pin nobody placed holds nothing. If the chin moves forward and nothing marks the throat, the throat gets pulled along. The tool names any unmarked spot that moved far, so you know where another dot or a longer outline helps.

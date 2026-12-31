@@ -120,7 +120,7 @@ Any later change to a picture or to `notes.md` marks every Done Blockout (and th
 
 ## Review references
 
-Start with `--fresh` (`start.md`), read the user's request, and open all attached pictures before reading `notes.md` or running `glopper show` without `--fresh`. Confirm `references-agree` and `generated-pictures-hold-up` (`glopper validation ID`):
+Run `glopper show NAME --stage reference` (`start.md`), read the user's request, and open all attached pictures before reading `notes.md` or running `--all`. Confirm `references-agree` and `generated-pictures-hold-up` (`glopper validation ID`):
 
 - Do the pictures show what the user asked for (section 1)? A self-consistent set missing the request needs changes.
 - Does the chosen **Reference set** fit the **Construction** pictures governing whole-asset proportions, are they saved files (never links), and do they meet that set's rules?
