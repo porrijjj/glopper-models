@@ -11,7 +11,7 @@ Games do not draw hairs one by one. Instead they layer narrow strips painted wit
 
 ![The same head from front and back with short straight hair with a parting, short wavy hair with two drawn forehead locks, and hair tied into a ponytail with a band.](hair-cards-kinds.png)
 
-You can also save a plain-clay copy without color or texture for Game mesh, and a sheet comparing the cards beside your reference pictures.
+You can also save a plain-clay copy without color or texture for Game mesh, and a sheet comparing the cards beside your reference pictures. While tuning drawn locks, you can run a quick look instead: it draws a rough picture of only the drawn locks on the dark inner layer in about half a minute (or all hair if none is drawn), from chosen angles or a close-up area. It saves no model and checks no holes, so run the full tool once the locks sit right.
 
 ## What it tells you
 

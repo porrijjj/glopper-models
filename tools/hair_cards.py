@@ -1,6 +1,7 @@
 """Lay hair cards over closed hair clay, with one matte strand texture and a dark inner layer.
 
 glopper tool hair-cards HEAD.glb HAIR.glb CARDS.json --out CARDS.glb --show cards.png [--marks marks.json] [--bare BARE.glb] [--curves CURVES.json]
+glopper tool hair-cards HEAD.glb HAIR.glb CARDS.json --quick look.png [--marks marks.json] [--angle YAW ELEVATION] [--around X Y Z HEIGHT]
 
 HEAD.glb is the head; HAIR.glb is closed hair clay (neither is modified). Clay sets only overall shape and hairline; style
 locks (forelock, big curls, tail) come from "curls" or "tail". Cards in --out are matte (shine comes from the game engine).
@@ -45,11 +46,15 @@ Keys in CARDS.json:
   seed     Whole number >= 0; a new seed rearranges all cards (default: 1).
 
 Options:
-  --out     Required. Textured cards with dark inner layer (.glb).
+  --out     Textured cards with dark inner layer (.glb). Required unless using --quick.
   --marks   Marks file with cameras for picture pixels.
   --show    Reference pictures beside cards from same camera, then all sides (.png).
   --bare    Plain-clay cards without texture/colors (.glb, different name from --out).
   --curves  Root-to-tip centerline, width, layer and drawn "lock" name (with " (mirrored side)" on copies) per card (.json).
+  --quick   Fast rough preview (.png, ~30 s) of only the drawn curls on the dark inner layer—or all hair if none is drawn—to
+            check a curl's place and bend. Saves no model and checks no holes; run with --out for finished hair.
+  --angle   With --quick only: YAW ELEVATION (repeatable; default: front right, front left, behind; yaw 90 is model's left).
+  --around  With --quick only: close-up centered on X Y Z, HEIGHT meters tall.
 
 Warnings (file saves; bare spots are auto-filled—bald spots, shaved sides, partings stay bare—so only leftovers warn; small
 gaps right beside an ear can stay open unreported, so look there. Look-through/bare-skin: <= 6 spots with place, area, angle;
@@ -74,6 +79,7 @@ from hold_back import THREADS  # before NumPy
 
 import io
 import json
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -92,7 +98,7 @@ from hair_curves import PLACES, STEP, Coat, Drift, Locks, Luck, backed, beneath,
 from hair_mass import Eyes, Grid, blurred, nearest, place, read_flow, read_path, rise
 from hair_strands import KINDS, TILES, paint_strands
 from model import Part, Unreadable, facing, joined, many, named, read, unit
-from picture import SMOOTH, VIEWS, Camera, fragments, in_rows, length, on_paper, options, page, save_sheet, seen, start
+from picture import SMOOTH, VIEWS, Camera, close, fragments, frame, in_rows, length, on_paper, options, page, save_sheet, seen, start
 from textured_views import Piece, draw_views, lights
 from textures import surfaces, to_light
 from traced import smooth
@@ -128,6 +134,7 @@ ALONGSIDE = 0.7            # how much a card has to be in line with a lock to ru
 SAID = 6                   # places named in one message
 AROUND = [(yaw, 5) for yaw in range(0, 360, 45)] + [(yaw, 50) for yaw in (0, 120, 240)]  # where holes are looked for from
 SHOWN = [("front", 0, 0), ("right", -90, 0), ("left", 90, 0), ("back", 180, 0), ("high behind", 150, 30)]
+GLANCE, WIDE = [(-35, 20), (35, 20), (180, 20)], 694  # a quick look: from where, and how many pixels
 
 
 # What the source says
@@ -716,10 +723,16 @@ def sheet(head, cards, coat, views, notes, title):
 
 def hair_cards(args):
     begun = time.perf_counter()
-    for path, end in ((args.out, ".glb"), (args.bare, ".glb"), (args.curves, ".json"), (args.show, ".png")):
+    if args.quick and (args.out or args.bare or args.curves or args.show):
+        raise Unreadable("--quick only draws a picture. Leave out --out, --bare, --curves and --show.")
+    if not args.quick and (args.angle or args.around):
+        raise Unreadable("--angle and --around only work with --quick.")
+    if not args.quick and not args.out:
+        raise Unreadable("Pass --out CARDS.glb to save the hair cards, or --quick look.png for a quick preview.")
+    for path, end in ((args.out, ".glb"), (args.bare, ".glb"), (args.curves, ".json"), (args.show, ".png"), (args.quick, ".png")):
         if path and path.suffix.lower() != end:
             raise Unreadable(f"{path.name} must end in {end}.")
-    if len({path.resolve() for path in (args.out, args.bare) if path}) < bool(args.bare) + 1:
+    if args.bare and args.bare.resolve() == args.out.resolve():
         raise Unreadable("--out and --bare need different names.")
     said = load(args.source)
     parts = read([args.model])
@@ -759,9 +772,9 @@ def hair_cards(args):
     if said["grows"]:
         line = smooth(eyes.land(said["grows"][0], [skin], skin.title))
         starts.append((np.concatenate([line, line * flip]) if said["grows"][1] else line, flow["sweep"]))
-    strokes = []
-    for places, mirror in said["strokes"]:
-        line = curve(np.c_[land(places)], STEP * coat.k)
+    strokes, spots = [], land(sum((places for places, _ in said["strokes"]), []))  # all at once, which is much faster
+    for (places, mirror), own in zip(said["strokes"], np.split(spots, np.cumsum([len(places) for places, _ in said["strokes"]])[:-1])):
+        line = curve(np.c_[own], STEP * coat.k)
         strokes += [(line * side, 0.006 * coat.k) for side in (1, flip)[:1 + mirror]]
     gather = land(flow["gather"]) if flow["gather"] else None
     coat.comb(starts, gather, strokes)
@@ -777,7 +790,7 @@ def hair_cards(args):
         some = together([made.take(hangs), off_ears(coat, made.take(~hangs), True), off_ears(coat, hairline(coat, said["seed"]))])
     else:
         curls, under = draw_curls(coat, eyes, said)
-        some = together([curls, tint(coat, off_ears(coat, loose(coat, said, said["seed"], curls)), curls)])
+        some = curls if args.quick and len(curls) else together([curls, tint(coat, off_ears(coat, loose(coat, said, said["seed"], curls)), curls)])
     if not len(some):
         raise Unreadable("No card fits on this hair clay; it may be too thin. Make the clay thicker and run again.")
 
@@ -788,26 +801,21 @@ def hair_cards(args):
     p, n, f, color, uv = inside(coat, said["color"], some.take(some.drawn >= 0))
     if len(f):
         cards = added(cards, p, n, f, color, uv)
+    if args.quick:
+        return glance(args, said, coat, parts, some, cards, folded, picture, spot, begun)
     around = Around(coat, parts, body[0], picture, under[:, :3], under[:, 3:], TIPS if gather is None else THINS)  # the fine hairs around tied hair are meant to let skin through
     around.add(cards)
     some, cards, found = filled(coat, around, some, cards, said)
-    fine = np.r_[some.layer == "edge", False][cards["lock"]]
-    cards["colors"] = cards["colors"] * (shade(coat, cards) ** np.where(fine, 0.35, 1))[:, None]
-    if said["band"] is not None:
-        cards = added(cards, *ring(*tail_start(said["tail"]), coat.k), said["band"], spot)
-    cards = with_tangents(cards)
+    cards = finished(coat, said, some, cards, spot)
     write(args.out, cards, picture)
     if args.bare:
         write(args.bare, cards)
-    whose = lambda n, what="name": said["curls"][n // 2][what] + " (mirrored side)" * (n % 2)
     if args.curves:
-        save(args.curves, json.dumps({"unit": "m", "order": "root to tip", "curves": [{"layer": str(some.layer[i]), **({"lock": whose(some.drawn[i], "title")} if some.drawn[i] >= 0 else {}), "wide": round(float(some.wide[i]), 5), "points": np.round(some.path[i], 5).tolist()} for i in range(len(some))]}).encode())
+        save(args.curves, json.dumps({"unit": "m", "order": "root to tip", "curves": [{"layer": str(some.layer[i]), **({"lock": whose(said, some.drawn[i], "title")} if some.drawn[i] >= 0 else {}), "wide": round(float(some.wide[i]), 5), "points": np.round(some.path[i], 5).tolist()} for i in range(len(some))]}).encode())
 
     done = read([args.out])
     title = f"{args.out.name}: {many(len(some), 'card')}, {many(len(cards['faces']), 'triangle')}, {len(cards['points']):,} vertices"
-    name = lambda rows: ": " * bool(who := sorted({whose(n) for n in some.drawn[rows] if n >= 0})) + ", ".join(who)
-    if len(folded):
-        notes.append(f'Cards fold over themselves: {len(folded)}, e.g. at {place(some.path[folded[0], PLACES // 2])}{name(folded)}. Widen the bend on that curl or lower its "wide".')
+    notes += folds(said, some, folded)
     found = apart(found, coat.k)
     other = " Draw a curl over the spot." if gather is None else ""
     for kind, words, fix in ((0, "You can look through the hair", " Lay any lifted curl closer to the hair or draw another curl behind it." if len(under) else other),
@@ -815,18 +823,71 @@ def hair_cards(args):
         if mine := [one for one in found if one[1] == kind]:
             where = "; ".join(f"{place(spot)} ({area * 1e6:.0f} mm², from {angle[0]}°, {angle[1]}° up)" for area, _, spot, angle, _ in mine[:SAID])
             notes.append(f"{words} at {many(len(mine), 'place')}: {where}{' and more' if len(mine) > SAID else ''}.{fix}")
+    notes += misplaced(coat, said, some, cards)
+    if args.show:
+        save_sheet(sheet(parts, done, coat, views, notes, title + "."), args.show)
+    return "\n".join([f"{title}, in {time.perf_counter() - begun:.0f} s.", *notes])
+
+
+def finished(coat, said, some, cards, spot):
+    """With the shadow of other hair, the band and what a picture of bumps needs. Shadow counts less on single hairs."""
+    fine = np.r_[some.layer == "edge", False][cards["lock"]]
+    cards["colors"] = cards["colors"] * (shade(coat, cards) ** np.where(fine, 0.35, 1))[:, None]
+    if said["band"] is not None:
+        cards = added(cards, *ring(*tail_start(said["tail"]), coat.k), said["band"], spot)
+    return with_tangents(cards)
+
+
+def glance(args, said, coat, parts, some, cards, folded, picture, spot, begun):
+    """A quick picture of the drawn locks on the dark layer, or of all hair where none is drawn. No holes are looked for and no model is saved."""
+    cards = finished(coat, said, some, cards, spot)
+    views = [tuple(a) for a in args.angle] or GLANCE
+    with tempfile.TemporaryDirectory() as held:
+        file = Path(held) / "cards.glb"
+        write(file, cards, picture)
+        hair = read([file])
+        if args.around:
+            point, tall, _ = close([*hair, *parts], args.around)
+            cameras, size = [Camera(*v, point, tall) for v in views], (WIDE, WIDE)
+        else:
+            cameras, size = frame(hair, views, WIDE)
+        drawn = draw_views([(surfaces([*parts, *hair]), camera, size, 1) for camera in cameras], lights(None)[:1])
+    locks_ = len(np.unique(some.drawn[some.drawn >= 0]))
+    what = f"only the {many(locks_, 'drawn lock')}" if locks_ else "all hair, with no locks drawn"
+    title = f"Quick look—{what}, not the finished hair"
+    notes = ["No holes were checked and no model was saved.", *folds(said, some, folded), *misplaced(coat, said, some, cards)]
+    save_sheet(page("Hair cards, quick look", [title + ".", *notes], in_rows([(tiles[0], camera.label) for tiles, camera in zip(drawn, cameras)], 2)), args.quick)
+    return "\n".join([f"{args.quick.name}: {title}, in {time.perf_counter() - begun:.0f} s.", *notes])
+
+
+def whose(said, n, what="name"):
+    """The name of the curl a card belongs to."""
+    return said["curls"][n // 2][what] + " (mirrored side)" * (n % 2)
+
+
+def names(said, some, rows):
+    return ": " * bool(who := sorted({whose(said, n) for n in some.drawn[rows] if n >= 0})) + ", ".join(who)
+
+
+def folds(said, some, folded):
+    if not len(folded):
+        return []
+    return [f'Cards fold over themselves: {len(folded)}, e.g. at {place(some.path[folded[0], PLACES // 2])}{names(said, some, folded)}. Widen the bend on that curl or lower its "wide".']
+
+
+def misplaced(coat, said, some, cards):
+    """What to say about cards over an ear or the face, and those that start in the open."""
+    notes = []
     free = np.array([one["free"] for one in said["curls"] for _ in range(2)] + [False])
     for (some_, spots), words in zip(on_face(coat, some, cards), ("an ear", "bare skin away from the hair")):
         meant = free[some.drawn[some_]]
         if len(some_ := some_[~meant]):
-            notes.append(f'Cards over {words}: {len(some_)}, e.g. at {place(spots[~meant][0])}{name(some_)}. Move the curl away or set "free": true if it should hang there.')
+            notes.append(f'Cards over {words}: {len(some_)}, e.g. at {place(spots[~meant][0])}{names(said, some, some_)}. Move the curl away or set "free": true if it should hang there.')
     in_open = rooted(coat, some)
     for loose_, words, fix in ((in_open[some.drawn[in_open] >= 0], "Drawn curls", "Start that curl deeper inside the hair."), (in_open[some.drawn[in_open] < 0], "Cards the tool laid by itself", "Smooth the hair clay at that spot.")):
         if len(loose_):
-            notes.append(f"{words} start in the open: {many(len(loose_), 'card')}, e.g. at {place(some.path[loose_[0], 0])}{name(loose_)}. {fix}")
-    if args.show:
-        save_sheet(sheet(parts, done, coat, views, notes, title + "."), args.show)
-    return "\n".join([f"{title}, in {time.perf_counter() - begun:.0f} s.", *notes])
+            notes.append(f"{words} start in the open: {many(len(loose_), 'card')}, e.g. at {place(some.path[loose_[0], 0])}{names(said, some, loose_)}. {fix}")
+    return notes
 
 
 def told_apart(one, other):
@@ -871,8 +932,11 @@ if __name__ == "__main__":
     ap.add_argument("hair", type=Path, metavar="HAIR.glb")
     ap.add_argument("source", type=Path, metavar="CARDS.json")
     ap.add_argument("--marks", type=Path, metavar="MARKS.json")
-    ap.add_argument("--out", type=Path, required=True, metavar="CARDS.glb")
+    ap.add_argument("--out", type=Path, metavar="CARDS.glb")
     ap.add_argument("--bare", type=Path, metavar="BARE.glb")
     ap.add_argument("--curves", type=Path, metavar="CURVES.json")
     ap.add_argument("--show", type=Path, metavar="PICTURE.png")
-    start(hair_cards, ap, ("out", "show", "bare", "curves"))
+    ap.add_argument("--quick", type=Path, metavar="PICTURE.png")
+    ap.add_argument("--angle", type=float, nargs=2, action="append", default=[], metavar=("YAW", "ELEVATION"))
+    ap.add_argument("--around", type=float, nargs=4, metavar=("X", "Y", "Z", "HEIGHT"))
+    start(hair_cards, ap, ("out", "show", "bare", "curves", "quick"))

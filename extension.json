@@ -400,7 +400,7 @@
     {
       "id": "bends-and-moves",
       "name": "Bends and moves",
-      "proves": "Every joint reaches the end of its stated range in each direction, alone and together with others, in the maker's poses and in those the reviewer adds for the gaps. Whatever bends keeps its thickness without pinching, folding through itself or opening, and whatever turns does so without jamming, cutting into a neighbor or uncovering a hole. In Rigging, this holds on the real skeleton. If nothing bends or turns, the result says so.",
+      "proves": "Every joint reaches the end of its stated range in each direction, alone and combined, in the maker's poses and those the reviewer adds for gaps. In Game mesh, this proves the mesh itself can bend and turn—enough points, right loop flow, and nothing colliding or uncovering a hole under a good bend; flaws caused only by temporary bending (weights, joint order, missing corrections) pass with a Rigging note. In Rigging, every pose must hold on the real skeleton without pinching, folding through itself, jamming, cutting into a neighbor or uncovering a hole. If nothing bends or turns, the result says so.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "on": ["whole", "part"],

@@ -17,6 +17,7 @@ FAR = [(30, 5, 5), (10, 6, 3.3), (3, 6, 2.5), (1, 6, 1.6), (0.3, 5, 1.3)]
 CLOSE = [(3, 4, 1.3), (1, 4, 1), (0.3, 3, 0.7)]
 FINER = [[(1, 3, 1), (0.3, 3, 0.7), (0.1, 3, 0.5)], [(0.3, 2, 0.33), (0.1, 2, 0.33), (0.03, 2, 0.25)]]
 LAST = 0.1  # the same for the finest quads, which only go straight to the clay
+UNITS = 1, 0.01, 0.001  # a mesh can already lie where the clay is, in meters, centimeters or millimeters
 WIDE = 3    # how far around a mark the mesh goes along with it
 
 
@@ -224,11 +225,11 @@ class Loops:
         return now
 
     def lined_up(self, clay, turn=True, rounds=30):
-        """The first points moved onto the clay whole, also turned and resized if they can `turn`."""
+        """How the first points move onto the clay whole, also turned and resized if they can `turn`: what to multiply them with, and what to add."""
         net = self.nets[0]
         size = np.ptp(clay.points, 0).max() / np.ptp(net.points, 0).max() if turn else 1
         middle = [(some.min(0) + some.max(0)) / 2 for some in (net.points, clay.points)]
-        tries = [(np.eye(3) * size, middle[1] - size * middle[0]), (np.eye(3), np.zeros(3))]
+        tries = [(np.eye(3) * size, middle[1] - size * middle[0]), *((np.eye(3) * unit, np.zeros(3)) for unit in (UNITS if turn else (1,)))]
 
         def off(move):
             now = net.points @ move[0].T + move[1]
@@ -249,9 +250,9 @@ class Loops:
             else:
                 by = np.eye(3)
             before, move = now, (by, b.mean(0) - by @ a.mean(0))
-            if np.abs(net.points @ by.T + move[1] - before).max() < 0.02 * self.side:
+            if np.abs(net.points @ by.T + move[1] - before).max() < 0.02 * self.side * np.cbrt(np.linalg.det(by)):
                 break
-        return off(move)[0]
+        return move
 
 
 def off_patch(places, corners):

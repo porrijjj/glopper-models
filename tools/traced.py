@@ -191,6 +191,11 @@ def untraced(parts, camera, size, misses):
 def lines_on_model(path, marks, parts, names=None):
     """The lines marked on the model, "lines" beside "points" in the marks file: a smooth line of places for each name, or for only these. Those on
     parts that this model does not have are left out."""
+    return {name: smooth(line) for name, line in marked_lines(path, marks, parts, names).items()}
+
+
+def marked_lines(path, marks, parts, names=None):
+    """The same with only the places that were marked."""
     lines = marks.get("lines") or {}
     if not isinstance(lines, dict) or not all(isinstance(line, list) and len(line) > 1 for line in lines.values()):
         raise Unreadable('"lines" beside "points" must map each line name to two or more places on the model.')
@@ -198,7 +203,7 @@ def lines_on_model(path, marks, parts, names=None):
     spots = {name: [f"{name}, place {i}" for i in range(1, len(line) + 1)] for name, line in lines.items()}
     every = {spot: at for name, line in lines.items() for spot, at in zip(spots[name], line)}
     there = places_of(path, {**marks, "points": every}, list(every), parts, {})
-    return {name: smooth([there[spot] for spot in some]) for name, some in spots.items() if all(spot in there for spot in some)}
+    return {name: [there[spot] for spot in some] for name, some in spots.items() if all(spot in there for spot in some)}
 
 
 def where(pixel, low, high):

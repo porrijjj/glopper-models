@@ -44,10 +44,12 @@ together (e.g. eyeball and iris) so they move as one.
 
 With --only MARK, just those points or lines and the clay close around them move (output prints the reach); all other clay
 and parts stay exactly where they were. Keep the other marks in the file—they give cameras and place the feature, so mark
-something right beside it (with nothing marked nearby, a traced line reshapes while its middle stays put). Points on a named
-line move with it, and on a mirrored model the other side moves too. Clay resting on another part (like a lid on its eye)
-slides along it; run glopper tool part-contacts after editing eyelids or lips. Best for small features (nostrils, eyelids,
-lips); big forms (like a jaw line) need a look from all sides. Do not combine with --solid, --keep or --untangle.
+something right beside it (with nothing marked nearby, a traced line reshapes while its middle stays put). Points on a
+named line move with it, and on a mirrored model the other side moves too—even as a separate part (such as left and right
+ears). To move one side only, mark a point on it and the same point on the other side at its current spot so that side
+stays put. Clay resting on another part (like a lid on its eye) slides along it; run glopper tool part-contacts after
+editing eyelids or lips. Best for small features (nostrils, eyelids, lips); big forms (like a jaw line) need a look from
+all sides. Do not combine with --solid, --keep or --untangle.
 
 Output notes:
 
@@ -92,7 +94,7 @@ from build_clay import numbers, save
 from camera import OFF, SURE, TURNS, WIDEST, between, find_camera, fits_too, open_marks, picture_names, places_of, read_pair, without
 from join_parts import tidied
 from model import File, Part, Unreadable, facing, listed, many, named, unit
-from one_feature import FADE, features, followed, lies_on, moved_along
+from one_feature import FADE, came_along, features, followed, moved_along, moving, together
 from part_contacts import nearest_face
 from picture import Camera, draw, frame, length, mark, on_paper, options, page, save_sheet, seen, shown, start
 from reference_overlay import ENOUGH, SPOT, draw_lines, draw_moves, each_move, fit_spots, in_marks, load_marked, measured, millimeters, pieces, stacked, way_in_words, window
@@ -119,6 +121,7 @@ STRETCH, ROUGH, CLOSE = 0.5, 0.04, 0.15  # how much a whole model can be stretch
 FREE, NEAR, TURNED = 0.2, 0.06, 5  # how far from every mark clay counts as unmarked, over how much of it the turn is averaged, and how many degrees are worth saying
 SLIDES, LIES_ON = 0.15, 0.25  # of a part's size: how far above it clay slides along it, and how much of that counts as lying on it
 ON_CLAY = 0.02  # of the span: how far off the clay a mark can lie that is moved by itself
+CAME = 0.5  # of the way a mark goes by itself: when the clay under it goes less, its triangles are too large
 LOST = 0.25  # how much of an outline can be out of reach before that is worth saying
 ODD = 3  # how many times stranger than usual a mark is that may be wrong
 LINE_OFF = 1.5  # how many times farther than points usually miss a line is off, or pictures put it apart, to be named: with marks 1 to 2 mm off by carelessness it stays under 1.25, one line 3 mm aside reaches 1.6
@@ -1108,6 +1111,17 @@ def slid(old, points, moved, others, reach):
     return found
 
 
+def too_large(one, wide, start, own):
+    """Why the clay under a feature does not come along, and what to do."""
+    it = "it" if len(one.names) == 1 else "them"
+    near = min((name for name in start if name not in own), key=lambda name: gap(one.places, start[name]).min())
+    far, point = gap(one.places, start[near]).min(), max(len(start[name]) for name in one.names) == 1  # a line's own size says how far around it clay follows
+    apart = far > 0.1 * one.reach  # or no triangle is small enough
+    return (f"Nothing saved: {listed(one.names)} cannot move—only clay within {length(FADE * one.reach, 2)} may follow, and triangles there are up to {length(wide, 2)} wide. "
+            + (f"{near} {f'is {length(far, 2)} away' if apart else 'runs right through the same spot'} and stays fixed: add it to --only or remove it from the marks." if point and far < wide else "")
+            + (f"{' Or make' if point and far < wide else 'Make'} the triangles around {it} smaller first with a smooth stroke of glopper tool clay-brush." if apart or not point else ""))
+
+
 def fit_one(args, file, marks, begun):
     """Move only the marks that --only names and the clay right around them. The other marks say where each camera is, and where the feature belongs beside
     what stays."""
@@ -1126,21 +1140,29 @@ def fit_one(args, file, marks, begun):
         raise Unreadable("--only needs other marks too: they say where the camera of each picture is and where the feature belongs.")
     points, found, on = [part.points for part in parts], features(start, gone, own, alike, span), {}
     for one in found:
-        number, off = lies_on(one.places, parts)
+        there, off, one.alone = moving(one, parts, alike, span)
         if off > ON_CLAY * span:
             raise Unreadable(f"--only moves clay, and {listed(one.names)} {'lies' if len(one.names) == 1 else 'lie'} up to {length(off, 2)} off it. Mark {'it' if len(one.names) == 1 else 'them'} on the surface.")
-        on.setdefault(number, []).append(one)
+        one.on, one.names = [parts[number].title for number in sorted(there)], sorted(one.names, key=lambda name: name not in args.only)  # what was named comes first
+        for number, piece in there.items():
+            on.setdefault(number, []).append((one, piece))
     crossed, beside = [], {}
     for number, some in on.items():
         part = parts[number]
         others, new = [other for n, other in enumerate(parts) if n not in on], part.points
-        for one in some:  # first where the marks go, so the clay around them follows evenly, then what is still in the way
-            there = one.places + one.by
-            slid(one.places, there, np.ones(len(there), bool), others, one.reach)
-            one.by = there - one.places
-            new = new + followed(part, one, alike)
+        for one, piece in some:  # first where the marks go, so the clay around them follows evenly, then what is still in the way
+            there = piece.places + piece.by
+            slid(piece.places, there, np.ones(len(there), bool), others, one.reach)
+            piece.by = there - piece.places
+            one.by = piece.by * piece.turn
+        for few in together([piece for _, piece in some]):
+            new = new + followed(part, few, alike)
+        for one, piece in some:
+            share, wide = came_along(part, new, piece)
+            if piece.by.any() and share < CAME and wide > one.reach:
+                raise Unreadable(too_large(one, wide, start, own))
         moved = (new != part.points).any(1)
-        beside |= slid(part.points[moved], new, moved, others, max(one.reach for one in some))
+        beside |= slid(part.points[moved], new, moved, others, max(one.reach for one, _ in some))
         points[number] = new
         low, high = np.minimum(part.points[moved], new[moved]).min(0), np.maximum(part.points[moved], new[moved]).max(0)
         near = part.faces[((part.points[part.faces].max(1) > low) & (part.points[part.faces].min(1) < high)).all(1)]  # nothing else can cross what moved
@@ -1150,14 +1172,14 @@ def fit_one(args, file, marks, begun):
             now = tangles(part, new, near)
         if len(more := fresh(part, new, old, now, 0.01 * span)):
             raise Unreadable(f"Nothing saved: {part.title} would go through itself in {many(len(more), 'new place')} (first near {np.round(more[0], 4).tolist()}). "
-                             f"Check the traces of {listed([name for one in some for name in one.names])}.")
+                             f"Check the traces of {listed([name for one, _ in some for name in one.names])}.")
         if len(now):
             crossed.append(f"{part.title} goes through itself in {many(len(now), 'place')} there ({len(old)} on input).")
         put(file, part, new, exactly=True)
     save(args.out, tidied(file.json, file.bytes), args.model)
     told, mine = [], [view for view in views if own & {*view.names, *view.lines}]
     for one in found:
-        told.append(f"{listed(one.names)}: moved up to {length(np.linalg.norm(one.by, axis=1).max(), 2)}, {f'placed by {listed(one.beside)}' if one.beside else 'its middle kept, as no other mark is near'}. Clay up to {length(FADE * one.reach, 2)} away followed.")
+        told.append(f"{listed(one.names)}: moved up to {length(np.linalg.norm(one.by, axis=1).max(), 2)} on {listed(one.on)}{' (nothing matching on the other side)' * one.alone}, {f'placed by {listed(one.beside)}' if one.beside else 'its middle kept, as no other mark is near'}. Clay up to {length(FADE * one.reach, 2)} away followed.")
     told.append("Everything else stayed exactly as it was.")
     if beside:
         told.append(f"Check {listed(list(beside))} with glopper tool part-contacts: the clay on {'it' if len(beside) == 1 else 'them'} moved, and slid along {'it' if len(beside) == 1 else 'them'} instead of through.")
@@ -1171,7 +1193,7 @@ def fit_one(args, file, marks, begun):
             told.append(f"{name} still misses its trace in {view.name} by {length(mean, 2)} on average, {way} {length(most, 2)} at the worst spot.")
     if apart := [name for name in apart if name in {name_of(one) if alike else one for one in own}]:
         told.append(f"Pictures disagree about {listed(apart)}, so no shape fits them all. Check these traces.")
-    head = f"{args.out.name}: moved only {listed(args.only, 8)} to {many(len(mine), 'picture')}" + ", both sides alike" * alike
+    head = f"{args.out.name}: moved only {listed(args.only, 8)} to {many(len(mine), 'picture')}" + ", both sides alike" * bool(alike and not any(one.alone for one in found))
     if args.show:
         around = np.concatenate([one.places for one in found])
         around = np.concatenate([around, around * FLIP]) if alike else around

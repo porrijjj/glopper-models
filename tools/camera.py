@@ -281,7 +281,9 @@ def seen_at(parts, camera, size, pixels):
     a, b, c = corners[..., :2].transpose(1, 0, 2)
     reach = (np.minimum(np.minimum(a, b), c) <= np.max(pixels, 0)) & (np.maximum(np.maximum(a, b), c) >= np.min(pixels, 0))
     corners = corners[reach[:, 0] & reach[:, 1]]
-    high = [cast(corners, pixel)[0][:1] if len(corners) else () for pixel in pixels]
+    low, high = corners[..., :2].min(1), corners[..., :2].max(1)
+    some = (corners[((low <= pixel) & (high >= pixel)).all(1)] for pixel in pixels)  # `cast` would look through all of them for every pixel
+    high = [cast(those, pixel)[0][:1] if len(those) else () for those, pixel in zip(some, pixels)]
     return np.array([camera.place(pixel, near[0], size) if len(near) else np.full(3, np.nan) for pixel, near in zip(pixels, high)])
 
 

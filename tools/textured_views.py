@@ -115,10 +115,17 @@ class Seen:
     def __init__(self, found, camera, size, fine, firm=False, backs=False):
         self.size, self.fine, self.axes = size, fine, camera.axes()
         big = size[0] * fine, size[1] * fine
-        near, top, first, clear, pieces = np.full(big[0] * big[1], -np.inf), np.full(big[0] * big[1], -1), 0, [], []
-        for surface in found:
-            piece, material = Piece(surface, camera, big, fine), surface.material
+        near, top, clear = np.full(big[0] * big[1], -np.inf), np.full(big[0] * big[1], -1), []
+        firsts = np.cumsum([0, *(len(surface.faces) for surface in found)])
+        pieces = [(Piece(surface, camera, big, fine), int(first)) for surface, first in zip(found, firsts)]
+        # What hides others comes first, and the nearest before the rest, so nobody looks up the maps of cut-out surfaces where they do not show.
+        kinds = [{"OPAQUE": 0, "MASK": 1}.get(surface.material.mode, 1 if firm else 2) for surface in found]
+        close = [piece.corners[..., 2].mean() if kind == 1 and len(piece.corners) else 0 for kind, (piece, _) in zip(kinds, pieces)]
+        for n in np.lexsort((np.negative(close), kinds)):
+            (piece, first), surface, material = pieces[n], found[n], found[n].material
             shown = np.flatnonzero(~piece.back | material.two_sided | backs)
+            if kinds[n] == 1:  # the nearest faces first
+                shown = shown[np.argsort(-piece.corners[shown, :, 2].mean(1), kind="stable")]
             for f, pixel, depth in fragments(piece.spots, surface.faces[shown], big, 1e-6 * camera.height):
                 kept = np.flatnonzero(depth >= near[pixel])
                 if material.mode != "OPAQUE" and (firm or material.mode == "MASK"):  # an engine decides this once for a whole pixel, from its size
@@ -127,11 +134,11 @@ class Seen:
                 if material.mode == "BLEND" and not firm:
                     clear.append((f, pixel, depth))
                     continue
+                before = near[pixel]
                 np.maximum.at(near, pixel, depth)
                 front = depth == near[pixel]
-                top[pixel[front]] = f[front]
-            pieces.append((piece, first))
-            first += len(surface.faces)
+                top[pixel[front & (depth > before)]] = -1
+                np.maximum.at(top, pixel[front], f[front])  # where two meet, the later one in the files shows, whichever came first here
         pixel = np.flatnonzero(top >= 0)
         self.solid, face, self.layers = len(pixel), top[pixel], []
         if clear:

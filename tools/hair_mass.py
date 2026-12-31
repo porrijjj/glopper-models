@@ -756,6 +756,16 @@ class Eyes:
             return camera, size, pixel
         raise Unreadable(f"{what} misses all clay views in {view}. Read pixels from the top-left corner of the whole sheet.")
 
+    def seen_from(self, spots, parts):
+        """The named view that shows most of these spots, and where the first of them is there. Nothing if none does."""
+        best, most = None, 0
+        for view, angle in VIEWS.items():
+            camera = Camera(*angle)
+            over = seen_at(parts, camera, (1, 1), camera.project(spots, (1, 1))[:, :2]) - spots
+            if (seen_ := np.abs((over * camera.toward(spots)).sum(1)) < 1e-3 * self.size).sum() > most:
+                best, most = (view, [spots[seen_.argmax()] @ way / self.unit for _, way in camera.ruler()]), seen_.sum()
+        return best
+
     def land(self, places, parts, thing, before=()):
         """Where they are on these parts. What lies behind the parts `before` them is not seen, so a place beside the hair on one side of a head is never one on the other."""
         found = []
@@ -790,6 +800,9 @@ class Eyes:
                         if not (away := hidden(every[some], xyz[some, :2], camera, size)).all():
                             off = np.where(np.isin(np.arange(len(off)), some[~away]), off, np.inf)
                             break
+                    else:
+                        there = self.seen_from(every[order[off[order].argsort()][:200]], [*parts, *before])
+                        raise Unreadable(f"{what}: {view} cannot place it, as {thing} is hidden there." + (f' It is visible from "{there[0]}" at {place(there[1])}.' if there else ""))
                 near = np.flatnonzero(off < off.min() * 1.02 + 1e-3 * self.size * size[1] / camera.height)
                 near = near[xyz[near, 2].argmax()]
                 away = off.min() * camera.height / size[1]
@@ -1253,8 +1266,8 @@ def hair_mass(args):
         first = copy(mass).build(2.5 * fine)
         body = Part("Hair", *skin(first.level.copy(), first.grid.first, first.grid.grain))
         for s in clumps + free:
-            on = [body] if s in clumps else [body, *skin_.all]
-            s["spots"] = eyes.land(s["places"], on, "the hair") * ([-1, 1, 1] if s["flip"] else 1)
+            on, before = ([body], [skin_.part]) if s in clumps else ([body, *skin_.all], ())
+            s["spots"] = eyes.land(s["places"], on, "the hair", before) * ([-1, 1, 1] if s["flip"] else 1)
         if flow:
             if flow["wide"] and flow["wide"] < 10 * fine:
                 raise Unreadable(f'"flow": make "wide" at least {length(10 * fine, 2)} or reduce "grain".')
@@ -1303,7 +1316,7 @@ def lay_flow(said, edges, lines, mass, body, drawn, eyes, least=0, wave=None):
     flow = Flow(points, body.faces, grid.at(mass.far, points), grid.at(mass.grown, points) - grid.at(mass.level, points) > 2 * grid.grain, grid.at(mass.soft, points) > 0.5, size)
     starts, grows = [], []
     if said["start"]:
-        spots = eyes.land(said["start"], [body], "the hair")
+        spots = eyes.land(said["start"], [body], "the hair", [mass.skin.part])
         starts.append((spots if len(spots) == 1 else on_mass('"flow": "start"', spots, mass), said["turn"]))
     for edge, line in zip(edges, lines):
         if edge["grows"]:
@@ -1311,7 +1324,7 @@ def lay_flow(said, edges, lines, mass, body, drawn, eyes, least=0, wave=None):
             grows.append(np.concatenate([line[first:last + 1], *([line[len(line) - last:len(line) - first + 1]] if edge["mirror"] else [])]))
     if grows:
         starts.append((np.concatenate(grows), said["sweep"]))
-    gather = eyes.land(said["gather"], [body], "the hair") if said["gather"] else None
+    gather = eyes.land(said["gather"], [body], "the hair", [mass.skin.part]) if said["gather"] else None
     paths = [(on_mass(s["name"], s["spots"], mass), s["wide"] / 2) for s in drawn]
     flow.run(starts, gather, paths)
     said["wide"] = said["wide"] or USUAL * size
