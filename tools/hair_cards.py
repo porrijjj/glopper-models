@@ -6,6 +6,8 @@ glopper tool hair-cards HEAD.glb HAIR.glb CARDS.json --quick look.png [--marks m
 HEAD.glb is the head; HAIR.glb is closed hair clay (neither is modified). Clay sets only overall shape and hairline; style
 locks (forelock, big curls, tail) come from "curls" or "tail". Cards in --out are matte (shine comes from the game engine).
 Use --bare for plain clay in Game mesh, --out for rough strands or Materials.
+Cards grow only where the clay covers the skin, and drawn curls will not close a gap—inspect both sides first so the clay
+reaches everywhere hair, fur or a mane should cover (such as ears and neck), and mend the clay first if it stops short.
 
 Loose hair (add "curls" after inspecting --show):
 
@@ -95,10 +97,11 @@ from build_clay import CLAY, curve, glb, known, numbers, opened, save
 from camera import open_marks, picture_names
 from fit_to_marks import read_views
 from hair_curves import PLACES, STEP, Coat, Drift, Locks, Luck, backed, beneath, bundle, drawn_curl, eased, evened, filler, flat, gone, hairline, locks, loose, off_ears, picked, tied, together, ways
-from hair_mass import Eyes, Grid, blurred, nearest, place, read_flow, read_path, rise
+from hair_mass import Eyes, Grid, blurred, nearest, pairs, place, read_flow, read_path, rise
 from hair_strands import KINDS, TILES, paint_strands
 from model import Part, Unreadable, facing, joined, many, named, read, unit
 from picture import SMOOTH, VIEWS, Camera, close, fragments, frame, in_rows, length, on_paper, options, page, save_sheet, seen, start
+from surface import EXACT, crossings
 from textured_views import Piece, draw_views, lights
 from textures import surfaces, to_light
 from traced import smooth
@@ -109,8 +112,13 @@ LOOK = {"base": ("dense", 0.012, 0.75), "body": ("lock", 0.011, 0.88), "fill": (
 SHADED = ("curl", "fill", "hook")  # these start dark, are lightest in the middle, and get darker again at the tip
 AGREE = 0.12               # and at least with every triangle
 LEAST = 0.91               # how much the shading of a card has to face the way the card does, from 0 to 1
+SIDEWAYS = {"curl": 0.8, "wisp": 0.8, "back": 1.1}  # how wide a card of a drawn lock can be where it bends to its side, of the radius of that bend
 BEND = 1.15                # radians a card turns from one piece to the next, about
-FEWEST, MOST = 3, 24       # pieces of a card
+ROUND = {"curl": 0.6, "wisp": 0.6, "back": 0.25}  # and those of drawn locks, which are seen up close. What lies behind one is a single wide card, so corners show most there
+FEWEST, MOST = 3, 32       # pieces of a card
+EASING = (6, 12, 24, 48)   # how much straighter a lock gets whose card would pass through itself, one after the other until it no longer does
+SHARP = -0.5               # two pieces of a card that turn away from each other more than this lie on each other
+STRAY = 15                 # degrees the shading of a card can lean past the triangles around it
 FOLDS = 8                  # how often a card that folds over itself is made narrower
 DARK = 0.45                # of the hair's color, the closed layer inside
 DEEP, THICK = 0.38, 0.0042  # how far in it lies, of the hair's thickness, where that is at least this
@@ -118,6 +126,7 @@ COARSE, ROUGHLY = 0.0155, 0.0009  # how long its triangles are, and how far off 
 PATCH, ACROSS, ALONG = 0.022, 0.034, 0.13  # how large a patch of strands on it is, and half of how wide and all of how long the picture lies on it
 SLOPE = 0.04               # how far from the hairline it is as high as that
 EDGE = 0.0085              # how far it stays from where the hair ends
+BARED, OVER = 0.03, 0.012  # and how far where no card within this lies over it
 CUT, ROUGH = 0.4, 0.95     # opacity below which nothing is drawn, and how rough the hair is
 HOLE, THROUGH, UNDER = 9e-6, 2e-5, 3e-5  # square meters of skin, of nothing at all, or of nothing under a lifted curl, that show before it is worth saying
 THINS, TIPS = 0.012, 0.004  # how near the edge of the hair, or an ear, that is fine, and how near the edge skin between tips is
@@ -129,7 +138,7 @@ THINNEST, HANGING = 0.0011, 0.06  # how thick hair clay has to be, and how much 
 SOFTER = 4                 # how much smaller a copy of the strand picture they are looked for in
 FINE = 0.0007              # meters in a pixel where holes are looked for
 FILL = 0.1                 # of the size that is worth saying, from which it fills a hole
-ROUNDS = 3                 # how often it looks for holes and fills them
+ROUNDS = 4                 # how often it looks for holes and fills them
 ALONGSIDE = 0.7            # how much a card has to be in line with a lock to run along it, from 0 to 1
 SAID = 6                   # places named in one message
 AROUND = [(yaw, 5) for yaw in range(0, 360, 45)] + [(yaw, 50) for yaw in (0, 120, 240)]  # where holes are looked for from
@@ -247,8 +256,8 @@ def finer(points, faces, step, off):
 
 # Curls drawn in a picture
 
-def lay_curl(coat, eyes, one):
-    """The line of a curl in space, and which way it faces: where it was drawn, at the depth of the hair there."""
+def lay_curl(coat, eyes, one, parts):
+    """The line of a curl in space, and which way it faces: where it was drawn, at the depth of the hair there. The last of these parts can hide it."""
     places = one["places"]
     if places[0][1] == "space":
         line = np.array([at for _, _, at in places]) * eyes.unit
@@ -261,11 +270,13 @@ def lay_curl(coat, eyes, one):
     meters = camera.height / size[1]
     spots, out = np.concatenate([coat.flow.points, coat.skin]), np.concatenate([coat.flow.out, coat.skin_out])
     xyz = camera.project(spots, size)
-    use = (out * camera.toward(spots)).sum(1) > -0.1
-    spots, out, xyz = spots[use], out[use], xyz[use]
-    far = np.hypot(*(pixels[:, None] - xyz[:, :2]).transpose(2, 0, 1)) * meters
-    if far.min() > 0.03 * coat.k:
-        raise Unreadable(f"{one['name']} misses the hair clay by {length(far.min(), 2)}. Check its pixels or coordinates.")
+    every = np.hypot(*(pixels[:, None] - xyz[:, :2]).transpose(2, 0, 1)) * meters
+    away = ((out * camera.toward(spots)).sum(1) < -0.1) | eyes.hidden(spots[None], pixels, camera, size, parts[-1:])
+    far, clay = np.where(away, np.inf, every), every[:, :len(coat.flow.points)].min(0)
+    if far.min() > 0.03 * coat.k or np.isinf(far.min(1)).any():
+        if clay.min() > 0.03 * coat.k:
+            raise Unreadable(f"{one['name']} misses the hair clay by {length(clay.min(), 2)}. Check its pixels or coordinates.")
+        raise eyes.unseen(places[0][0], places[0][1], "the hair", spots[clay.argsort()[:200]], parts)
     on = far < np.maximum(0.0035 * coat.k, far.min(1, keepdims=True) + 1e-12)
     row = np.where(on, xyz[:, 2], -np.inf).argmax(1)
     deep, wide = xyz[row, 2], 2
@@ -280,12 +291,12 @@ def lay_curl(coat, eyes, one):
     return line, unit(eased(out[row][None], 10)[0] * 0.6 + camera.toward(line) * 0.7)
 
 
-def draw_curls(coat, eyes, said):
+def draw_curls(coat, eyes, said, parts):
     """Every drawn curl as a round lock with what goes behind it, and the gaps under all of them. The number of a lock is twice that of its curl, and one
     more on the mirrored side."""
     found, under, flip = [], [np.zeros((0, 6))], np.array([-1, 1, 1])
     for number, one in enumerate(said["curls"]):
-        first = lay_curl(coat, eyes, one)
+        first = lay_curl(coat, eyes, one, parts)
         for side, (line, out) in enumerate([first, (first[0] * flip, first[1] * flip)][:1 + one["mirror"]]):
             number = number // 2 * 2 + side if side else number * 2
             rng = Luck.at(said["seed"], np.zeros((1, 3)), one["key"] + " (mirrored side)" * side)
@@ -298,7 +309,8 @@ def draw_curls(coat, eyes, said):
             near, far = coat.of_skin.closest(line)
             over_skin = (~coat.covered[near] & (coat.to_edge[near] > 0.004 * coat.k)).mean() > 0.3
             line = drawn_curl(coat, line, out, one["wide"], one["free"], over_skin)
-            made = bundle(line[None], out[None], one["wide"], "curl", rng, 11, 0.12, 80 if over_skin else 74, 0 if over_skin else 0.62, one["color"], number, 3)
+            begins = (coat.on(line)[0] > -0.3 * one["wide"])[:PLACES // 3].argmax() / (PLACES - 1)  # where it comes out of the hair
+            made = bundle(line[None], out[None], one["wide"], "curl", rng, 11, 0.12, 80 if over_skin else 74, 0 if over_skin else 0.62, one["color"], number, 3, begins)
             back = locks(picked((line - out * 0.22 * one["wide"])[None], np.linspace(0.14, 0.94, PLACES)[None] * (PLACES - 1)), out, 0.8 * one["wide"], ([0, 0.12, 0.35, 0.72, 1], [0.1, 0.6, 1, 0.65, 0.08]), "back", rng.new(), 0.0, one["color"], number)
             both = together([made, back])
             both = together([both, backed(coat, line, one["wide"], number, one["color"], rng)])
@@ -327,13 +339,13 @@ def lay(coat, some, said):
     rng = Luck(some.key, "card")
     k, n, t = coat.k, len(some), np.linspace(0, 1, PLACES)
     along, side, out, bend = frames(some, k)
-    # An edge never runs backward: where a card bends to its side, it can only be so wide.
-    most = 1.5 / np.maximum(np.abs((bend * side).sum(2)), 1e-3)
+    # An edge never runs backward: where a card bends to its side, it can only be so wide. On a wide one, strands would also run in zigzags.
+    most = np.array([SIDEWAYS[layer] if drawn >= 0 else 1.5 for layer, drawn in zip(some.layer, some.drawn)])[:, None] / np.maximum(np.abs((bend * side).sum(2)), 1e-3)
     most = np.min([np.pad(most, ((0, 0), (3, 3)), mode="edge")[:, i:i + PLACES] for i in range(7)], 0)
     wide = np.minimum(some.wide[:, None] * some.shape, most)
     turn = np.arccos(np.clip((along[:, 1:] * along[:, :-1]).sum(2), -1, 1))
     step = np.array([LOOK[layer][1] for layer in some.layer]) * k
-    need = np.pad(np.cumsum(np.diff(gone(some.path), axis=1) / step[:, None] * 0.7 + turn / np.where(some.layer == "curl", 0.75, 1)[:, None] / BEND, 1), ((0, 0), (1, 0)))
+    need = np.pad(np.cumsum(np.diff(gone(some.path), axis=1) / step[:, None] * 0.7 + turn / np.array([ROUND[layer] if drawn >= 0 else BEND for layer, drawn in zip(some.layer, some.drawn)])[:, None], 1), ((0, 0), (1, 0)))
     pieces = np.clip(np.round(need[:, -1]), FEWEST, MOST).astype(int)
     light = np.array([LOOK[layer][2] for layer in some.layer])
     base = np.where(np.isfinite(some.color), some.color, said["color"])
@@ -388,6 +400,27 @@ def lay(coat, some, said):
     return agreeing({**made, "faces": faces}), np.concatenate(folds)
 
 
+def tangled(cards):
+    """Which locks have a card that passes through itself or lies on itself."""
+    points, faces = cards["points"].astype("f4").astype(float), cards["faces"]
+    lock, front = cards["lock"][faces[:, 0]], unit(facing(points, faces))
+    i, *_ = crossings(points[faces], front, (lock, lock), EXACT * np.abs(points).max())
+    folded = (lock[1:] == lock[:-1]) & ((front[1:] * front[:-1]).sum(1) < SHARP)
+    return np.unique(np.r_[lock[i], lock[1:][folded]])
+
+
+def laid(coat, some, said):
+    """The locks with their cards, and which of those still lie on themselves. A lock that winds too tightly for its card gets straighter first."""
+    for times in (*EASING, 0):
+        cards, folded = lay(coat, some, said)
+        tight = tangled(cards)
+        if not times or not len(tight):
+            return some, cards, np.union1d(folded, tight).astype(int)
+        path = some.path.copy()
+        path[tight] = eased(path[tight], times)
+        some = replace(some, path=path)
+
+
 def has_area(points, faces):
     """Which faces still have an area once the points are rounded as the file rounds them."""
     points = points.astype("f4").astype(float)
@@ -407,6 +440,15 @@ def agreeing(cards):
             break
         push = np.maximum(short, 0)[..., None] * front[:, None] * 1.1
         normals = unit(normals + np.stack([np.bincount(faces.ravel(), x, len(points)) for x in push.reshape(-1, 3).T], 1))
+    # Nor does any lean farther from the middle of the triangles around it than they do, but for a little.
+    corner = np.unique(np.c_[points.astype("f4"), cards["lock"]], axis=0, return_inverse=True)[1].reshape(-1)
+    middle = unit(np.stack([np.bincount(corner[faces].ravel(), np.repeat(x, 3), corner.max() + 1) for x in front.T], 1))
+    most, lean = np.zeros(len(middle)), lambda some, n: np.arccos(np.clip((some * middle[n]).sum(-1), -1, 1))
+    np.maximum.at(most, corner[faces].ravel(), lean(np.repeat(front, 3, 0), corner[faces].ravel()))
+    past = np.flatnonzero(lean(normals, corner) > most[corner] + np.radians(STRAY))
+    if len(past):
+        way, angle = middle[corner[past]], (most[corner[past]] + np.radians(STRAY))[:, None]
+        normals[past] = way * np.cos(angle) + flat(normals[past], way) * np.sin(angle)
     sharp = np.flatnonzero(((normals[faces] * front[:, None]).sum(2) < AGREE / 2).any(1))
     rows = np.r_[np.arange(len(points)), faces[sharp].ravel()]
     faces[sharp] = len(points) + np.arange(3 * len(sharp)).reshape(-1, 3)
@@ -450,8 +492,9 @@ def added(cards, points, normals, faces, color, spot):
     return {**{key: np.concatenate([cards[key], more[key]]) for key in more if key != "faces"}, "faces": np.concatenate([cards["faces"], more["faces"] + len(cards["points"])])}
 
 
-def inside(coat, color, curls):
-    """A dark closed layer inside the hair, from its own clay, so nobody looks through between the cards. It keeps away from where the hair ends."""
+def inside(coat, color, curls, some=None):
+    """A dark closed layer inside the hair, from its own clay, so nobody looks through between the cards. It keeps away from where the hair ends, and
+    farther where none of these locks lies over it, or its straight edge would show."""
     k = coat.k
     points, faces = finer(coat.clay, coat.faces, COARSE * k * max(coat.thin, 0.5), ROUGHLY * k * coat.thin)
     out = unit(np.stack([np.bincount(faces.ravel(), np.repeat(n, 3), len(points)) for n in facing(points, faces).T], 1))
@@ -470,12 +513,27 @@ def inside(coat, color, curls):
         return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3), int), DARK * color, np.zeros((0, 2))
     used, corners = np.unique(faces, return_inverse=True)
     points, out, down, deep, corners = points[used], out[used], down[used], deep[used], corners.reshape(-1, 3)
-    for _ in range(12):  # less deep wherever a face would turn over, as in a narrow valley
+    for _ in range(30):  # less deep wherever a face would turn over, as in a narrow valley
         moved = points - down * deep[:, None]
-        wrong = (unit(facing(moved, corners)) * unit(facing(points, corners))).sum(1) < 0.3
+        front = unit(facing(moved, corners))
+        wrong = (front * unit(facing(points, corners))).sum(1) < 0.3
+        wrong[crossings(moved[corners], front, (np.zeros(len(corners)),) * 2, EXACT * np.abs(moved).max())[0]] = True
         if not wrong.any():
             break
         deep[np.unique(corners[wrong])] *= 0.7
+    corners = corners[~wrong]
+    if some is not None:
+        near, bare = np.flatnonzero(far[used] < BARED * k), np.zeros(len(moved), bool)
+        if len(near):
+            bare[near] = ~hidden(some, moved[near], out[near], k)
+        for _ in range(12):  # from its edge inward
+            ends, count = np.unique(np.sort(np.stack([corners, np.roll(corners, -1, 1)], 2).reshape(-1, 2), 1), axis=0, return_counts=True)
+            shown = bare & np.isin(np.arange(len(moved)), ends[count == 1])
+            if not shown[corners].any():
+                break
+            corners = corners[~shown[corners].any(1)]
+        if not len(corners):
+            return np.zeros((0, 3)), np.zeros((0, 3)), np.zeros((0, 3), int), DARK * color, np.zeros((0, 2))
     # Strands along the flow, laid on in patches. Each has its own piece of the picture.
     spots = [0]
     apart = np.linalg.norm(moved - moved[0], axis=1)
@@ -491,6 +549,17 @@ def inside(coat, color, curls):
     across = [(away * way[patch]).sum(1) / (size * k) for way, size in ((np.cross(out[spots], along), ACROSS), (along, ALONG))]
     uv = np.stack([(KINDS["solid"][0] + 1 + 0.97 * np.tanh(across[0])) / TILES, 0.5 + 0.48 * np.tanh(across[1] / 0.48)], 1)
     return moved[own], out[own], corners.reshape(-1, 3), DARK * color, uv
+
+
+def hidden(some, places, out, k):
+    """Which of these places have a card over them."""
+    under, half = np.zeros(len(places), bool), (some.wide[:, None] * some.shape / 2).ravel()
+    for row, spot in pairs(places, some.path.reshape(-1, 3), OVER * k):
+        away = some.path.reshape(-1, 3)[spot] - places[row]
+        up = (away * out[row]).sum(1)
+        aside = np.sqrt(np.maximum((away ** 2).sum(1) - up ** 2, 0))
+        under[row[(up > 0) & (aside < np.maximum(0.8 * half[spot], 0.0015 * k))]] = True
+    return under
 
 
 def ring(path, wide, k):
@@ -604,12 +673,12 @@ class Around:
 
     def add(self, cards):
         """Put these cards in every view."""
-        surface, uv, small = SimpleNamespace(part=SimpleNamespace(points=cards["points"]), faces=cards["faces"]), cards["uv"][cards["faces"]], self.small
+        surface, uv, small = SimpleNamespace(points=cards["points"], faces=cards["faces"]), cards["uv"][cards["faces"]], self.small
 
         def put(view):
             _, camera, skin, _, _, what = view
             piece = Piece(surface, camera, (self.n, self.n), 1)
-            for face, pixel, depth in fragments(piece.spots, surface.faces, (self.n, self.n), 0):
+            for face, pixel, depth in fragments(piece.spots, piece.faces, (self.n, self.n), 0):
                 front = (depth > skin[pixel]) & (what[pixel] < 2)
                 face, pixel = face[front], pixel[front]
                 x, y = (piece.put(None, face, pixel).at(uv) * small.shape[::-1]).astype(int).T
@@ -670,7 +739,8 @@ def filled(coat, around, some, cards, said):
         more = together(more)
         if not len(more):
             break
-        new, _ = lay(coat, more, said)
+        more, new, folded = laid(coat, more, said)
+        more, new, _ = without(more, new, folded, folded)
         around.add(new)
         cards = {**{key: np.concatenate([cards[key], new[key] + (len(some) if key == "lock" else 0)]) for key in new if key != "faces"}, "faces": np.concatenate([cards["faces"], new["faces"] + len(cards["points"])])}
         some = together([some, more])
@@ -789,16 +859,16 @@ def hair_cards(args):
         hangs = np.isin(made.layer, ["tail", "lock", "strand"])
         some = together([made.take(hangs), off_ears(coat, made.take(~hangs), True), off_ears(coat, hairline(coat, said["seed"]))])
     else:
-        curls, under = draw_curls(coat, eyes, said)
+        curls, under = draw_curls(coat, eyes, said, [*body, skin])
         some = curls if args.quick and len(curls) else together([curls, tint(coat, off_ears(coat, loose(coat, said, said["seed"], curls)), curls)])
     if not len(some):
         raise Unreadable("No card fits on this hair clay; it may be too thin. Make the clay thicker and run again.")
 
     picture, spot = paint_strands()
-    cards, folded = lay(coat, some, said)
+    some, cards, folded = laid(coat, some, said)
     wrong = np.concatenate([folded, *(who for who, _ in on_face(coat, some, cards))]).astype(int)
     some, cards, folded = without(some, cards, folded, wrong[some.drawn[wrong] < 0])  # nobody misses one of those
-    p, n, f, color, uv = inside(coat, said["color"], some.take(some.drawn >= 0))
+    p, n, f, color, uv = inside(coat, said["color"], some.take(some.drawn >= 0), None if args.quick else some)
     if len(f):
         cards = added(cards, p, n, f, color, uv)
     if args.quick:

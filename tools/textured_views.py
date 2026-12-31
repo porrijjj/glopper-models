@@ -4,6 +4,7 @@ glopper tool textured-views MODEL.glb --out views.png [--angle YAW ELEVATION]
 glopper tool textured-views MODEL.glb --show layout --around 0.1 0.45 0.2 0.25 --out squares.png
 glopper tool textured-views MODEL.glb --show bumps --earlier CLAY.glb --out bumps.png
 glopper tool textured-views LOD1.glb --earlier LOD0.glb --pixels 216 86 --out switch.png
+glopper tool textured-views MODEL.glb --around 0 1.6 0 0.36 --distance 0.7 --out talk.png
 
 Without --show, one sheet has a small picture of everything the file holds. With --show, only what you name is drawn, large:
 
@@ -25,6 +26,11 @@ earlier round, the full model beside a lighter level, or the clay. Give it once 
 --pixels draws the model exactly this many pixels tall, as a game shows it from far away, and below that the same pixels
 enlarged. Look at the sheet at its full size, because a shrunken sheet hides what this is for. Without --show it uses light
 from the left. With --show edges you see whether thin strands vanish.
+--distance METERS shows the model as a player sees it: in perspective, at its true size on a screen 1080 pixels high with a
+30° field of view (look at the sheet at full size). Without --show it draws only light from the left and right; without
+--angle, front and back, each slightly turned and from slightly above. Measured to --around or else the middle of the model;
+small pictures are enlarged by whole pixels with no detail added, and anything larger than the screen is cut off at the sides.
+Works with --earlier, not --pixels or --ruler.
 From afar, textures use smaller copies (mipmaps), as engines do. Where the file disables them, each pixel samples one spot
 of the full image, which flickers in a game as the camera moves.
 
@@ -42,12 +48,11 @@ import numpy as np
 from PIL import Image, ImageColor, ImageDraw
 
 from model import FEW, Unreadable, listed, told_apart, unit
-from picture import LIGHT, OTHER_LIGHT, PAPER, SMOOTH, TROUBLE, Camera, behind, close, close_up, command, edge_on, font, fragments, frame, legend, length, page, ruler, run, seen_in, shade, twice_area, weights
+from picture import ENOUGH, LIGHT, OTHER_LIGHT, PAPER, SMOOTH, TROUBLE, USUAL, WIDE, Camera, afar, behind, close, close_up, command, distance, edge_on, enlarged, font, fragments, frame, from_afar, in_front, legend, length, packed, page, ruler, run, seen_in, shade, twice_area, weights
 from textures import MAPS, NO_MAP, Map, Texture, surfaces, to_light, to_screen
 from turnaround_sheet import LARGE, read_earlier
 
-VIEWS = [(30, 15), (210, 15)]
-SMALL, WIDE = 340, 1402  # pixels: a picture on the sheet of everything, and a row
+SMALL = 340            # pixels: a picture on the sheet of everything
 MOST = 1920 * 1080     # pixels in one of those. A model that fills a whole screen is not far away
 FINER = 4              # samples along each side of a pixel in a picture at its true size
 LIGHTS = {"left": (-0.65, 0.45, 0.6), "right": (0.65, 0.45, 0.6), "behind": (0.3, 0.6, -0.75), "below": (0.1, -0.8, 0.6)}  # to the light, as the viewer sees it
@@ -69,19 +74,40 @@ class Piece:
 
     def __init__(self, surface, camera, size, fine):
         self.surface, self.fine = surface, fine
-        spots = camera.project(surface.part.points, size)
-        self.spots, self.corners = spots, spots[surface.faces]
-        self.double, self.back = twice_area(*self.corners.transpose(1, 0, 2)), behind(self.corners, edge_on(spots))
-        self.wide = size[0]
+        # `faces` are those of the surface, or what is in front of the camera of those that reach behind it. `whose` has the face each is a piece of.
+        self.spots, self.faces, self.whose = in_front(surface, camera.project(surface.points, size, clay=True), camera, size)
+        self.corners = self.spots[self.faces]
+        self.double, self.back = twice_area(*self.corners.transpose(1, 0, 2)), behind(self.corners, edge_on(self.spots))
+        self.wide, self.far = size[0], bool(camera.fov)
+        if self.whose is not None:  # how much of each corner of the whole face is in each corner of its piece
+            eye = camera.center + camera.axes()[:, 2] * camera.away
+            self.whole = np.count_nonzero(np.isfinite(self.spots[surface.faces, 2]).all(1))  # those come first
+            places = camera.place(self.corners[self.whole:, :, :2].reshape(-1, 2), self.corners[self.whole:, :, 2].ravel(), size).reshape(-1, 3, 3)
+            self.mix = (places - eye) @ np.linalg.inv(surface.corners[self.whose[self.whole:]] - eye)
 
     def put(self, rows, faces, pixels):
-        self.rows, self.on, self.pixels = rows, faces, pixels
+        self.rows, self.piece, self.pixels = rows, faces, pixels
+        self.on = faces if self.whose is None else self.whose[faces]
         self.weight = self.weights(pixels % self.wide, pixels // self.wide)
         return self
 
     def weights(self, x, y):
-        slope, start = weights(self.corners[self.on], self.double[self.on], slice(None), y)
-        return (slope * (x + 0.5)[:, None] + start).astype("f4")
+        slope, start = weights(self.corners[self.piece], self.double[self.piece], slice(None), y)
+        weight = slope * (x + 0.5)[:, None] + start
+        if self.far:  # what is nearer takes more of the picture
+            weight *= self.corners[self.piece, :, 2]
+            weight /= weight.sum(1, keepdims=True)
+        return weight.astype("f4")
+
+    def have(self, values, pieces=None):
+        """What each corner of these pieces has, or of all of them."""
+        if self.whose is None:
+            return values if pieces is None else values[pieces]
+        pieces = np.arange(len(self.faces)) if pieces is None else pieces
+        found, cut = values[self.whose[pieces]], np.flatnonzero(pieces >= self.whole)
+        if len(cut):
+            found[cut] = self.mix[pieces[cut] - self.whole] @ found[cut]
+        return found
 
     @property
     def once(self):
@@ -91,13 +117,13 @@ class Piece:
 
     def at(self, values, weight=None):
         """What lies at every sample, from what the corners have."""
-        return np.einsum("ij,ijk->ik", self.weight if weight is None else weight, values[self.on])
+        return np.einsum("ij,ijk->ik", self.weight if weight is None else weight, self.have(values, self.piece))
 
     def look(self, m, uv, coarser=1):
         """A map there. Several looks for each pixel would hide how one without smaller versions flickers, so it gets one, as in a game."""
         b, c = self.corners[:, [1, 2, 0]], self.corners[:, [2, 0, 1]]
         across = np.stack([(b - c)[..., 1], (c - b)[..., 0]], 1) / np.where(self.double, self.double, 1)[:, None, None]
-        return m(self.at(uv), across @ uv * coarser, self.on) if m.smaller else m(self.at(uv, self.once), across @ uv * self.fine, self.on)
+        return m(self.at(uv), across @ self.have(uv) * coarser, self.piece) if m.smaller else m(self.at(uv, self.once), across @ self.have(uv) * self.fine, self.piece)
 
     def sample(self, what, coarser=1):
         m = self.surface.map(what)
@@ -116,8 +142,8 @@ class Seen:
         self.size, self.fine, self.axes = size, fine, camera.axes()
         big = size[0] * fine, size[1] * fine
         near, top, clear = np.full(big[0] * big[1], -np.inf), np.full(big[0] * big[1], -1), []
-        firsts = np.cumsum([0, *(len(surface.faces) for surface in found)])
-        pieces = [(Piece(surface, camera, big, fine), int(first)) for surface, first in zip(found, firsts)]
+        pieces = [Piece(surface, camera, big, fine) for surface in found]
+        pieces = list(zip(pieces, np.cumsum([0, *(len(piece.faces) for piece in pieces)]).tolist()))
         # What hides others comes first, and the nearest before the rest, so nobody looks up the maps of cut-out surfaces where they do not show.
         kinds = [{"OPAQUE": 0, "MASK": 1}.get(surface.material.mode, 1 if firm else 2) for surface in found]
         close = [piece.corners[..., 2].mean() if kind == 1 and len(piece.corners) else 0 for kind, (piece, _) in zip(kinds, pieces)]
@@ -126,7 +152,7 @@ class Seen:
             shown = np.flatnonzero(~piece.back | material.two_sided | backs)
             if kinds[n] == 1:  # the nearest faces first
                 shown = shown[np.argsort(-piece.corners[shown, :, 2].mean(1), kind="stable")]
-            for f, pixel, depth in fragments(piece.spots, surface.faces[shown], big, 1e-6 * camera.height):
+            for f, pixel, depth in fragments(piece.spots, piece.faces[shown], big, 1e-6 * camera.height):
                 kept = np.flatnonzero(depth >= near[pixel])
                 if material.mode != "OPAQUE" and (firm or material.mode == "MASK"):  # an engine decides this once for a whole pixel, from its size
                     kept = kept[piece.put(None, shown[f[kept]], pixel[kept]).opacity(fine)[:, 0] >= (material.cut if material.mode == "MASK" else 0.02)]
@@ -157,7 +183,7 @@ class Seen:
             pixel, face = np.r_[pixel, p], np.r_[face, f]
         self.pixel, self.pieces = pixel, []
         for piece, first in pieces:
-            rows = np.flatnonzero((face >= first) & (face < first + len(piece.surface.faces)))
+            rows = np.flatnonzero((face >= first) & (face < first + len(piece.faces)))
             if len(rows):
                 self.pieces.append(piece.put(rows, face[rows] - first, pixel[rows]))
 
@@ -218,7 +244,7 @@ class Seen:
                 side = p.at(p.surface.tangents)
                 across, up, out = (self.bumps[p.rows] * 2 - 1).T[:, :, None]
                 n = side[:, :3] * across * m.amount + np.cross(n, side[:, :3]) * np.sign(side[:, 3:]) * up * m.amount + n * out
-            return unit(n) @ self.axes * np.where(p.back[p.on], -1, 1)[:, None]
+            return unit(n) @ self.axes * np.where(p.back[p.piece], -1, 1)[:, None]
         return self.each(3, bumped)
 
     @cached_property
@@ -350,7 +376,7 @@ def bumps(_):
 
 def edges(about):
     def kind(p):
-        return np.where((p.back[p.on] & (not p.surface.material.two_sided))[:, None], ink(TROUBLE), ink(KINDS[p.surface.material.mode][1]))
+        return np.where((p.back[p.piece] & (not p.surface.material.two_sided))[:, None], ink(TROUBLE), ink(KINDS[p.surface.material.mode][1]))
     front = lambda seen: lit(seen, LIGHTS["left"])  # noqa: E731
     return [Look("on light", front), Look("on dark", front, paper=NIGHT),
             Look("Edge types", lambda seen: seen.each(3, kind) * seen.form, True, True),
@@ -443,19 +469,6 @@ def draw_views(jobs, looks):
         return list(pool.map(drawn, jobs))
 
 
-def packed(groups):
-    """Rows of pictures that belong together, as many in each as fit side by side."""
-    rows, full = [], WIDE
-    for group in groups:
-        wide = sum(max(tile.width, font(14, text).getlength(text)) + 14 for tile, text in group)
-        if full + wide > WIDE + 14:
-            rows.append([])
-            full = 0
-        rows[-1] += group
-        full += wide
-    return rows
-
-
 def strip(pictures):
     """Pictures of one size right beside each other."""
     wide = pictures[0].width
@@ -466,26 +479,25 @@ def strip(pictures):
     return whole
 
 
-def enlarged(picture, times):
-    large = picture.resize((picture.width * times, picture.height * times), Image.Resampling.NEAREST)
-    large.info["views"] = [(x, y, w * times, h * times, (left, top, zoom * times), *shows) for x, y, w, h, (left, top, zoom), *shows in picture.info["views"]]
-    return large
-
-
 About = namedtuple("About", "all usual square")
 
 
 def textured_views(args, parts):
     if args.pixels and (args.around or args.ruler):
         raise Unreadable("--pixels shows the whole model without lines on it. Leave out --around and --ruler.")
+    if args.distance is not None and (args.pixels or args.ruler):
+        raise Unreadable("--distance already sets the size and draws in perspective, where a ruler does not hold. Leave out --pixels and --ruler.")
     if min(args.pixels, default=1) < 1:
         raise Unreadable("--pixels needs a height of 1 or more.")
     names = told_apart([*args.earlier, args.models]) if args.earlier else [""]
     versions = [*(read_earlier(n, files, args.only) for n, files in zip(names, args.earlier)), parts]
     found, every = [surfaces(version) for version in versions], sum(versions, [])
-    views = [tuple(a) for a in args.angle] or (VIEWS[:1] if args.pixels else VIEWS)
-    large = LARGE if args.show else SMALL
-    if args.around:
+    views = [tuple(a) for a in args.angle] or (USUAL[:1] if args.pixels else USUAL)
+    large, times, seen_from = LARGE if args.show else SMALL, 1, ""
+    if args.distance is not None:
+        cameras, size, times = from_afar(versions, views, args.distance, args.around)
+        tall, words, seen_from = cameras[0].height, close(every, args.around)[2] if args.around else "", afar(args.distance, times)
+    elif args.around:
         point, tall, words = close(every, args.around)
         cameras, size = [Camera(*v, point, tall) for v in views], (large, large)
     else:
@@ -497,14 +509,14 @@ def textured_views(args, parts):
     about = About(sum(found, []), usual, 2 ** int(np.clip(np.round(np.log2(tall / SQUARES * usual)), 0, 12)))
     has = {"lights": True, "maps": True, "layout": bool(laid), "bumps": any(s.map("bumps") for s in about.all),
            "edges": any(s.material.mode != "OPAQUE" or s.material.two_sided or s.paint is not None for s in about.all)}
-    chosen = args.show or (["lights"] if args.pixels else [name for name in SHOWS if has[name]])
-    looks = {name: SHOWS[name](about)[:1 if args.pixels and name == "lights" else None] for name in dict.fromkeys(chosen)}
+    chosen = args.show or (["lights"] if args.pixels or seen_from else [name for name in SHOWS if has[name]])
+    looks = {name: SHOWS[name](about)[:1 if args.pixels and name == "lights" else 2 if seen_from and name == "lights" else None] for name in dict.fromkeys(chosen)}
     every_look = sum(looks.values(), [])
 
-    rows, rest = [], []
+    rows, rest, across = [], [], max(WIDE, 2 * size[0] * times + 14 if seen_from else 0)  # two of these always fit beside each other
     for pixels in args.pixels or [None]:
         shots = list(true_size(cameras, size, every, pixels)) if pixels else [(c, size) for c in cameras]
-        drawn = draw_views([(some, camera, fits, FINER if pixels else SMOOTH) for camera, fits in shots for some in found], every_look)
+        drawn = draw_views([(some, camera, fits, FINER if pixels or seen_from and np.prod(fits) * FINER ** 2 <= (LARGE * SMOOTH) ** 2 else SMOOTH) for camera, fits in shots for some in found], every_look)
         first = 0
         for name, some in looks.items():
             for number, (camera, fits) in enumerate(shots):
@@ -512,21 +524,21 @@ def textured_views(args, parts):
                     continue  # the sheet of everything shows the rest from one side
                 both = drawn[number * len(found):][:len(found)]
                 if pixels:
-                    times = max(2, 420 // max(fits))
+                    times = max(2, ENOUGH // max(fits))
                     strips = [(strip([pictures[first + i] for pictures in both]), look.name) for i, look in enumerate(some)]
                     rows += packed([[(tile, ", ".join(filter(None, (*names, f"{pixels} pixels tall", camera.label, name))))] for tile, name in strips])
                     rows += packed([[(enlarged(tile, times), f"{times} times larger, {name}")] for tile, name in strips])
                     continue
-                groups = [[(ruler(pictures[first + i], camera) if args.ruler else pictures[first + i], f"{title}  {camera.label}, {look.name}".strip()) for title, pictures in zip(names, both)] for i, look in enumerate(some)]
+                groups = [[(ruler(pictures[first + i], camera) if args.ruler else enlarged(pictures[first + i], times), f"{title}  {camera.label}{seen_from}, {look.name}".strip()) for title, pictures in zip(names, both)] for i, look in enumerate(some)]
                 if args.show or name == "lights":
-                    rows += packed(groups)
+                    rows += packed(groups, across)
                 else:
                     rest += groups
             if name in KEYS and args.show and pixels == (args.pixels or [None])[-1]:
                 rows.append([(legend(*KEYS[name]), "Colors")])
             first += len(some)
     rows += packed(rest)
-    if not args.show and not args.pixels:
+    if not args.show and not args.pixels and not seen_from:
         rows += [[(legend(*KEYS[name]), f"Colors of the {name}")] for name in looks if name in KEYS]
 
     said = [f"{title}: " * bool(title) + f"{sum(len(s.faces) for s in some):,} triangles." for title, some in zip(names, found)]
@@ -536,7 +548,8 @@ def textured_views(args, parts):
     for lines in ([material_said(m) for m in materials], [part_said(name, some) for (_, name), some in groups.items()]):
         said += lines[:FEW] + [f"And {len(lines) - FEW} more. Name parts with --only to read about them."] * (len(lines) > FEW)
     wrong = [f"{title}: " * bool(title) + text for title, some in zip(names, found) for text in cannot(some)]
-    how = f"{words}One scale. Each frame is {length(tall)} tall." if not args.pixels else "Look at this sheet at its full size."
+    how = f"{words}One scale. Each frame is {length(tall)} tall{' in its middle' * bool(seen_from)}." if not args.pixels else ""
+    how = " ".join(filter(None, (how, "Look at this sheet at its full size." * bool(args.pixels or seen_from))))
     sheet = page("Textured views", [how, *said, *((text, TROUBLE) for text in wrong)], rows)
     return sheet, "\n".join([f"{args.out}: {', '.join(looks)}", *said, *wrong]), True
 
@@ -549,4 +562,5 @@ if __name__ == "__main__":
     ap.add_argument("--angle", type=float, nargs=2, action="append", default=[], metavar=("YAW", "ELEVATION"), help="choose a view (replaces the two usual ones; repeat for several)")
     ap.add_argument("--pixels", type=int, nargs="+", default=[], metavar="TALL", help="draw the model this many pixels tall, as on a screen, and the same enlarged. Give one or more heights")
     close_up(ap)
+    distance(ap)
     run(textured_views, ap)

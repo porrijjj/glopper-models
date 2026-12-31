@@ -194,12 +194,17 @@ def lines_on_model(path, marks, parts, names=None):
     return {name: smooth(line) for name, line in marked_lines(path, marks, parts, names).items()}
 
 
-def marked_lines(path, marks, parts, names=None):
-    """The same with only the places that were marked."""
+def lines_of(marks):
+    """The lines beside "points" as they stand in the marks file."""
     lines = marks.get("lines") or {}
     if not isinstance(lines, dict) or not all(isinstance(line, list) and len(line) > 1 for line in lines.values()):
         raise Unreadable('"lines" beside "points" must map each line name to two or more places on the model.')
-    lines = {name: line for name, line in lines.items() if names is None or name in names}
+    return lines
+
+
+def marked_lines(path, marks, parts, names=None):
+    """The same with only the places that were marked."""
+    lines = {name: line for name, line in lines_of(marks).items() if names is None or name in names}
     spots = {name: [f"{name}, place {i}" for i in range(1, len(line) + 1)] for name, line in lines.items()}
     every = {spot: at for name, line in lines.items() for spot, at in zip(spots[name], line)}
     there = places_of(path, {**marks, "points": every}, list(every), parts, {})

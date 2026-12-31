@@ -94,7 +94,7 @@ from build_clay import numbers, save
 from camera import OFF, SURE, TURNS, WIDEST, between, find_camera, fits_too, open_marks, picture_names, places_of, read_pair, without
 from join_parts import tidied
 from model import File, Part, Unreadable, facing, listed, many, named, unit
-from one_feature import FADE, came_along, features, followed, moved_along, moving, together
+from one_feature import FADE, came_along, features, followed, marked_across, moved_along, moving, together
 from part_contacts import nearest_face
 from picture import Camera, draw, frame, length, mark, on_paper, options, page, save_sheet, seen, shown, start
 from reference_overlay import ENOUGH, SPOT, draw_lines, draw_moves, each_move, fit_spots, in_marks, load_marked, measured, millimeters, pieces, stacked, way_in_words, window
@@ -765,9 +765,9 @@ def read_views(path, marks, parts, wanted=None):
     return views
 
 
-def simplest(views, marks, span, even_sides):
+def simplest(views, marks, span, even_sides, may_differ=True):
     """Which pictures were taken with a lens that shows, and whether both sides of a mirrored model stay alike. Marks that are a little off can look like
-    a lens or like sides that differ, so either has to explain them clearly better than clumsy marks do."""
+    a lens or like sides that differ, so either has to explain them clearly better than clumsy marks do. Without `may_differ` the sides stay alike whatever the marks say."""
     def tried(lenses, uneven):
         found = []
         for clumsy in CLUMSY:
@@ -782,7 +782,7 @@ def simplest(views, marks, span, even_sides):
             better, there = tried(with_lens, uneven)
             if better > best + SURER:
                 lenses, best, cameras = with_lens, better, there
-    if even_sides:
+    if even_sides and may_differ:
         even_sides = bool(tried(lenses, APART_BY)[0] < best + SURE_APART)
     # A wrong locked camera bends the clay instead. One is named at a time, as it makes others look wrong as well.
     locked = {}
@@ -798,7 +798,7 @@ def simplest(views, marks, span, even_sides):
     return [replace(view, lens=lens, camera=camera) if lens else view for view, lens, camera in zip(views, lenses, cameras)], even_sides
 
 
-def fit(parts, views, even_sides, ride=None):
+def fit(parts, views, even_sides, ride=None, may_differ=True):
     """Bend the model until its marks lie where the pictures show them: first the points, then the lines too. Before that, stretch all of it if its
     proportions are far off. After that, bring all of it back to its size, see `as_large`. Gives the new points of every part, how many times its size the clay got at each, the span of the marks, what `left_out`
     says about the points, how far it was stretched, and whether both sides stayed alike."""
@@ -823,7 +823,7 @@ def fit(parts, views, even_sides, ride=None):
                     rows.append((*some, np.full(len(some[0]), ALONG * (0.01 / EVERY) ** 0.5 / view.trust)))
             marks.append([np.concatenate(some) for some in zip(*rows)])
         if not alone:
-            views[:], even_sides = simplest(views, marks, span, even_sides)
+            views[:], even_sides = simplest(views, marks, span, even_sides, may_differ)
             share = UNEVEN if even_sides else (APART_BY, APART_BY) if share[0] else share
         warp = solve(views, marks, span, kernels, share[n], loose)
         warp.even = even_sides  # wrong marks are found better while the sides can differ a little, but what is said to be alike has to be
@@ -1133,7 +1133,10 @@ def fit_one(args, file, marks, begun):
     low, high = np.min([part.points.min(0) for part in parts], 0), np.max([part.points.max(0) for part in parts], 0)
     corners = np.where(np.indices((2, 2, 2)).reshape(3, -1).T, high, low)
     few, ends = Part("marks", np.concatenate([corners, *start.values()]), np.zeros((0, 3), int)), np.cumsum([8, *map(len, start.values())])
-    (bent,), _, span, alone, _, alike = fit([few], views, mirrored(parts))
+    even_sides, wide = mirrored(parts), np.linalg.norm(np.ptp(few.points[8:], 0))
+    # Marks elsewhere can make the sides look different. That says nothing about a feature that is only marked on one of them.
+    may_differ = marked_across(start, moved_along(start, args.only, False, wide), wide)
+    (bent,), _, span, alone, _, alike = fit([few], views, even_sides, may_differ=may_differ)
     gone = {name: (bent - few.points)[a:b] for name, a, b in zip(start, ends, ends[1:])}
     own = moved_along(start, args.only, alike, span)
     if set(start) <= own:

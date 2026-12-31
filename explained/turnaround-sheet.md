@@ -11,6 +11,7 @@ Reading a turnaround sheet is like walking in a full circle around a statue with
 - **Red warning patches:** any surface pointing the wrong way lights up in bright red.
 - **Triangles:** an optional view draws the sides of every triangle over a paler surface, to see where a game mesh spends them.
 - **Per-part colors:** an optional color view gives each part its own color with a key at the top so spots where one part pokes through another stand out.
+- **At a real game distance:** an optional perspective view shows the model at its true size on a 1080-pixel-high screen from a chosen distance, lit from both sides (front and back slightly turned and raised by default). Small pictures are enlarged by whole pixels with no detail added, and anything larger than the screen is cut off at the sides; look at the sheet at full size.
 
 ![A close-up turnaround view highlights a flipped cheek patch and the inside of an open belly hole in bright red.](turnaround-flipped-closeup.png)
 

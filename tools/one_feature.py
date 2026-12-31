@@ -16,10 +16,11 @@ CELL = 0.25          # of how far the clay follows, between the places that hold
 FIRM, STILL = 0.006, 0.02  # the same for how far off the feature can end, and what is held
 ON_LINE, TWIN = 0.1, 0.05  # of the size of a line: a point this near lies on it, and a line this near to its mirror image is the same one of the other side
 MANY = 40            # places along one line
+SAME = 0.01          # of the span of the marks: how far off the mirror image of a mark one on the other side can be to speak for the same place there
 IMAGE = 0.1          # of the size of a part: how far the mirror image of its box can be off the box of its twin
 
 
-@dataclass
+@dataclass(eq=False)  # each is only equal to itself, as their arrays cannot be compared at once
 class Moving:
     """A feature as it lies on one part."""
     places: np.ndarray
@@ -92,6 +93,13 @@ def moved_along(start, named, alike, span):
             if len(places) == 1 and size and gap(places, both).min() < ON_LINE * size or alike and gap(places, there * FLIP).min(1).max() < max(TWIN * size, TWIN / 10 * span):
                 own.add(other)
     return own
+
+
+def marked_across(start, own, span):
+    """Whether any of these marks has one on the other side, by its place or its name. Only that can say that the other side does something else."""
+    def twin(name, other):
+        return name[-2:] in (" L", " R") and other == name[:-1] + "LR"[name[-1] == "L"]
+    return any(twin(name, other) or gap(start[other], start[name] * FLIP).min() < SAME * span for name in own for other in start)
 
 
 def off(places, part):

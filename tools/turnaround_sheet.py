@@ -4,6 +4,7 @@ glopper tool turnaround-sheet MODEL.glb --out turn.png [--angle YAW ELEVATION]
 glopper tool turnaround-sheet MODEL.glb --around 0.1 0.45 0.2 0.25 --out elbow.png [--angle 40 10 --angle 130 15]
 glopper tool turnaround-sheet ROUND-3.glb --earlier ROUND-1.glb --earlier ROUND-2.glb --out rounds.png [--angle 40 10]
 glopper tool turnaround-sheet MODEL.glb --marks marks.json --out beside.png [--earlier BLOCKOUT.glb] [--around 0.1 0.45 0.2 0.25]
+glopper tool turnaround-sheet MODEL.glb --around 0 1.6 0 0.36 --distance 0.7 --out close.png [--earlier CLAY.glb]
 
 Yaw 0 is front, 90 is the model's own left, and elevation 90 looks straight down.
 With --earlier, every view puts all versions side by side from one camera at one scale, oldest first and current last
@@ -13,6 +14,11 @@ With --earlier, every view puts all versions side by side from one camera at one
 one light can hide or flip a form (a form under one light is still there); --around alone draws the 16 small views once.
 Red is a face seen from behind. Two-sided open surfaces show plain backs, though a face turned against the rest stays red.
 --triangles draws the triangles of a game mesh over the surface.
+--distance METERS shows the model as a player sees it: in perspective, at its true size on a screen 1080 pixels high with a
+30° field of view, lit from left and right (look at the sheet at full size). Without --angle it draws front and back, each
+slightly turned and from slightly above; measured to --around or else the middle of the model. Small pictures are enlarged by
+whole pixels with no detail added, and anything larger than the screen is cut off at the sides. Works with --earlier and
+--triangles, not --marks or --ruler.
 Hollows and places beside other parts are darkened on the model by how much light nearby clay blocks (keeping about a third
 of brightness at the deepest spots so shape still shows): deep openings read clearly darker than shallow ones of the same
 width. Look at nostrils from below to see their shape (from the front they are dark as in real light; from the side, dark at
@@ -53,7 +59,7 @@ from PIL import Image
 from camera import NotHere, between, every_part, open_marks, picture_names, side
 from cross_sections import colors
 from model import Unreadable, bounds, listed, read, told_apart
-from picture import LIGHT, OTHER_LIGHT, PAPER, TROUBLE, Camera, angle, close, close_up, closeness, command, draw_all, frame, in_rows, legend, length, on_paper, page, pixels_deep, ruler, run, solid
+from picture import LIGHT, OTHER_LIGHT, PAPER, TROUBLE, USUAL, WIDE, Camera, afar, angle, close, close_up, closeness, command, distance, draw_all, enlarged, frame, from_afar, in_rows, legend, length, on_paper, packed, page, pixels_deep, ruler, run, solid
 from picture import shown as views_of
 from reference_overlay import load_marked, place, title, window
 
@@ -161,6 +167,8 @@ def beside(args, parts, versions):
 
 
 def turnaround_sheet(args, parts):
+    if args.distance is not None and (args.marks or args.ruler):
+        raise Unreadable("--distance draws in perspective from a camera of its own, where a ruler does not hold. Leave out --marks and --ruler.")
     names, versions = [""], [parts]
     if args.earlier:
         names = told_apart([*args.earlier, args.models])
@@ -170,13 +178,18 @@ def turnaround_sheet(args, parts):
     more = [tuple(a) for a in args.angle if tuple(a) not in already]
     large = pictures or more and (args.around or args.earlier)
     views = more if large else [*more, *LEVEL, *RAISED, *ENDS]
-    if args.around or pictures:
+    seen_from, times = "", 1
+    if args.distance is not None:
+        large, views = True, more or USUAL
+        cameras, size, times = from_afar(versions, views, args.distance, args.around)
+        tall, words, seen_from = cameras[0].height, close(parts, args.around)[2] if args.around else "", afar(args.distance, times)
+    elif args.around or pictures:
         point, tall, words = (point, tall, words) if pictures else close(parts, args.around)
         cameras, size = [Camera(*v, point, tall) for v in views], (LARGE, LARGE) if large else (340, 340)
     else:
         cameras, size = frame(parts, views, LARGE if large else 340)
         tall = cameras[0].height
-    shots += [(c, size, None, c.label) for c in cameras]
+    shots += [(c, size, None, c.label + seen_from) for c in cameras]
     paint = [None] * len(versions)
     if args.colors:
         if args.earlier:  # a part keeps its color in every version, wherever each file has it
@@ -185,13 +198,15 @@ def turnaround_sheet(args, parts):
         groups = list(dict.fromkeys(p.group for p in parts))
         shown = dict(zip(groups, colors(len(groups))))
         paint = [[shown[p.group] for p in version] for version in versions]
-    looks = [(LIGHT, None), (OTHER_LIGHT, None)][:2 if large and point else 1]
+    looks = [(LIGHT, None), (OTHER_LIGHT, None)][:2 if large and point or seen_from else 1]
     drawn = in_rows(draw_all([(version, c, whole, looks, crop, tint, args.triangles, not args.no_hollows) for c, whole, crop, _ in shots for version, tint in zip(versions, paint)]), len(names))
-    tiles = [(ruler(on_paper(seen[i]), c) if args.ruler and not c.fov else on_paper(seen[i]), f"{n}  {label}{', lit from the right' * i}".strip())
+    tiles = [(ruler(on_paper(seen[i]), c) if args.ruler and not c.fov else enlarged(on_paper(seen[i]), times), f"{n}  {label}{', lit from the right' * i}".strip())
              for (c, *_, label), row in zip(shots, drawn) for i in range(len(looks)) for n, seen in zip(names, row)]
     if pictures:  # both lights in one row, or below each other where that keeps the sheet from getting too wide
         one = not args.earlier or max(1 + 2 * len(names), len(shots)) <= max(1 + len(names), 2 * len(shots))
         rows = in_rows(tiles, len(names) * (2 if one else 1))
+    elif seen_from:
+        rows = packed(in_rows(tiles, len(names)), max(WIDE, 2 * size[0] * times + 14))
     elif args.earlier:
         rows = in_rows(tiles, len(names) * (1 if large else max(1, 8 // len(names))))
     elif large:
@@ -200,7 +215,7 @@ def turnaround_sheet(args, parts):
         half = size[0] // 2 - 7, round(size[1] * (size[0] // 2 - 7) / size[0])
         outlines = [(solid(drawn[views.index(v)][0][0]).resize(half), angle(*v)) for v in OUTLINES]
         rows = [*in_rows(tiles[:len(more)], 4), *in_rows(tiles[len(more):], 4), outlines]
-    notes = [f"{words}One scale. Each frame is {length(tall)} tall. Red marks flipped faces.{' Thin lines are the sides of the triangles.' * args.triangles}{' Hollows are not darkened.' * args.no_hollows}", *about]
+    notes = [f"{words}One scale. Each frame is {length(tall)} tall{' in its middle' * bool(seen_from)}.{' Look at this sheet at its full size.' * bool(seen_from)} Red marks flipped faces.{' Thin lines are the sides of the triangles.' * args.triangles}{' Hollows are not darkened.' * args.no_hollows}", *about]
     if pictures:  # each once, in the first of its rows
         each, blank = len(rows) // len(shots), (Image.new("RGB", (LARGE, LARGE), PAPER), "")
         places = {i * each: picture for i, picture in enumerate(pictures)}
@@ -211,7 +226,7 @@ def turnaround_sheet(args, parts):
     of = f" of {len(names)} versions" if args.earlier else ""
     of += f" beside {len(pictures)} {'picture' if len(pictures) == 1 else 'pictures'}" if pictures else ""
     said = [note if isinstance(note, str) else note[0] for note in about]
-    return sheet, "\n".join([f"{args.out}: {len(shots)} {'view' if len(shots) == 1 else 'views'}{of}{', lit from the left and from the right' * (len(looks) > 1)}, each {length(tall)} tall", *said]), True
+    return sheet, "\n".join([f"{args.out}: {len(shots)} {'view' if len(shots) == 1 else 'views'}{of}{', lit from the left and from the right' * (len(looks) > 1)}, each {length(tall)} tall{seen_from}", *said]), True
 
 
 if __name__ == "__main__":
@@ -224,5 +239,6 @@ if __name__ == "__main__":
     ap.add_argument("--triangles", action="store_true", help="draw the sides of every triangle over the surface, to see where they are spent. Where they are too close to tell apart, add --around")
     ap.add_argument("--no-hollows", action="store_true", help="do not darken hollows and places beside other parts, to inspect the shading of the mesh itself")
     close_up(ap)
+    distance(ap)
     ap.add_argument("--marks", type=Path, metavar="MARKS.json", help="show every reference picture in this marks file beside clay seen from its angle, at the same place and size")
     run(turnaround_sheet, ap)

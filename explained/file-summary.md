@@ -27,7 +27,7 @@ The file cannot say what it is meant to be, so whoever runs the tool names the s
 
 ## A game mesh can be open on purpose
 
-Clay has to be closed, so every open edge is a fault. A game mesh may be open where cloth has one layer or an end is hidden. For a game mesh, openings are counted, measured and ringed in blue as places to look at: is each one there on purpose, and can a camera see into it? Every other fault stays red.
+Clay has to be closed, so every open edge is a fault. A game mesh may be open where cloth has one layer or an end is hidden. For a game mesh, openings are counted, measured and ringed in blue as places to look at: is each one there on purpose, and can a camera see into it? Long, very thin triangles whose shading turns away from what lies around them can show as bright or dark scratches, often from automatic thinning or points nearly in a line. Up to 20 of the longest are ringed in purple (bevels, hems and flat areas are left out) as places to look at up close, not faults by themselves. Every other fault stays red.
 
 ![A game mesh of a chest with a blue ring around the cloth over its lid and one around its open bottom. Its sixteen rivets share one line.](summary-game-mesh.png)
 
