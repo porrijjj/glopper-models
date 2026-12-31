@@ -15,13 +15,13 @@ Where --loops comes from (best first):
      one, build loops by hand (game-mesh.md).
 
 Details:
-  - --marks uses the same file as glopper tool fit-to-marks. An .obj also needs a second file placing the same names on the
-    .obj. Marks not on the clay are skipped and named.
-  - --cover takes models hiding clay for good (hair, clothes) in the same place as the clay; the mesh goes coarse under them.
-    Everything else counts as seen and stays round, so a bald head needs no --cover.
-  - --cut names parts from --cover (such as eyes) behind which the mesh is removed; stops if nothing lies behind a part.
-  - --dense / --light take a named place or X,Y,Z and a radius in meters (repeatable). Lids, lips, nostrils, nose wings and
-    nails are dense already on base people.
+  - --marks takes the clay's marks file (same as glopper tool fit-to-marks), plus a second file placing those names on the
+    loops (required for .obj, allowed for GLB too). Marks off the clay are skipped and named.
+  - --cover takes models hiding clay for good (hair, clothes) in the same place; mesh goes coarse under them (everything else
+    counts as seen and stays round, so a bald head needs no --cover).
+  - --cut names --cover parts (e.g. eyes) behind which mesh is removed; stops if nothing or all clay lies behind them.
+  - --dense / --light take a base-person or --marks name, or X,Y,Z, plus radius in meters (repeatable; lids, lips, nostrils,
+    nose wings and nails are dense already). --cut, --dense and --light apply to one side only: name both sides to affect both.
 
 Output: error on the open surface (median, 95%, 99.9%) and its 4 worst places; a separate "Deep inside" line (when any exist,
 visible from under 20% of directions) gives 95% error and the worst deep spot with its visible share (named, not drawn if
@@ -34,6 +34,8 @@ need baking or their own loops; open ends at neck and wrists must meet the neigh
 import hold_back  # noqa: F401, before NumPy
 
 import json
+import re
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -41,6 +43,7 @@ import numpy as np
 
 import base_person
 from build_clay import numbers, opened, pack, save
+from camera import open_marks, places_of
 from fit_to_marks import untangled
 from hold_back import THREADS
 from loops import CLOSE, FAR, Clay, Loops, off_patch, out_of, triangles
@@ -48,6 +51,7 @@ from model import Part, Unreadable, facing, listed, many, named, read, unit
 from nearest import Faces
 from picture import LIGHT, Camera, closeness, draw_all, mark, on_paper, options, page, save_sheet, start
 from surface import surface
+from traced import marked_lines
 
 DENSE = {"upper lid": 1.5, "lower lid": 1.5, "lips": 2, "nostril": 1.2, "nose wing": 0.7, "nail": 1.3}  # how far around these places of a base person the mesh is dense
 TIMES = 3            # how much more counts there
@@ -144,6 +148,8 @@ def loops_for(args, clay):
             raise Unreadable(f"The base person has no part called {name}. Choose one with --as: {listed([part for part in parts if not part.startswith('Eye')])}.")
         return *person(str(given), name), False, f"the base {given}'s {name}"
     if given.suffix.lower() == ".obj":
+        if args.part_of:
+            raise Unreadable("--as is only for base-person loops, not an OBJ file. Leave --as out.")
         points, quads = read_quads(given)
         return points, quads, {}, False, given.name
     stored, found = base_person.stored("woman")[0], {}
@@ -151,32 +157,65 @@ def loops_for(args, clay):
         own = part.title.split("/")[-1]
         for kind in (own, *stored) if own in stored else stored:
             if not kind.startswith("Eye") and (points := own_points(part, stored[kind])) is not None:
-                found[own if own in stored else kind] = kind, points
+                found.setdefault(own if own in stored else kind, []).append((kind, points))
                 break
     if not found:
         raise Unreadable(f"{given.name} has no part with the base person's own points. Give the fitted base person from before its clay was cut, melted or got more triangles; or woman or man with --marks; or an OBJ file with quads.")
     if name not in found:
-        if len(found) > 1:
+        if args.part_of or len(found) > 1:
             raise Unreadable(f"{given.name} has no part called {name}. Choose one with --as: {listed(list(found))}.")
         name = next(iter(found))
-    kind, points = found[name]
+    if len(found[name]) > 1:
+        raise Unreadable(f"{given.name} has {len(found[name])} parts called {name}. Pass a file with only the one for this clay.")
+    kind, points = found[name][0]
     return *person("woman", kind, points), True, f"{name} in {given.name}"
 
 
-def pairs(args, places, loops, clay):
-    """Numbers of points of the finest level and where on the clay they belong, from the places that both sides name. Also the names left out."""
+def marked(args, parts, places):
+    """Where the marks files say that names lie: on the clay, whose file has these `parts`, and on the loops, which name some `places` themselves."""
     if not args.marks:
-        return None, []
-    there = said_places(args.marks[0])
+        return {}, {}
+    there, ones = marks_in(args.marks[0]), places
     if len(args.marks) > 1:
-        places = said_places(args.marks[1])
-    both = [name for name in there if name in places]
+        ones = marks_in(args.marks[1])
+        ones = said_places(args.marks[1], ones, names_in(ones), read([args.loops]) if args.loops.suffix.lower() == ".glb" else None)
+    both = [name for name in names_in(there) if name in ones]
     if not both:
-        raise Unreadable(f"{args.marks[0].name} and the loops have no named place in common. " + (f"The loops have {listed(list(places))}." if places else "Give a second marks file that says where the same names lie on the loops."))
+        raise Unreadable(f"{args.marks[0].name} and the loops have no named place in common. " + (f"The loops have {listed(list(ones))}." if ones else "Give a second marks file that says where the same names lie on the loops."))
+    asked = {name for name, _ in args.dense + args.light}
+    return said_places(args.marks[0], there, [name for name in names_in(there) if name in ones or name in asked], parts), ones
+
+
+def marks_in(path):
+    """What a marks file says. For places on a model alone it needs no pictures."""
+    said = opened(path)
+    if not isinstance(said, dict) or "pictures" in said:
+        return open_marks(path, twice=True)
+    if not all(isinstance(said.get(kind) or {}, dict) for kind in ("points", "lines")):
+        raise Unreadable(f'"points" and "lines" in {path.name} must map each name to [x, y, z] or a list of [x, y, z] places.')
+    return said
+
+
+def names_in(marks):
+    return [name for kind in ("points", "lines") for name in marks.get(kind) or {}]
+
+
+def said_places(path, marks, names, parts=None):
+    """Where these names lie on the model with these parts, each as rows of places. Without parts, all places must be numbers. What lies on a part that is
+    not there is left out."""
+    points, lines = ({name: at for name, at in (marks.get(kind) or {}).items() if name in names} for kind in ("points", "lines"))
+    if parts is None:
+        return {name: np.array([numbers(f'"{name}" in {path.name}', at, 3) for at in ([some] if name in points else some)]) for name, some in {**points, **lines}.items()}
+    found = places_of(path, marks, list(points), parts, {}) if points else {}
+    return {name: np.atleast_2d(np.array(at, float)) for name, at in {**found, **(marked_lines(path, marks, parts, lines) if lines else {})}.items()}
+
+
+def pairs(there, ones, loops, clay):
+    """Numbers of points of the finest level and where on the clay they belong, from the places that both sides name. Also the names left out."""
     rows, goals, off = [], [], []
     points, faces = loops.points, Faces(clay.points[clay.faces])
-    for name in both:
-        one, two = places[name], there[name]
+    for name in (name for name in there if name in ones):
+        one, two = ones[name], there[name]
         if len(one) != len(two):
             one, two = (along(line, max(len(one), len(two))) for line in (one, two))
         if np.linalg.norm(faces.nearest(two)[0] - two, axis=1).max() > 0.5 * loops.side:
@@ -186,15 +225,6 @@ def pairs(args, places, loops, clay):
         rows, goals = [*rows, *row], [*goals, *two + points[row] - one]
     keep = np.unique(rows, return_index=True)[1]
     return (np.array(rows, int)[keep], np.array(goals).reshape(-1, 3)[keep]), off
-
-
-def said_places(path):
-    """The points and lines a marks file names, each as rows of places on its model."""
-    said = opened(path)
-    if not isinstance(said, dict):
-        raise Unreadable(f"{path.name} is not a marks file.")
-    return {name: np.atleast_2d(numbers(f'"{name}" in {path.name}', at, 3)) if kind == "points" else np.array([numbers(f'"{name}" in {path.name}', row, 3) for row in at], float)
-            for kind in ("points", "lines") for name, at in (said.get(kind) or {}).items()}
 
 
 def along(line, count):
@@ -250,11 +280,12 @@ def sight(points, out, *things):
 # Which quads stay large
 
 class Choice:
-    """For every quad at every level: how far the clay lies off it, and which others it shares a side with."""
+    """For every quad at every level: how far the clay lies off it, and which others it shares a side with. Both sides of a mesh with a `twin` for each
+    point are cut alike, but for what was asked for in one place: `dense`, `light` and which quads are `gone`."""
 
-    def __init__(self, loops, now, out, weight, floor, gone):
+    def __init__(self, loops, now, out, twin, weight, floor, dense, light, gone):
         self.now, self.out, self.levels, self.gone, self.off, self.beside = now, out, loops.levels, [gone], [], []
-        finest, twin = self.levels[-1].quads, mirrored(loops)
+        finest = self.levels[-1].quads
         under = np.arange(len(finest))
         above = []
         for level in self.levels[-2::-1]:
@@ -266,11 +297,11 @@ class Choice:
                 rows = finest[:, corner]
                 np.maximum.at(off, above[k], np.abs((off_patch(now[rows], now[quads[above[k]]]) * out[rows]).sum(1)))
             size = np.linalg.norm(now[quads] - np.roll(now[quads], 1, 1), axis=2).max(1)
+            here = dense[quads].max(1) * (off + SMALL * size)
             off = off * weight[quads].max(1) + size * floor[quads].max(1)
             if twin is not None:
-                off = np.maximum(off, off[other := same(quads, twin[:level.count])])
-                if not k:
-                    self.gone[0] = gone & gone[other]
+                off = np.maximum(off, off[same(quads, twin[:level.count])])
+            off = np.maximum(off, here) * light[quads].max(1)
             for _ in range(2):  # so that no quad stands out from those around it
                 off = (off + level.mean_of(quads.ravel(), np.repeat(off, 4)[:, None], level.count)[quads, 0].mean(1)) / 2
             self.off.append(off)
@@ -367,17 +398,32 @@ def same(rows, twin):
 
 # The tool
 
-def zones(asked, places, now):
-    """How much each point lies in one of these places: 1 inside, and fading out around it."""
-    much = np.zeros(len(now))
-    for name, wide in asked:
+def asked_for(given, places):
+    """The places and distances that --dense or --light were given. A place is a name or three numbers."""
+    found = []
+    for name, wide in given:
         try:
-            wide = float(wide)
-            line = np.array([[float(x) for x in name.split(",")]]) if "," in name else places[name] if name in places else None
+            far = float(wide)
         except ValueError:
-            raise Unreadable(f'"{name} {wide}" needs a name or X,Y,Z and then a distance in meters.') from None
-        if line is None:
+            far = 0
+        if not 0 < far < np.inf:
+            raise Unreadable(f'"{name} {wide}" needs a name or X,Y,Z and then a distance in meters.')
+        if name not in places and "," not in name:
             raise Unreadable(f"No place is called {name}. " + (f"Places: {listed(list(places), 40)}." if places else "Give it as X,Y,Z in meters."))
+        try:
+            line = places[name] if name in places else np.array([[float(x) for x in name.split(",")]])
+        except ValueError:
+            line = np.empty((1, 0))
+        if line.shape[1] != 3 or not np.isfinite(line).all():
+            raise Unreadable(f'"{name.strip()}" must be three numbers, X,Y,Z in meters, without spaces.')
+        found.append((line, far))
+    return found
+
+
+def zones(asked, now):
+    """How much each point lies near one of these lines: 1 up to its distance, and fading out around that."""
+    much = np.zeros(len(now))
+    for line, wide in asked:
         line = along(line, 60) if len(line) > 1 else line
         far = np.sqrt(np.concatenate([((some[:, None] - line) ** 2).sum(2).min(1) for some in np.array_split(now, len(now) // 20_000 + 1)]))
         much = np.maximum(much, np.interp(far, [wide, 1.6 * wide], [1, 0]))
@@ -401,25 +447,33 @@ def mesh_from_loops(args):
     cut_by = [covers[k] for k in named(args.cut, covers)] if args.cut else []
     clay = Clay(*clay_part.welded)
     points, quads, places, fitted, what = loops_for(args, clay_part)
+    there, ones = marked(args, parts, places)
+    for given in (args.dense, args.light):  # what is wrong with them is said before the slow part
+        asked_for(given, {**there, **ones, **places})
     loops = Loops(points, quads)
-    start_at = loops.lined_up(clay, turn=not fitted)
-    if fitted:
-        moved = start_at - points
-        places = {name: line + moved.mean(0) for name, line in places.items()}
-        loops.shape(start_at)
-    marks, off = pairs(args, places, loops, clay)
-    rest = {name: [((loops.points - place) ** 2).sum(1).argmin() for place in line] for name, line in places.items()}
+    twin = mirrored(loops)
+    # From here on the loops have the size of the clay, whatever unit they came in.
+    by, add = loops.lined_up(clay, turn=not fitted)
+    start_at, ones, places = loops.nets[0].points @ by.T + add, *({name: line @ by.T + add for name, line in some.items()} for some in (ones, places))
+    loops.side *= np.cbrt(np.linalg.det(by))
+    loops.shape(start_at)
+    marks, off = pairs(there, ones, loops, clay)
+    rest = {name: [((loops.points - place) ** 2).sum(1).argmin() for place in line] for name, line in {**ones, **places}.items()}
     now = loops.laid(start_at, clay, CLOSE if fitted else FAR, marks)
     side = float(np.median(np.linalg.norm(np.subtract(*now[loops.levels[0].sides].transpose(1, 0, 2)), axis=1)))
     finest = triangles(loops.levels[-1].quads)
     way = out_of(now, finest)
-    there, out = clay.nearest(now, way)
-    out = np.where((np.linalg.norm(there - now, axis=1) < 0.1 * side)[:, None], out, way)
-    places = {name: now[rows] for name, rows in rest.items()}
+    nearest, out = clay.nearest(now, way)
+    out = np.where((np.linalg.norm(nearest - now, axis=1) < 0.1 * side)[:, None], out, way)
+    every = {**there, **{name: now[rows] for name, rows in rest.items()}}
+    places = {name: every[name] for name in places}
 
-    weight, floor, gone, shown = counted(args, loops, now, out, places, covers, cut_by, side)
-    end = open_ends(loops, len(now))
-    choice = Choice(loops, now, out, weight, floor, gone)
+    weight, floor, gone, shown = counted(loops, now, out, places, covers, cut_by, side)
+    if gone.all():
+        raise Unreadable(f"All of this clay lies hidden behind {listed([part.title for part in cut_by])}, so --cut would leave nothing. Nothing was saved; change --cut or leave it out.")
+    end, some = open_ends(loops, len(now)), now[:len(weight)]
+    dense, light = TIMES * zones(asked_for(args.dense, every), some), np.where(zones(asked_for(args.light, every), some) > 0, UNDER, 1)
+    choice = Choice(loops, now, out, twin, weight, floor, dense, light, gone)
     low, high, cut = 1e-5 * side, 2 * side, None
     for _ in range(18):
         most = (low * high) ** 0.5
@@ -434,11 +488,22 @@ def mesh_from_loops(args):
     used, faces = np.unique(faces, return_inverse=True)
     faces, mesh, out, shown = faces.reshape(-1, 3), now[used], out[used], shown[used]
     mesh, crossed, still, far = uncrossed(mesh, faces, MOST_MOVED * side)
-    save(args.out, pack({args.name or clay_part.title.split("/")[-1]: (mesh, faces, out[faces])}, **credit(args)), args.clay)
-    return report(args, clay_part, clay, what, off, places, mesh, faces, out, shown, crossed, still, far, side, end[used])
+    data = pack({args.name or clay_part.title.split("/")[-1]: (mesh, faces, out[faces])}, **credit(args))
+    lines, picture = report(args, clay_part, clay, what, off, places, mesh, faces, out, shown, crossed, still, far, side, end[used])
+    # Nothing is written before all of it has worked.
+    if args.show:
+        try:
+            if args.out.exists():
+                args.out.open("r+b").close()
+        except OSError as e:
+            raise Unreadable(f"Could not save {args.out.name}: {e.strerror}.") from None
+        save_sheet(picture, args.show)
+        lines.append(f"{args.show}: clay and mesh beside each other.")
+    save(args.out, data, args.clay)
+    return "\n".join(lines)
 
 
-def counted(args, loops, now, out, places, covers, cut_by, side):
+def counted(loops, now, out, places, covers, cut_by, side):
     """How much an error counts at every point where a quad can be cut, and how much the size of a quad counts there. Which of the first quads are cut
     away. Then for all points: whether each can be seen."""
     level, count = loops.levels[2], loops.levels[2].count
@@ -458,12 +523,11 @@ def counted(args, loops, now, out, places, covers, cut_by, side):
             if not away.any():
                 raise Unreadable(f"Nothing of this clay lies hidden behind {part.title}. Is it in the same place as this clay? Else leave it out of --cut.")
             gone |= away
-    asked = [(name, wide * side) for word, wide in DENSE.items() for name in places if name.rstrip("LR 12345") == word]
-    dense = TIMES * zones(asked + args.dense, places, some)
-    weight = np.maximum(weight, dense) * np.where(zones(args.light, places, some) > 0, UNDER, 1)
+    asked = [(places[name], wide * side) for word, wide in DENSE.items() for name in places if name.rstrip("LR 12345") == word]
+    dense = TIMES * zones(asked, some)
     # A finest point is seen if one is that its quad came from.
     finer, came = np.r_[level.middle[level.real], level.center[level.above]] - count, np.tile(shown[level.quads[level.real]].astype(float), 2)
-    return weight, dense * SMALL, gone, np.concatenate([shown, level.mean_of(finer, came[:, None], len(now) - count)[:, 0] > 0])
+    return np.maximum(weight, dense), dense * SMALL, gone, np.concatenate([shown, level.mean_of(finer, came[:, None], len(now) - count)[:, 0] > 0])
 
 
 def open_ends(loops, count):
@@ -569,7 +633,7 @@ def where(place, places, side):
 
 
 def report(args, clay_part, clay, what, off, places, mesh, faces, out, shown, crossed, still, moved, side, end):
-    """What it says and draws: how far the mesh lies off the clay where it can be seen, and where most."""
+    """What it says, line by line, and the picture if one is wanted: how far the mesh lies off the clay where it can be seen, and where most."""
     spots = np.einsum("kj,njd->nkd", SPOTS, mesh[faces])
     ends = end[faces].all(1)
     seen, far = shown[faces].any(1) & ~ends, np.zeros(spots.shape[:2])
@@ -595,17 +659,19 @@ def report(args, clay_part, clay, what, off, places, mesh, faces, out, shown, cr
         names.append(name)
         if share and (n < CLOSE_UPS or row in inside):
             close.append((middle[row], way, label))
-    half, most, all_most = np.percentile(far[outside], [50, 95, 99.9])
-    lines = [f"{args.out}: {len(faces):,} triangles from {many(len(clay.faces), 'triangle')} of clay, with the loops of {what}.",
-             f"Off the clay on the surface: half within {half:.3f} mm, 95% within {most:.3f} mm, 99.9% within {all_most:.3f} mm. Farthest: "
-             + "; ".join(names[:len(rows)]) + ".",
+    if outside.any():
+        half, most, all_most = np.percentile(far[outside], [50, 95, 99.9])
+        off_clay = f"Off the clay on the surface: half within {half:.3f} mm, 95% within {most:.3f} mm, 99.9% within {all_most:.3f} mm." + f" Farthest: {'; '.join(names[:len(rows)])}." * bool(rows)
+    else:
+        off_clay = "No open surface to measure: every triangle lies at an open end or is hidden."
+    lines = [f"{args.out}: {len(faces):,} triangles from {many(len(clay.faces), 'triangle')} of clay, with the loops of {what}.", off_clay,
              *([f"Deep inside (visible from under {HARDLY:.0%} of directions): 95% within {np.percentile(far[deep], 95):.3f} mm. Farthest: {names[-1]}."] if inside else []),
              f"Triangle shape (1 is even): half above {np.median(shape):.2f}, 95% above {np.percentile(shape, 5):.2f}. Open edges: {len(found['open edge'])}."]
     if ends.any():
-        lines.append(f"Its open ends lie up to {far[ends].max():.2f} mm off the clay. They are not counted above.")
-    nails = [line for name, line in places.items() if name.startswith("nail ")]
-    if nails:
-        near = (((middle[:, None] - np.concatenate(nails)) ** 2).sum(2).min(1) < (DENSE["nail"] * side) ** 2) & seen
+        lines.append(f"Its open ends lie up to {far[ends].max():.2f} mm off the clay." + " They are not counted above." * bool(outside.any()))
+    nails = np.array([place for name, line in places.items() if name.startswith("nail ") for place in line]).reshape(-1, 3)
+    near = seen & (((middle[:, None] - nails) ** 2).sum(2) < (DENSE["nail"] * side) ** 2).any(1)
+    if near.any():
         lines.append(f"At the nails 95% lies within {np.percentile(far[near], 95):.3f} mm. A nail edge that is not clearly deeper than that is lost here: bake it, or give the nails loops of their own.")
     if off:
         lines.append(f"Marks left out, as they do not lie on this clay: {listed(off)}.")
@@ -613,10 +679,7 @@ def report(args, clay_part, clay, what, off, places, mesh, faces, out, shown, cr
         middles = still.mean(1) if len(still) else []
         left = "; ".join(where(middles[row], places, side) for row in spots_apart(middles, np.ones(len(still)), side, WORST)) if len(still) else ""
         lines.append(f"Went through itself in {many(crossed, 'place')}, " + (f"{len(still)} left at {left}" if left else "all undone") + f". Points moved at most {moved * 1000:.2f} mm for that.")
-    if args.show:
-        save_sheet(drawn(clay_part, Part("mesh", mesh, faces, normals=out[faces]), lines, close, side), args.show)
-        lines.append(f"{args.show}: clay and mesh beside each other.")
-    return "\n".join(lines)
+    return lines, drawn(clay_part, Part("mesh", mesh, faces, normals=out[faces]), lines, close, side) if args.show else None
 
 
 def drawn(clay, mesh, lines, worst, side):
@@ -643,11 +706,13 @@ if __name__ == "__main__":
     ap.add_argument("--as", dest="part_of", metavar="PART", help="base-person part name (e.g. Head, Hand L) when the clay part's name does not say")
     ap.add_argument("--triangles", type=int, required=True, metavar="N", help="target triangle count (at least 100)")
     ap.add_argument("--cover", type=Path, nargs="+", default=[], metavar="MODEL.glb", help="models hiding part of the clay for good (hair, clothes) in the same place; mesh goes coarse under them")
-    ap.add_argument("--cut", nargs="+", default=[], metavar="PART", help="parts of --cover (e.g. eyes) behind which the mesh is removed; errors if nothing lies behind them")
-    ap.add_argument("--dense", nargs=2, action="append", default=[], metavar=("PLACE", "METERS"), help="keep mesh dense within METERS of a named place or X,Y,Z (repeatable)")
-    ap.add_argument("--light", nargs=2, action="append", default=[], metavar=("PLACE", "METERS"), help="allow coarser mesh within METERS of a named place or X,Y,Z (repeatable)")
-    ap.add_argument("--marks", type=Path, nargs="+", default=[], metavar="MARKS.json", help="marks file for the clay (plus a second marks file on the .obj when using a quad .obj)")
+    ap.add_argument("--cut", nargs="+", default=[], metavar="PART", help="parts of --cover (e.g. eyes) behind which mesh is removed (one side only: name both sides); errors if nothing or all clay lies behind them")
+    ap.add_argument("--dense", nargs=2, action="append", default=[], metavar=("PLACE", "METERS"), help="keep mesh dense within METERS of a base-person/--marks name or X,Y,Z (repeatable; one side only)")
+    ap.add_argument("--light", nargs=2, action="append", default=[], metavar=("PLACE", "METERS"), help="allow coarser mesh within METERS of a base-person/--marks name or X,Y,Z (repeatable; one side only)")
+    ap.add_argument("--marks", type=Path, nargs="+", default=[], metavar="MARKS.json", help="clay marks file, plus a second marks file on the loops (required for .obj, optional for GLB)")
     ap.add_argument("--name", metavar="NAME", help="part name in the saved mesh (default: clay part's name)")
     ap.add_argument("--out", type=Path, required=True, metavar="MESH.glb", help="output light mesh (.glb)")
     ap.add_argument("--show", type=Path, metavar="PICTURE.png", help="sheet showing clay, mesh and triangles side by side, plus close-ups of worst spots (.png)")
+    # A place such as -0.1,0,0 would be taken for an option. With a space before it, it is not.
+    sys.argv[1:] = [" " * bool(re.match(r"-[\d.][^ ]*,", word)) + word for word in sys.argv[1:]]
     start(mesh_from_loops, ap)
