@@ -40,8 +40,8 @@ Units & places:
   to its outline).
 
 Keys:
-  edge      Closed hairline on the skin (8 to 17 points). Draw it straight over an ear: hair stops at the ear's root and thins out there
-            (an ear wholly inside is covered). With "mirror": true give one side from x = 0 to x = 0. Give a list of edges for a mane.
+  edge      Closed hairline on the skin (8 to 17 points; the last may repeat the first). Draw it straight over an ear: hair stops at the
+            ear's root and thins out there (an ear wholly inside is covered). With "mirror": true give one side from x = 0 to x = 0. Give a list of edges for a mane.
             Hair grows on the side with the highest clay point; override with "inside": [0.1, 0.8, "left"].
             "grows": [first, last] 1-based point numbers where hair grows away from the edge (e.g. a forehead combed back), or true for
             all of it; elsewhere hair runs toward the edge and ends there.
@@ -766,13 +766,19 @@ class Eyes:
                 best, most = (view, [spots[seen_.argmax()] @ way / self.unit for _, way in camera.ruler()]), seen_.sum()
         return best
 
+    def hidden(self, spots, pixels, camera, size, before):
+        """Which of these spots lie behind the parts `before` them. Each pixel has one, or several to choose from."""
+        over = seen_at(before, camera, size, pixels).reshape(-1, *[1] * (spots.ndim - 2), 3) - spots if before else np.full(spots.shape, np.nan)
+        return (over * camera.toward(spots)).sum(-1) > HIDDEN * self.size
+
+    def unseen(self, what, view, thing, spots, parts):
+        """What to say where these spots, the nearest ones, are all hidden in that view."""
+        there = self.seen_from(spots, parts)
+        return Unreadable(f"{what}: {view} cannot place it, as {thing} is hidden there." + (f' It is visible from "{there[0]}" at {place(there[1])}.' if there else ""))
+
     def land(self, places, parts, thing, before=()):
         """Where they are on these parts. What lies behind the parts `before` them is not seen, so a place beside the hair on one side of a head is never one on the other."""
         found = []
-
-        def hidden(spots, pixels, camera, size):
-            over = seen_at(before, camera, size, pixels) - spots if before else np.full(spots.shape, np.nan)
-            return (over * camera.toward(spots)).sum(1) > HIDDEN * self.size
         looks, alike = [None if view == "space" else self.look(what, view, at) for what, view, at in places], {}
         for n, look in enumerate(looks):
             if look:
@@ -781,7 +787,7 @@ class Eyes:
         for some in alike.values():  # all in one view at once
             (camera, size, _), pixels = looks[some[0]], np.array([looks[n][2] for n in some])
             spots[some] = seen_at(parts, camera, size, pixels)
-            missed[some] = ~np.isfinite(spots[some]).all(1) | hidden(spots[some], pixels, camera, size)
+            missed[some] = ~np.isfinite(spots[some]).all(1) | self.hidden(spots[some], pixels, camera, size, before)
         for (what, view, at), look, spot, miss in zip(places, looks, spots, missed):
             if not look:
                 found.append(at * self.unit)
@@ -797,12 +803,11 @@ class Eyes:
                 if before:
                     order = np.flatnonzero(np.isfinite(off))
                     for some in np.array_split(order[off[order].argsort()], max(len(order) // 200, 1)):  # the nearest ones first
-                        if not (away := hidden(every[some], xyz[some, :2], camera, size)).all():
+                        if not (away := self.hidden(every[some], xyz[some, :2], camera, size, before)).all():
                             off = np.where(np.isin(np.arange(len(off)), some[~away]), off, np.inf)
                             break
                     else:
-                        there = self.seen_from(every[order[off[order].argsort()][:200]], [*parts, *before])
-                        raise Unreadable(f"{what}: {view} cannot place it, as {thing} is hidden there." + (f' It is visible from "{there[0]}" at {place(there[1])}.' if there else ""))
+                        raise self.unseen(what, view, thing, every[order[off[order].argsort()][:200]], [*parts, *before])
                 near = np.flatnonzero(off < off.min() * 1.02 + 1e-3 * self.size * size[1] / camera.height)
                 near = near[xyz[near, 2].argmax()]
                 away = off.min() * camera.height / size[1]
@@ -1239,10 +1244,18 @@ def hair_mass(args):
     every = np.concatenate([spots * side for spots, line in zip(lines, said["edge"]) for side in ([1, 1, 1], [-1, 1, 1])[:1 + line["mirror"]]])
     skin_.flatten(every, WHOLE * np.linalg.norm(np.ptp(every, 0)), 1.6 if args.draft else 1)
     ends = [skin_.under(spots) for spots in lines]
+    for n, (spots, line) in enumerate(zip(ends, said["edge"])):
+        # An edge can end by naming its first place once more. That place then counts once, but "grows" can still go up to it.
+        line["again"] = bool(not line["mirror"] and np.linalg.norm(spots[-1] - spots[0]) < 2 * GRAIN * skin_.rough)
+        ends[n] = spots[:len(spots) - line["again"]]
+        if len(ends[n]) < 3:
+            raise Unreadable('"edge": "at" needs a list of 3 or more places.')
     lines = [closed_line('"edge"', spots, line["mirror"], skin_.rough, skin_) for spots, line in zip(ends, said["edge"])]
     inside = skin_.points[skin_.points[:, 1].argmax()] if said["inside"] is None else eyes.land(places[-1:], [skin_.part], skin_.part.title)[0]
     for spots, given, line in zip(ends, said["edge"], lines):
-        given["ends"] = np.sort(gap(spots[[n - 1 for n in given["grows"]]], line[:len(line) // 2 + 1 if given["mirror"] else None]).argmin(1)) if given["grows"] else None
+        given["ends"] = np.sort(gap(spots[[(n - 1) % len(spots) for n in given["grows"]]], line[:len(line) // 2 + 1 if given["mirror"] else None]).argmin(1)) if given["grows"] else None
+        if given["again"] and given["grows"] and given["grows"][1] > len(spots):  # to where the line starts again, all the way around
+            given["ends"] = np.array([0 if given["grows"][0] == 1 else given["ends"][1], len(line) - 1])
     skin_.split(lines, inside)
     skin_.around_ears(skin_.size)
     eyes.size = skin_.size

@@ -473,18 +473,18 @@ POINTED = ([0, 0.25, 0.6, 0.85, 1], [0.3, 1, 0.95, 0.55, 0.06])
 BOTH_ENDS = ([0, 0.25, 0.65, 1], [0.35, 1, 0.8, 0.1])
 
 
-def plump(t, tip):
-    """How wide a round lock is along its way, of its full width."""
-    return np.interp(t, [0, 0.15, 0.42, 0.75, 1], [0.12, 0.68, 1, 0.62, tip])
+def plump(t, tip, begins=0):
+    """How wide a round lock is along its way, of its full width. One that `begins` to show only there is still narrow at that place, or it would look cut off."""
+    return np.interp(t, [0, begins, 0.15 + begins, max(0.42, 0.3 + begins), 0.75, 1], [0.12, 0.12 + 1.2 * min(begins, 0.15), 0.68, 1, 0.62, tip])
 
 
-def bundle(path, out, wide, layer, rng, many, tip=0.12, around=74, loose=0.62, color=None, drawn=-1, wisps=0):
+def bundle(path, out, wide, layer, rng, many, tip=0.12, around=74, loose=0.62, color=None, drawn=-1, wisps=0, begins=0):
     """Round locks, each of many narrow cards side by side over half a tube. It starts narrow, fans out in the middle and ends in one or two fine points.
     So many `wisps` of a few single hairs leave it on the way."""
     n, t = len(path), np.linspace(0, 1, PLACES)
     wide = np.broadcast_to(wide, n).astype(float)
     side = np.cross(ways(path), out)
-    size = wide[:, None] / 2 * plump(t, tip)
+    size = wide[:, None] / 2 * plump(t, tip, begins)
     two = rng.random() < 0.5
     aside = np.where(two[:, None], np.array([-0.4, 0.4]) * loose + rng.normal(2) * 0.1 * loose, 0) * wide[:, None]
     high = rng.uniform(-0.3, 0.3, 2) * wide[:, None] * 0.45 * loose
@@ -717,7 +717,8 @@ def ending(coat, seed):
         lines = eased(np.stack(line[::-1], 1), 6)
         made = locks(lines, np.stack(outs[::-1], 1), wide * k * rng.uniform(0.8, 1.25), ([0, 0.25, 0.78, 1], [0.3, 1, 0.95, 0.08]), "base", rng.keys, rng.normal() * 0.1)
         root = coat.of_skin.closest(lines[:, :PLACES // 2])[0]  # one that comes from an ear, or from the neck below a flat end, has none
-        found.append(made.take(~(coat.ear[root].any(1) | by_cut(lines[:, -1]) & ~coat.covered[root].all(1))))
+        bare = ~coat.covered[root]
+        found.append(made.take(~(coat.ear[root].any(1) | bare[:, :PLACES // 8].all(1) | by_cut(lines[:, -1]) & bare.any(1))))  # nor one from bare skin
     for n, (room, wide, long, past, high) in enumerate(ENDING):
         i = coat.spots(room * k, seed, f"end {n}", edge)
         rng = Luck.at(seed, flow.points[i], f"end lock {n}")
@@ -726,7 +727,8 @@ def ending(coat, seed):
     skin = skin[clear(coat.skin[skin])]
     _, wide, long, past, high = ENDING[0]
     for n in range(4):  # where they lean apart, or have come to a point, more of them lie between
-        bare = skin[nearest(coat.skin[skin], np.concatenate([some.path[:, 4:-9] for some in found]).reshape(-1, 3), most=0.05 * k)[1] > BETWEEN * k]
+        middles = np.concatenate([some.path[:, 4:-9] for some in found]).reshape(-1, 3)
+        bare = skin[nearest(coat.skin[skin], middles, most=0.05 * k)[1] > BETWEEN * k] if len(middles) else skin
         some = []
         for i in in_turn(bare, coat.skin, seed, f"more {n}"):
             if not some or np.linalg.norm(coat.skin[some] - coat.skin[i], axis=1).min() > 0.006 * k:
@@ -961,18 +963,24 @@ def gaps(coat, path, wide):
 
 def backed(coat, path, wide, number, color, rng):
     """What lies behind a lock that stands a little off the hair: a dark card on edge from the lock down into the clay, so nobody looks through under it."""
-    found, (up, _, near) = [], coat.on(path)
+    found, (up, aside, near) = [], coat.on(path)
+    over = aside < CLAY_NEAR * coat.k  # past the edge of the hair there is nothing to close
     into = np.maximum(0.003 * coat.k, np.minimum(0.003 * coat.k + BED * coat.k, 0.5 * coat.thick[near]))  # the hair there can lie that much deeper than its clay
     foot = eased((coat.flow.points[near] - coat.flow.out[near] * into[:, None])[None], 4)
+    rows = []
     for first, last in gaps(coat, path, wide):
-        while first > 0 and up[first] > -0.5 * into[first]:
+        while first > 0 and up[first] > -0.5 * into[first] and over[first - 1]:
             first -= 1
-        while last < PLACES - 1 and up[last] > -0.5 * into[last]:
+        while last < PLACES - 1 and up[last] > -0.5 * into[last] and over[last + 1]:
             last += 1
+        if rows and first <= rows[-1][1]:  # it runs into the one before, so one card lies behind both
+            first, last = rows[-1][0], max(rows.pop()[1], last)
+        rows.append((first, last))
+    for first, last in rows:
         at = np.linspace(first, last, PLACES)[None]
         top, low = picked(path[None], at)[0], picked(foot, at)[0]
         top = top + unit(top - low) * 0.18 * wide  # strands are thin along its side, so that lies in the lock
-        tall = np.linalg.norm(top - low, axis=1)
+        tall = np.linalg.norm(top - low, axis=1) * np.interp(at[0], [first, first + 3, last - 6, last], [0.3, 1, 1, 0.1 if last < PLACES - 1 else 0.3])
         face = flat(np.cross(ways(path[None])[0][np.round(at[0]).astype(int)], unit(top - low)), ways(((top + low) / 2)[None])[0])
         found.append(locks(((top + low) / 2)[None], face, tall.max(), (tall / tall.max())[None], "back", rng.new(), 0.0, color, number))
     return together(found)

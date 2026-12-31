@@ -40,6 +40,9 @@ AT_ONCE, FACES, ROWS = 50_000, 2_000, 64  # pixels, faces and rows of pixels wor
 REACH = 0.1          # how far around a place other clay can darken it, as a share of the picture's longer side
 DEEP, LEAST = 0.4, 0.3  # a place that less light than this share reaches gets darker, down to this at the bottom of a deep hole
 BESIDE, RIM = 0.6, 0.95  # beside a deep opening, one that less than this reaches, and up to which share it is no lighter than clay that faces the viewer, or the rim would shine
+SCREEN, LENS = (1920, 1080), 30  # pixels, and degrees from its top to its bottom: how a player sees a character in a talk, or the closest camera of a game
+WIDE, ENOUGH = 1402, 420  # pixels: a row of a sheet, and a picture smaller than this is enlarged by whole pixels
+USUAL = [(30, 15), (210, 15)]  # the views where nobody asks for others
 OPENING = 0.25       # what counts as deep there
 AWAY = 0.04          # how far that goes from what is deep, as a share of the picture's longer side
 CREASE, ROUND = 0.6, 0.1  # clay that turns more than this from one pixel to the next has an edge there, and that turns this much within `AWAY` is a rim, in radians
@@ -491,6 +494,59 @@ def frame(parts, views, size, margin=1.08):
     return [Camera(*v, tuple(center), reach.max() * h / size) for v in views], (int(w), int(h))
 
 
+def from_afar(versions, views, meters, around=None):
+    """What a player sees from this many meters: for every view a camera, then the size all of them share, in the pixels of a real screen, and how
+    many times those have to be enlarged. A model or an area that is larger than the screen from there is cut off at its sides."""
+    if not 0 < meters < np.inf:
+        raise Unreadable("--distance must be greater than zero.")
+    every, dense = sum(versions, []), SCREEN[1] / (2 * meters * np.tan(np.radians(LENS) / 2))  # pixels for each meter there
+    if around:
+        point, tall, _ = close(every, around)
+        size = np.full(2, tall * dense)
+    else:
+        point = tuple(np.mean(bounds(every), 0))
+        spots = np.concatenate([Camera(*v, point, SCREEN[1] / dense, fov=LENS).project(np.concatenate([p.points[np.unique(p.faces)] for p in every]), SCREEN, clay=True) for v in views])
+        size = 2 * 1.08 * np.abs(spots[:, :2] - np.divide(SCREEN, 2)).max(0) if np.isfinite(spots).all() else np.array(SCREEN)
+        size = np.maximum(size, size.max() / 3)
+    size = tuple(np.clip(np.ceil(size - 1e-6), 1, SCREEN if not around else SCREEN[1]).astype(int).tolist())
+    tall = size[1] / dense
+    cameras = [Camera(*v, point, tall, fov=float(np.degrees(2 * np.arctan(tall / 2 / meters)))) for v in views]
+    for camera in cameras:
+        for parts in versions:
+            try:
+                spots_of(parts, camera, size)
+            except Unreadable:
+                raise Unreadable(f"From {length(meters)} away at {angle(camera.yaw, camera.elevation)}, the camera is inside the model. Use a larger --distance or another --angle, or leave out parts with --only.") from None
+    return cameras, size, max(1, ENOUGH // max(size))
+
+
+def afar(meters, times):
+    """How to say that, after the name of the view."""
+    return f", {length(meters)} away, {LENS}° field of view" + f", enlarged {times} times" * (times > 1)
+
+
+def enlarged(picture, times):
+    """The same pixels, only larger."""
+    if times == 1:
+        return picture
+    large = picture.resize((picture.width * times, picture.height * times), Image.Resampling.NEAREST)
+    large.info["views"] = [(x, y, w * times, h * times, (left, top, zoom * times), *shows) for x, y, w, h, (left, top, zoom), *shows in picture.info["views"]]
+    return large
+
+
+def packed(groups, across=WIDE):
+    """Rows of pictures that belong together, as many in each as fit side by side."""
+    rows, full = [], across
+    for group in groups:
+        wide = sum(max(tile.width, font(14, text).getlength(text)) + 14 for tile, text in group)
+        if full + wide > across + 14:
+            rows.append([])
+            full = 0
+        rows[-1] += group
+        full += wide
+    return rows
+
+
 def on_paper(picture):
     paper = Image.new("RGB", picture.size, PAPER)
     paper.info.update(picture.info)
@@ -721,6 +777,12 @@ def close_up(ap):
                     help="show only the area around this point, this many meters tall")
 
 
+def distance(ap):
+    """The option to look as a player does."""
+    ap.add_argument("--distance", type=float, metavar="METERS",
+                    help=f"show the model as a player sees it from this many meters: in perspective, at its true size on a screen {SCREEN[1]} pixels high with a {LENS}° field of view. Small pictures are enlarged by whole pixels with no detail added; larger ones are cut off at the sides. Measured to --around, or else the middle of the model")
+
+
 def close(parts, around):
     """The point and height of a close-up, and how to say it."""
     *point, tall = around
@@ -734,15 +796,38 @@ def close(parts, around):
 
 def start(tool, ap, saves=("out", "show")):
     """Run a tool on its options and print what it says. A problem with a file ends in one plain sentence. `saves` has the options that name a file it
-    writes. None of those can be a file it reads."""
+    writes. None of those can be a file it reads, and a run that fails leaves all of them as they were."""
     for stream in (sys.stdout, sys.stderr):  # Windows cannot pipe every name otherwise
         stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         args = ap.parse_args()
-        spare(args, saves, {name: path for name in saves if isinstance(path := getattr(args, name, None), Path)})
-        print(tool(args))
+        wanted = {name: path for name in saves if isinstance(path := getattr(args, name, None), Path)}
+        spare(args, saves, wanted)
+        with all_or_none(wanted.values()):
+            said = tool(args)
+        print(said)
     except Unreadable as e:
         raise SystemExit(str(e)) from None
+
+
+@contextmanager
+def all_or_none(files):
+    """What is saved in here stays only if all goes well. Else each of these files is as it was before, or gone if there was none."""
+    def held(file):
+        try:
+            return file.read_bytes() if file.is_file() else None
+        except OSError as e:
+            raise Unreadable(f"Could not save {file.name}: {e.strerror}.") from None
+    before = {file: held(file) for file in files}
+    try:
+        yield
+    except SystemExit:  # it is done, and says so with its exit code
+        raise
+    except BaseException:
+        for file, data in before.items():
+            if held(file) != data:
+                file.write_bytes(data) if data is not None else file.unlink()
+        raise
 
 
 def spare(args, saves, wanted):

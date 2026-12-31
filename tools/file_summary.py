@@ -7,7 +7,7 @@ The file cannot say which stage it is at, so add --stage from Game mesh on. With
 
   blockout, refine  clay: closed, and of one plain color
   mesh              Game mesh: openings are no fault, as cloth, cards and hidden ends are open on purpose. They are listed
-                    and ringed in blue as places to look at
+                    and ringed in blue as places to look at. So are thin triangles that catch the light, in purple
   surface, rig, lod Materials, Rigging and LODs: the same, and every material is listed with its maps and what is missing
 
 A skeleton, clips and shapes are named wherever the file has them. Red lines flag points with no joint, weights that do not
@@ -43,6 +43,9 @@ CROSSING, MISFIT, OPEN = "pair of crossing faces", "face with wrong normals", "o
 LOOK = "#2b63b8"  # places to look at that are no fault
 RINGED = 20      # openings in the pictures
 CLAY, TEXTURED = ("blockout", "refine"), ("surface", "rig", "lod")  # stages, and between them is the Game mesh
+SHINES = "#8e3fb5"  # and those that are thin triangles
+THIN, SHORT = 10, 0.002  # a thin triangle is this many times as long as it is wide. A shorter one than this share of the model is too small to see
+TURNED = 25      # degrees that the light on it turns away from both sides, and back
 LEAN = 25        # degrees. Every way to smooth or crease that we tried stays under 15
 
 
@@ -117,6 +120,46 @@ def misfits(part):
     return points[faces[(past > LEAN).all(1) | (past > 90).any(1) | (normals == 0).all(2).any(1) & way.any(1)]]
 
 
+def shining(part, size):
+    """The corners of the thin triangles on this part that show as a scratch, the longest first. `size` is that of the whole model.
+
+    It compares how the file shades both sides of every long edge. Along a bevel, a hem or a step the light turns from one side to the other, or both halves
+    of a square share it. A scratch turns away from what lies on both of its sides.
+    """
+    points, faces = part.welded
+    corners = points[faces]
+    sides = np.linalg.norm(np.roll(corners, -1, 1) - corners, axis=2)
+    long = sides.max(1)
+    double = np.linalg.norm(facing(points, faces), axis=1)
+    thin = (double > 0) & (long * long > THIN * double) & (long > SHORT * size)
+    if not thin.any():
+        return np.empty((0, 3, 3))
+    near = np.zeros(len(points), bool)
+    near[faces[thin]] = True
+    rows = np.flatnonzero(near[faces].sum(1) > 1)  # all that can share a side with one
+    faces, sides, thin = faces[rows], sides[rows], np.flatnonzero(thin[rows])
+    ends = np.stack([faces, np.roll(faces, -1, 1)], 2).reshape(-1, 2)
+    edge, count = np.unique(ends.min(1) * len(points) + ends.max(1), return_inverse=True, return_counts=True)[1:]
+    pairs = np.argsort(edge, kind="stable")
+    pairs = pairs[(count == 2)[edge[pairs]]].reshape(-1, 2)
+    other = np.full(len(ends), -1)
+    other[pairs] = pairs[:, ::-1]
+    shades = part.shading[part.whole][rows]
+    along = unit(shades + np.roll(shades, -1, 1)).reshape(-1, 3)  # how each side of each face is shaded
+    beside, along, shared = along[other].reshape(-1, 3, 3)[thin], along.reshape(-1, 3, 3)[thin], (other >= 0).reshape(-1, 3)[thin]
+    sides, one = sides[thin], np.arange(len(thin))
+    first = sides.argmax(1)
+    share = sides * shared
+    share[one, first] = 0
+    second, past = (unit((ways * share[..., None]).sum(1)) for ways in (along, beside))
+
+    def turn(a, b):
+        return np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1)))
+    away = turn(along[one, first], beside[one, first]) + turn(second, past) - turn(beside[one, first], past)
+    found = thin[(away > TURNED) & shared[one, first] & (2 * share.sum(1) > sides.max(1))]
+    return corners[rows[found[np.argsort(-long[rows[found]], kind="stable")]]]
+
+
 def faults(found, near):
     """Both ends and the middle of every trouble spot, together for each fault, and the least share of it you can see when it is in front.
 
@@ -176,26 +219,33 @@ def widest(holes, place):
     return f"{f'{len(holes):,} openings, the widest' if more else '1 opening,'} {length(wide)} across near {place(edges.reshape(-1, 3).mean(0))}."
 
 
+def scratches(thin, place):
+    """What to say about thin triangles that catch the light."""
+    spots = [place(corners.mean(0)) for corners in thin[:3]]
+    longest = length(np.linalg.norm(thin[0] - np.roll(thin[0], 1, 0), axis=1).max())
+    return f"{amount([len(thin)], 'thin triangle')} {'catch' if len(thin) > 1 else 'catches'} the light, {'the longest ' if len(thin) > 1 else ''}{longest} long, near {listed(dict.fromkeys(spots))}."
+
+
 def by_group(parts, checked):
     """A line for every part and every group, those with a fault first. Parts whose names differ only in their numbers share one if nothing is wrong
-    with them. `checked` has for every part how many shapes it has, its openings, and its faults in words."""
+    with them. `checked` has for every part how many shapes it has, its openings, its faults in words, and what to say about its thin triangles."""
     place, size, blocks = placed(parts, 2), Counter(p.group for p in parts), {}
-    for p, (shapes, holes, wrong) in zip(parts, checked):
+    for p, (shapes, holes, wrong, thin) in zip(parts, checked):
         group = p.group if size[p.group] > 1 else None
-        same = (group, p.path if wrong else " ".join(re.findall(r"[^\W\d_]+", p.name)), len(holes))
-        blocks.setdefault(group or same, {}).setdefault(same, []).append((p, shapes, holes, wrong))
+        same = (group, p.path if wrong or thin else " ".join(re.findall(r"[^\W\d_]+", p.name)), len(holes))
+        blocks.setdefault(group or same, {}).setdefault(same, []).append((p, shapes, holes, wrong, thin))
 
     def line(name, parts, what, said):
         low, high = bounds(parts)
         return f"{name}: {what}. {said}Middle {place((low + high) / 2)}, size {place(high - low)}."
 
     def told(some):
-        own, shapes, holes, wrong = zip(*some)
+        own, shapes, holes, wrong, thin = zip(*some)
         name = own[0].title if len(own) == 1 else " and ".join(p.title for p in own) if len(own) == 2 else f"{own[0].title} to {own[-1].title}, {len(own)} parts"
         holes = sum(holes, [])
-        said = " ".join(filter(None, [holes and widest(holes, placed(own)), wrong[0]])) or "Closed."
+        said = " ".join(filter(None, [" ".join(filter(None, [holes and widest(holes, placed(own)), wrong[0]])) or "Closed.", thin[0]]))
         what = amount([len(p.faces) for p in own], "triangle") + f", {amount(shapes, 'shape')}" * (max(shapes) > 1) + " each" * (len(own) > 1)
-        return line(name, own, what, f"{said} "), TROUBLE if wrong[0] else LOOK if holes else QUIET
+        return line(name, own, what, f"{said} "), TROUBLE if wrong[0] else LOOK if holes or thin[0] else QUIET
 
     def urgent(lines):
         return min([TROUBLE, LOOK, QUIET, INK].index(color) for _, color in lines)
@@ -214,7 +264,7 @@ def file_summary(args, parts):
     cameras, size = frame(parts, VIEWS, 420)
     low, high = bounds(parts)
     wide, tall, deep = map(length, high - low)
-    checked, spots, faulty, crossed, odd, is_open, holes = [], [], [], [], [], [], []
+    checked, spots, faulty, crossed, odd, is_open, holes, shine = [], [], [], [], [], [], [], {}
     for p in parts:
         found, shape = surface(p)
         around = [] if stage in CLAY or not len(found.get(OPEN, ())) else openings(found.pop(OPEN))
@@ -222,7 +272,9 @@ def file_summary(args, parts):
         spots += faults(found, np.ptp([low, high], 0).max() / 50) if found else []
         place = placed([p])
         wrong = ", ".join(f"{many(len(v), k)} near {place(v[0].reshape(-1, 3).mean(0))}" for k, v in found.items())
-        checked.append((len(np.unique(shape)), around, wrong and f"{wrong}."))
+        thin = shining(p, (high - low).max()) if stage == "mesh" else ()
+        checked.append((len(np.unique(shape)), around, wrong and f"{wrong}.", len(thin) and scratches(thin, place)))
+        shine |= {p.title: thin} if len(thin) else {}
         holes += around
         is_open += [p.title] if around else []
         crossed += [p.title] if CROSSING in found else []
@@ -244,6 +296,10 @@ def file_summary(args, parts):
                      + " Each shape is inspected alone, as shapes may go into each other on purpose." * (sum(shapes for shapes, *_ in checked) > 1))
     if is_open:
         facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it there on purpose, and can a camera see into it?", LOOK))
+    if shine:
+        count = sum(map(len, shine.values()))
+        facts.append((f"{amount([count], 'thin triangle')} of {sum(len(p.faces) for p in parts):,} {'catch' if count > 1 else 'catches'} the light, which is no fault by itself: {listed(sorted(shine, key=lambda name: -len(shine[name])))}. "
+                      "Look at each place up close: does it show as a scratch?", LOOK))
     if odd:
         facts.append((f"Stored normals do not fit the shape: {listed(odd)}.", TROUBLE))
     if bare := [p.title for p in parts if p.normals is None or np.isnan(p.normals).any()]:
@@ -260,13 +316,16 @@ def file_summary(args, parts):
         facts += [(text, TROUBLE) for text in missing] + whole
     else:
         facts.append((f"Clay is not plain: {', '.join(plain)}.", TROUBLE) if plain else "Clay is plain.")
-    if not (args and args.stage) and (plain or any(OPEN in wrong for *_, wrong in checked)):
+    if not (args and args.stage) and (plain or any(OPEN in wrong for _, _, wrong, _ in checked)):
         facts.append("Inspected as clay. If this is a later stage, name it with --stage.")
     lines = by_group(parts, checked)
 
     rings = [(*spot, TROUBLE) for spot in spots]
     for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
         rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, LOOK))
+    if shine:
+        worst = sorted((corners for thin in shine.values() for corners in thin), key=lambda one: -np.ptp(one, 0).max())[:RINGED]
+        rings += [(*spot, SHINES) for spot in faults({THIN: np.array(worst)}, (high - low).max() / 50)]
     tiles = []
     for camera in cameras:
         tile = on_paper(draw(parts, camera, size))
@@ -281,6 +340,7 @@ def file_summary(args, parts):
     words = "\n".join(f if isinstance(f, str) else f[0] for f in [*facts, *about, more, *lines])
     if rings:
         what = ["Red rings mark each fault."] * bool(spots) + [f"Blue rings mark {f'the {RINGED} widest openings' if len(holes) > RINGED else 'each opening'}."] * bool(holes)
+        what += [f"Purple rings mark {f'the {RINGED} longest thin triangles' if sum(map(len, shine.values())) > RINGED else 'each thin triangle'}."] * bool(shine)
         facts.append(f"{' '.join(what)} A dashed ring means it is partly or fully hidden.")
     across = sum(tile.width + 14 for tile, _ in tiles) - 14
     lists = [(about, "Materials")] * bool(about) + [(lines, f"Parts. {more}")]

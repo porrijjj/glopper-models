@@ -37,7 +37,8 @@ shapes are spread over several others.
 No open ends on page 1 does not mean all contacts are right: rounded tips that stop short, wide flat ends that leave only a
 thin slit, cloth standing off all around, and clay that bulges through cloth without a separate patch showing do not
 appear first. Overlap depth is the farthest point of one part's surface inside the other. Compare every contact against the
-reference; the tool only measures.
+reference; the tool only measures. For measuring, small openings get a flat lid. Sheets that are open all around cannot be
+measured.
 
 With --posed POSE.glb ..., the tool compares the model with poses of it, each saved as a still model whose parts have the
 same names, as glopper tool poses --stills does. Only what changes between two parts is listed, each once, with the pose
@@ -50,7 +51,7 @@ where it is largest:
   4. Parts that go wholly inside another, as a button that sinks in.
   5. Overlaps that are new or deeper. Bends and loose cloth do this on purpose.
 A rounded end is not found. The first two are only looked for where a pose keeps the same triangles. The points may be stored
-in another order. For measuring, small openings get a flat lid. Sheets that are open all around cannot be measured.
+in another order.
 """
 from hold_back import THREADS  # before NumPy
 
@@ -775,10 +776,11 @@ def part_contacts(args, parts):
     names, place = [p.title for p in parts], placed(parts)
     solids, inside = {}, Counter()
     with ThreadPoolExecutor(THREADS) as pool:
-        measured = list(pool.map(surface, parts))
+        lidded = [closed_up(part) or part for part in parts]
+        measured = list(pool.map(surface, lidded))
     for number, part in enumerate(parts):
         # One after the other, as the order they are made in decides the order of the faces where two of them overlap.
-        solid, count = measurable(part, measured[number])
+        solid, count = measurable(lidded[number], measured[number])
         inside[part.group] += count
         if solid is not None:
             solids[number] = solid

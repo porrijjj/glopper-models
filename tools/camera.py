@@ -29,10 +29,14 @@ class NotHere(Unreadable):
     """A picture marks only parts that this model does not have, though the model comes from the one that was marked."""
 
 
-def open_marks(path, twice=False):
-    """What the marks file says. `twice` allows a picture that shows the subject from several sides, with marks for each."""
+def open_marks(path, twice=False, bare=False):
+    """What the marks file says. `twice` allows a picture that shows the subject from several sides, with marks for each. `bare` allows a file without
+    pictures, for places on a model alone."""
     marks = opened(path)
-    if not isinstance(marks, dict) or not isinstance(marks.setdefault("points", {}), dict) or not isinstance(marks.get("pictures"), list) or not marks["pictures"]:
+    if bare := bare and isinstance(marks, dict) and "pictures" not in marks:
+        if not isinstance(marks.setdefault("points", {}), dict):
+            raise Unreadable(f'"points" and "lines" in {path.name} must map each name to [x, y, z] or a list of [x, y, z] places.')
+    elif not isinstance(marks, dict) or not isinstance(marks.setdefault("points", {}), dict) or not isinstance(marks.get("pictures"), list) or not marks["pictures"]:
         raise Unreadable('The marks file needs a "pictures" list with one or more pictures, and "points" on the model unless it only uses "directions".')
     known("The marks file", marks, ["points", "model", "off", "base", "pairs", "outline", "lines", "unseen", "pictures"])
     if not isinstance(marks.get("model", ""), str):
@@ -42,7 +46,7 @@ def open_marks(path, twice=False):
         raise Unreadable('"unseen" beside "pictures" must name "front" or "side" with a non-empty reason, such as {"side": "every picture is from the front"}.')
     known('"unseen" beside "pictures"', unseen, ["front", "side"])
     files = set()
-    for i, given in enumerate(marks["pictures"], 1):
+    for i, given in enumerate([] if bare else marks["pictures"], 1):
         if not isinstance(given, dict) or not isinstance(given.get("file"), str) or not ("points" in given or "directions" in given) or not isinstance(given.setdefault("points", {}), dict):
             raise Unreadable(f'Picture {i} needs a "file" name and its "points" or "directions".')
         name, file = Path(given["file"]).name, (path.parent / given["file"]).resolve()

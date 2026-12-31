@@ -194,7 +194,7 @@ class Surface:
     """The faces of one part that share a material. Everything about a corner has the shape (faces, 3, ...)."""
 
     def __init__(self, part, number, first, material):
-        self.part, self.number, self.material = part, number, material
+        self.part, self.points, self.number, self.material = part, part.points, number, material
         self.faces = part.faces[first:first + len(part.surfaces[number][1])]
         self.normals = part.shading[first:first + len(self.faces)]
         self.smooth = part.normals is not None and not np.isnan(part.normals[first:first + len(self.faces)]).any()
