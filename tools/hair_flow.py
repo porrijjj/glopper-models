@@ -16,6 +16,7 @@ HIGHS = [1, 0.92, 0.97, 0.88, 1, 0.94]
 SHORTER = [1, 0.8, 0.92, 0.72, 1.1]
 SWAY = 0.12                # how far wavy hair swings to its sides
 STEER = 1.3                # how far around a drawn clump the hair runs along with it
+DOWN = 0.7                 # how much of its way hair takes from the end of a part that narrows to a point. The rest still runs to its sides, or their edge looks cut
 TURN = 40                  # degrees the hair turns around a whorl
 WIDER = 1.4                # how much wider a clump can get to close a gap
 BEHIND = 1.2               # how far its root goes back, to come out from under those beside it
@@ -37,7 +38,8 @@ class Flow:
         self.points, self.out, self.rim = points[outer], out[outer], rim[outer]
         self.ends = new[ends[outer[ends].all(1)]]
         self.ear = ear[outer]
-        self.low = fill[outer] & (self.out[:, 1] < BOTTOM)  # hair that hangs ends at the bottom
+        self.free = fill[outer]
+        self.low = self.free & (self.out[:, 1] < BOTTOM)  # hair that hangs ends at the bottom
 
     def solve(self, starts, stops):
         """A value that climbs evenly from the starts, at 0, to the stops, at 1."""
@@ -86,8 +88,10 @@ class Flow:
     def near(self, places, wide):
         return gap(self.points, places).min(1) < wide
 
-    def run(self, starts, gather, drawn):
-        """`starts` are lines of places with a turn in degrees, `gather` the place where it all ends, and `drawn` paths with their widths."""
+    def run(self, starts, gather, drawn, tips=None):
+        """`starts` are lines of places with a turn in degrees, `gather` the place where it all ends, and `drawn` paths with their widths. `tips` are the
+        parts that narrow to a point, each with how far into it every place is and how much hair runs to its end there, both from 0 to 1, and the places
+        at that end. With them, hair that starts at every edge and hangs away from the skin, as at the end of a tail, runs to the place farthest from there."""
         wide = NEAR * self.size
         from_, to = np.zeros(len(self.points), bool), self.rim & ~self.ear | self.low  # hair runs past an ear, not into it
         for places, _ in starts:
@@ -95,17 +99,27 @@ class Flow:
         if gather is not None:
             from_, to = from_ | self.rim & ~self.ear, self.near(gather, wide)
         to &= ~from_
+        if tips is not None and from_.any() and not to.any() and self.free.any():
+            to = self.near(self.points[np.where(self.free, gap(self.points, self.points[from_]).min(1), 0).argmax()][None], wide) & ~from_
         if not from_.any() or not to.any():
             raise Unreadable('Move "flow" start or end ("gather" or "grows"): hair has nowhere to run.')
+        first, last, self.tip, down = from_.copy(), to.copy(), np.zeros(len(self.points)), np.zeros(len(self.points))
+        for into, near, end in tips or ():
+            if not from_[end].any():  # hair can start at a point too, as in the middle of a forehead
+                self.tip, down = np.maximum(self.tip, into), np.maximum(down, near)
+                first &= near == 0
+                last &= near == 0
+                last[end] = to[end] = True
         self.begin, self.finish = from_, to
-        value = self.solve(from_, to)
-        ways = self.climb(value)
+        ways = self.climb(self.solve(from_, to))
+        if down.any() and first.any():
+            ways = self.along(ways * (1 - DOWN * down)[:, None] + self.climb(self.solve(first, last)) * DOWN * down[:, None])
         begun, left = (gap(self.points, self.points[some]).min(1) for some in (from_, to))
         self.share = begun / (begun + left + 1e-9)
         if starts:
             away = np.stack([gap(self.points, places).min(1) for places, _ in starts], 1) + 1e-9
             weight = away ** -3.0
-            turn = np.radians(weight @ [turn for _, turn in starts] / weight.sum(1)) * (1 - np.clip((self.share - 0.6) / 0.4, 0, 1))
+            turn = np.radians(weight @ [turn for _, turn in starts] / weight.sum(1)) * (1 - np.clip((self.share - 0.6) / 0.4, 0, 1)) * (1 - down)
             ways = ways * np.cos(turn)[:, None] + np.cross(self.out, ways) * np.sin(turn)[:, None]
         ways = self.smoothed(ways, 3)
         for path, half in drawn:

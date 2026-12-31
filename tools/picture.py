@@ -42,6 +42,7 @@ DEEP, LEAST = 0.4, 0.3  # a place that less light than this share reaches gets d
 BESIDE, RIM = 0.6, 0.95  # beside a deep opening, one that less than this reaches, and up to which share it is no lighter than clay that faces the viewer, or the rim would shine
 OPENING = 0.25       # what counts as deep there
 AWAY = 0.04          # how far that goes from what is deep, as a share of the picture's longer side
+CREASE, ROUND = 0.6, 0.1  # clay that turns more than this from one pixel to the next has an edge there, and that turns this much within `AWAY` is a rim, in radians
 WAYS, STEPS = 6, 6   # how many ways each pixel looks for that clay, and how often along each
 # The pixels of a 4 by 4 block in an order that keeps numbers close to each other apart
 ORDER = sorted(product(range(4), repeat=2), key=lambda p: (0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5)[p[0] * 4 + p[1]])
@@ -342,6 +343,17 @@ def softened(values, reach):
     return values
 
 
+def turning(deep, faces, reach):
+    """How far the clay around each pixel turns within `reach` pixels, in radians. Flat clay doesn't, nor does it where it ends at a sharp edge."""
+    turns, there = np.zeros(deep.shape), np.isfinite(deep)
+    for one, other in ((np.s_[:-1], np.s_[1:]), (np.s_[:, :-1], np.s_[:, 1:])):
+        angle = np.linalg.norm(faces[one] - faces[other], axis=2) * (there[one] & there[other])
+        angle[angle > CREASE] = 0
+        turns[one] += angle / 2
+        turns[other] += angle / 2
+    return reach * softened(turns, reach) / np.maximum(softened(there * 1.0, reach), 1e-6)
+
+
 def eased(share):
     """From 0 to 1 without a bend at either end, or a line would show there."""
     return share * share * (3 - 2 * share)
@@ -359,6 +371,8 @@ def covered_at(row, column, depth, flat, shape, one, light):
     dark[tuple(low[:, one])] = np.clip((OPENING - light) / (OPENING / 2), 0, 1)
     by = softened(dark, round(AWAY * max(small)))[tuple(low[:, one])]
     by = by / (by + 0.06)  # also a narrow one counts
+    rim = np.clip(turning(deep, faces, round(AWAY * max(small)))[tuple(low[:, one])] / ROUND, 0, 1)
+    by = by * np.maximum(rim, eased(np.clip((BESIDE - light) / (BESIDE - DEEP), 0, 1)))  # flat clay beside an opening stays plain, but not inside one
     lit, shine = np.clip(light / (DEEP + (BESIDE - DEEP) * by), 0, 1), 1 - by * eased(np.clip((RIM - light) / (RIM - BESIDE), 0, 1))
     plain, tone = (shade(n, LIGHT + OTHER_LIGHT)[:, 0] for n in (np.array([(0, 0, 1.0)]), flat[one]))
     too_light = (1 - shine) * np.maximum(1 - plain / tone, 0)
@@ -867,7 +881,7 @@ def run(tool, ap, moves=False):
 
         def taken_by(others):
             one = len(others) == 1
-            return f"Will not overwrite {listed(others)}: {'it was' if one else 'they were'} not made by an earlier run with this --out, or {'was' if one else 'were'} changed since."
+            return f"Will not overwrite {listed(others)}: {'it was' if one else 'they were'} not made by this version with this --out, or {'was' if one else 'were'} changed since."
 
         def check(files, maybe=None):
             for file in files:

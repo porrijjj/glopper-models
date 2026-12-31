@@ -122,7 +122,7 @@ FLAT = 1e-6                # meters. A face lower than this has no area in the f
 THINNEST, HANGING = 0.0011, 0.06  # how thick hair clay has to be, and how much air can lie between it and the skin
 SOFTER = 4                 # how much smaller a copy of the strand picture they are looked for in
 FINE = 0.0007              # meters in a pixel where holes are looked for
-FILL = 0.3                 # of the size that is worth saying, from which it fills a hole
+FILL = 0.1                 # of the size that is worth saying, from which it fills a hole
 ROUNDS = 3                 # how often it looks for holes and fills them
 ALONGSIDE = 0.7            # how much a card has to be in line with a lock to run along it, from 0 to 1
 SAID = 6                   # places named in one message
@@ -443,7 +443,7 @@ def added(cards, points, normals, faces, color, spot):
     return {**{key: np.concatenate([cards[key], more[key]]) for key in more if key != "faces"}, "faces": np.concatenate([cards["faces"], more["faces"] + len(cards["points"])])}
 
 
-def inside(coat, color):
+def inside(coat, color, curls):
     """A dark closed layer inside the hair, from its own clay, so nobody looks through between the cards. It keeps away from where the hair ends."""
     k = coat.k
     points, faces = finer(coat.clay, coat.faces, COARSE * k * max(coat.thin, 0.5), ROUGHLY * k * coat.thin)
@@ -455,6 +455,7 @@ def inside(coat, color):
     down = unit(up + (out - up) * rise(start, 0.01 * k, 0.03 * k)[:, None])
     deep = over * (1 - (1 - DEEP) * rise(start, 0, SLOPE * k)) + 0.002 * k * (1 - rise(start, 0.006 * k, 0.02 * k))  # it comes out of the skin where the locks do
     deep = np.where(over > 0.05 * k, DEEP * 0.05 * k, deep)
+    deep = np.minimum(deep + coat.hair.mixed(points, coat.bed(curls))[0], np.maximum(deep, over - 0.0015 * k))
     if thin < 1:  # there is hardly room, so it lies just over the skin
         deep = np.minimum(deep, 0.55 * over)
     faces = faces[use[faces].all(1)]
@@ -750,7 +751,7 @@ def hair_cards(args):
     eyes = Eyes(args.source.parent, views, coat.size, said["unit"])
     flip = np.array([-1, 1, 1])
     body = [Part("Hair", coat.clay, coat.faces)]
-    land = lambda places: eyes.land(places, body, "the hair")
+    land = lambda places: eyes.land(places, body, "the hair", [skin])
     flow, starts = said["flow"], []
     if flow["start"]:
         spots = land(flow["start"])
@@ -784,7 +785,7 @@ def hair_cards(args):
     cards, folded = lay(coat, some, said)
     wrong = np.concatenate([folded, *(who for who, _ in on_face(coat, some, cards))]).astype(int)
     some, cards, folded = without(some, cards, folded, wrong[some.drawn[wrong] < 0])  # nobody misses one of those
-    p, n, f, color, uv = inside(coat, said["color"])
+    p, n, f, color, uv = inside(coat, said["color"], some.take(some.drawn >= 0))
     if len(f):
         cards = added(cards, p, n, f, color, uv)
     around = Around(coat, parts, body[0], picture, under[:, :3], under[:, 3:], TIPS if gather is None else THINS)  # the fine hairs around tied hair are meant to let skin through

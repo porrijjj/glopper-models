@@ -180,6 +180,7 @@ class File:
             if p.path in holds:  # other parts hang under it, so it is one of those in there
                 p.above, p.path = [*p.above, p.above[-1]], (*p.path, p.name)
         titled(self.parts)
+        self.model = self.parts  # with those of the other files that were read together with it, see `read`
 
     def _values(self, number):
         a = self.json["accessors"][number]
@@ -381,6 +382,8 @@ def read(paths, only=()):
             for p in file.parts:
                 p.above[0], p.path = (number, name), (name, *p.path[1:])
         titled(parts)
+    for file in files:
+        file.model = parts
     return grouped([parts[n] for n in named(only, parts)]) if only else parts
 
 

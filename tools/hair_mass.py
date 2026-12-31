@@ -108,6 +108,7 @@ STEP, BESIDE = 0.01, 0.35  # between the places measured along an outline, and h
 JUMP = 0.022               # how far a step of the edge can go once it lies on the skin
 LARGEST = 20               # thirds of the clay from corner to corner, that any size can have
 SHORT = 0.05               # how far a place can miss the hair and still mean its edge
+HIDDEN = 0.05              # how far behind something a place has to lie to be hidden by it. The edge of hair lies a little in the skin
 # Of the usual thickness
 THINNEST, TAPER, FEATHER, BACK = 0.3, 1.35, 0.4, 0.4  # inside the edge, how far in from it the full thickness starts, and how far clumps carry the edge out and valleys take it back
 LEVEL = 0.72               # of full height, how high a clump is where it leaves the edge as it was
@@ -755,22 +756,40 @@ class Eyes:
             return camera, size, pixel
         raise Unreadable(f"{what} misses all clay views in {view}. Read pixels from the top-left corner of the whole sheet.")
 
-    def land(self, places, parts, thing):
-        """Where they are on these parts."""
+    def land(self, places, parts, thing, before=()):
+        """Where they are on these parts. What lies behind the parts `before` them is not seen, so a place beside the hair on one side of a head is never one on the other."""
         found = []
-        for what, view, at in places:
-            if view == "space":
+
+        def hidden(spots, pixels, camera, size):
+            over = seen_at(before, camera, size, pixels) - spots if before else np.full(spots.shape, np.nan)
+            return (over * camera.toward(spots)).sum(1) > HIDDEN * self.size
+        looks, alike = [None if view == "space" else self.look(what, view, at) for what, view, at in places], {}
+        for n, look in enumerate(looks):
+            if look:
+                alike.setdefault(str(look[:2]), []).append(n)
+        spots, missed = np.full((len(places), 3), np.nan), np.zeros(len(places), bool)
+        for some in alike.values():  # all in one view at once
+            (camera, size, _), pixels = looks[some[0]], np.array([looks[n][2] for n in some])
+            spots[some] = seen_at(parts, camera, size, pixels)
+            missed[some] = ~np.isfinite(spots[some]).all(1) | hidden(spots[some], pixels, camera, size)
+        for (what, view, at), look, spot, miss in zip(places, looks, spots, missed):
+            if not look:
                 found.append(at * self.unit)
                 continue
-            camera, size, pixel = self.look(what, view, at)
-            spot = seen_at(parts, camera, size, np.array([pixel]))[0]
-            if not np.isfinite(spot).all():
+            camera, size, pixel = look
+            if miss:
                 every = np.concatenate([p.points for p in parts])
                 xyz = camera.project(every, size, clay=True)
                 off = np.nan_to_num(np.linalg.norm(xyz[:, :2] - pixel, axis=1), nan=np.inf)
                 if not np.isfinite(off).any():
                     ahead = ((every - camera.center) @ camera.axes()[:, 2] < camera.away).any()
                     raise Unreadable(f'{what}: {view} cannot place it, as {thing} lies {"too close to" if ahead else "behind"} the camera of that picture. Use another picture or a named view (such as "front" or "left").')
+                if before:
+                    order = np.flatnonzero(np.isfinite(off))
+                    for some in np.array_split(order[off[order].argsort()], max(len(order) // 200, 1)):  # the nearest ones first
+                        if not (away := hidden(every[some], xyz[some, :2], camera, size)).all():
+                            off = np.where(np.isin(np.arange(len(off)), some[~away]), off, np.inf)
+                            break
                 near = np.flatnonzero(off < off.min() * 1.02 + 1e-3 * self.size * size[1] / camera.height)
                 near = near[xyz[near, 2].argmax()]
                 away = off.min() * camera.height / size[1]

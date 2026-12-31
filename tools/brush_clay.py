@@ -627,16 +627,19 @@ def brush(part, strokes, say, others=()):
         raise Unreadable(f"{part.title} already has a broken surface near {say(place)}. Repair it first. glopper tool file-summary shows every spot.")
     # Shading that rounds off a sharp edge only fits large triangles. If it does not fit in the end, the strokes start again from shading that does.
     for shading in [None] if part.normals is None else [part.shading[part.whole], None]:
-        states, landed, kept, own, refused = [Clay(*part.welded, shading)], [], [], shape, {}
+        states, landed, kept, own, refused, without = [Clay(*part.welded, shading)], [], [], shape, {}, False
         for n, s in enumerate(strokes):
+            failed = len(refused)
             if s["does"] in LAID:
                 if len(states) == n + 1:  # or it went with those before it
                     own = lay(part, strokes[n:], states, landed, kept, own, say, others, refused)
+                    without |= 0 < failed < len(refused)
                 continue
             try:
                 clay, path, spots, by, own = made(part, s, [k for k, done in zip(zip(states, strokes), landed) if done], states[-1], kept, own, say, TRIES / (1 + len(refused)))
             except Unreadable as e:  # one run names all that can't be made
                 refused[id(s)] = str(e)
+                without |= failed > 0
                 states.append(states[-1])
                 landed.append(None)
                 continue
@@ -646,6 +649,7 @@ def brush(part, strokes, say, others=()):
             raise Unreadable(*refused.values())
         if refused:
             raise Unreadable("\n".join([f"{part.title}: {len(refused)} of {len(strokes)} strokes failed. Nothing was saved.",
+                                        *["Strokes after a failed one were tried without it, so they may be fine once it is corrected."] * without,
                                         *(refused[id(s)].removesuffix(" Nothing was saved.") for s in strokes if id(s) in refused)]))
         for s, clay in zip(strokes, states[1:]):
             if not (np.isfinite(clay.points).all() and np.isfinite(clay.shading).all()):
@@ -719,7 +723,7 @@ def made(part, s, done, before, kept, own, say, most):
 
 def lay(part, strokes, states, landed, kept, own, say, others, refused):
     """All folds and seams from here to the next other stroke, at once."""
-    every, before, shape, began = len(strokes), states[-1], own, None
+    every, before, shape = len(strokes), states[-1], own
     strokes = next([*some] for does, some in groupby(strokes, key=lambda s: s["does"] in LAID))
     wide, left = min(s["wide"] for s in strokes), strokes
 
@@ -731,16 +735,24 @@ def lay(part, strokes, states, landed, kept, own, say, others, refused):
         clay, by, own, lines, said, missed, places = laid(left)
         for s, why in missed:
             refused[id(s)] = str(why)
-        if lines and not by.any():
-            refused[id(left[0])] = f'{left[0]["where"]} moves nothing. Give it a larger amount, or place it farther from any "keep".'
-            break
-        close = np.array([gap(places, line.line).min(1) for line in lines]).argmin(0) if len(places) else np.zeros(0, int)
-        for k in np.unique(close):
-            s, place = lines[k].s, places[close == k][0]
-            if id(s) not in refused:
-                began = began or time.perf_counter()
-                near = [line.s for line in sorted(lines, key=lambda line: gap(place[None], line.line).min()) if line.s is not s]
-                refused[id(s)] = f"{s['where']} pushes the clay through itself near {say(place)}. {eased(s, near, laid, say, began)} Nothing was saved."
+        start, far = clay.points - by, np.linalg.norm(by, axis=1)
+        rows = np.flatnonzero(far[clay.faces].any(1))
+        ids, faces = np.unique(clay.faces[rows], return_inverse=True)
+        reach = [within_reach(start[ids], line.line, line.s["wide"] / 2 + np.max(line.s.get("edge", 0)))[1] < np.inf if len(ids) else np.zeros(0, bool) for line in lines]
+        for s in left:
+            if id(s) not in refused and not any(far[ids[near]].any() for line, near in zip(lines, reach) if line.s is s):
+                refused[id(s)] = f'{s["where"]} moves nothing. Give it a larger amount, or place it farther from any "keep".'
+        torn = {}
+        for k, place in zip(beside_line(places, lines), places):
+            if id(lines[k].s) not in refused:
+                torn.setdefault(id(lines[k].s), (lines[k].s, place))
+        for s, place in torn.values():
+            refused[id(s)] = f"{s['where']} pushes the clay through itself near {say(place)}. "
+        for s, fix in eased([s for s, _ in torn.values()], lines, laid, say) if torn else ():
+            if fix:
+                refused[id(s)] += f"{fix} Nothing was saved."
+            else:
+                del refused[id(s)]
         if not any(id(s) in refused for s in left):
             break
         # What comes after them is tried on the clay with all that can be made.
@@ -749,38 +761,72 @@ def lay(part, strokes, states, landed, kept, own, say, others, refused):
         states += [clay if left and by.any() else before] * len(strokes)
         landed += [None] * len(strokes)
         return own if left and by.any() else shape
-    start, far = clay.points - by, np.linalg.norm(by, axis=1)
-    rows = np.flatnonzero(far[clay.faces].any(1))
-    ids, faces = np.unique(clay.faces[rows], return_inverse=True)
     said += into(others, [line for line in lines if line.s["does"] == "fold"], start, start + by, say)
     faces, start, by, far = faces.reshape(-1, 3), start[ids], by[ids], far[ids]
     for s in strokes:
-        mine = [line for line in lines if line.s is s]
-        reach = [within_reach(start, line.line, s["wide"] / 2 + np.max(s.get("edge", 0)))[1] < np.inf for line in mine]
-        near = np.any(reach, 0)
+        mine, reached = zip(*[(line, near) for line, near in zip(lines, reach) if line.s is s])
+        near = np.any(reached, 0)
         some, own_ = np.unique(faces[near[faces].any(1)], return_inverse=True)  # only the clay there, or measuring takes too long
         small = Clay(start[some] + by[some], own_.reshape(-1, 3), np.zeros((len(own_.reshape(-1, 3)), 3, 3)))
         states.append(clay)
-        landed.append((before, mine[0].line, [start[rows] for rows in reach], far[near].max(initial=0), thinned(small, by[some], near[some], 30) if far[near].any() else (1, 1), said if s is strokes[0] else []))
+        landed.append((before, mine[0].line, [start[rows] for rows in reached], far[near].max(initial=0), thinned(small, by[some], near[some], 30) if far[near].any() else (1, 1), said if s is strokes[0] else []))
     return own
 
 
-def eased(s, near, laid, say, began):
-    """What to do about a fold or seam that breaks the clay: the first change that is seen to work."""
-    def works(change):
-        if time.perf_counter() - began > TRIES:
-            return False
-        try:
-            _, by, *_, missed, places = laid([{**s, **change}])
-        except Unreadable:
-            return False
-        return not missed and not len(places) and by.any()
-    if near and works({}):
-        return f"It works without {near[0]['name']}, which is too close there. Move them apart, or end one of them before that."
+def beside_line(places, lines):
+    """Which of these lines is nearest to each place."""
+    return np.array([gap(places, line.line).min(1) for line in lines]).argmin(0) if len(places) else np.zeros(0, int)
+
+
+def eased(torn, lines, laid, say):
+    """What to do about each fold or seam that breaks the clay: the first change that is seen to work beside all the others. Nothing for one that is
+    fine as it is once a steeper one beside it has changed."""
+    began, every, new, fixes, close = time.perf_counter(), {id(line.s): line.s for line in lines}, {}, {}, {}
+    for a in lines:
+        for b in lines:
+            if a.s is not b.s and (within_reach(a.line, b.line, sum(line.broad + line.inside for line in (a, b)))[1] < np.inf).any():
+                close.setdefault(id(a.s), set()).add(id(b.s))
+    some, last = set(), {id(s) for s in torn}
+    while last:  # those that break it and all that hang together with them
+        some |= last
+        last = {b for a in last for b in close.get(a, ())} - some
+
+    def hurt(ids, change):
+        """Which strokes the clay still breaks beside, or all of them if it can't be told."""
+        strokes = [change.get(k, every[k]) for k in every if k in ids]
+        was = {id(s): k for s, k in zip(strokes, [k for k in every if k in ids])}
+        _, _, _, lines, _, missed, places = laid(strokes)
+        return ids if missed else {was[id(lines[k].s)] for k in beside_line(places, lines)}
+    left, steep = [id(s) for s in torn], {id(s): abs(s[s["does"]]) / s["wide"] for s in torn}
+    first = {k: {**every[k], (does := every[k]["does"]): every[k][does] / 2} for k in left if steep[k] >= max(steep.get(o, 0) for o in {k, *close.get(k, ())})}
+    if len(first) < len(left):
+        still = hurt(some, first)
+        fine = [k for k in left if not still & {k, *close.get(k, ())}]
+        new = {k: first.get(k, every[k]) for k in fine}
+        fixes = {k: f'"{every[k]["does"]}": {say(first[k][every[k]["does"]])} works there' for k in fine if k in first}
+        left = [k for k in left if k not in new]
     for what, share in (("fold", 0.5), ("raise", 0.5), ("wide", 1.5), ("stitch", 0.75), ("edge", 1.5), ("seam", 0.5), ("fold", 0.25)):
-        if np.any(s.get(what)) and works({what: s[what] * share}):
-            return f'"{what}": {say(s[what] * share)} works there.'
-    return f'Make "{s["does"]}" smaller or "wide" larger there, or end it before that.'
+        change = {k: {**every[k], what: every[k][what] * share} for k in left if np.any(every[k].get(what))}
+        if change and time.perf_counter() - began < TRIES:
+            still = hurt(some, {**new, **change})
+            for k in change:
+                if not still & {k, *close.get(k, ())}:
+                    new[k], fixes[k] = change[k], f'"{what}": {say(change[k][what])} works there'
+            left = [k for k in left if k not in new]
+    if new and (left or len(some) < len(every)):  # all of it at once
+        still = hurt(set(every), new) | {*left}
+        while gone := {k for k in new if still & {k, *close.get(k, ())}}:
+            still |= gone
+            new = {k: s for k, s in new.items() if k not in gone}
+    for s in torn:
+        beside = [every[k]["name"] for k in every if k in close.get(id(s), ())]
+        too = [every[k]["name"] for k in new if k in close.get(id(s), ()) and new[k] is not every[k]]
+        if new.get(id(s)) is s:
+            yield s, None
+        elif id(s) in new:
+            yield s, fixes[id(s)] + (f" together with the change to {' and '.join(too)}." if too else ".")
+        else:
+            yield s, f'Make "{s["does"]}" smaller or "wide" larger there, or end it before that.' + (f" It is close to {' and '.join(beside)}, so moving them apart may help too." if beside else "")
 
 
 def into(others, lines, start, points, say):

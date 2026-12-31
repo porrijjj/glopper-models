@@ -55,6 +55,9 @@
   "crotch": ["Body", 66],
   "upper back": ["Body", 20],
   "waist back": ["Body", 36]},
+"nails": {
+  "Hand L": [221, 179, 262, 152, 302],
+  "Foot L": [2743, 4061, 3228, 4041, 5099]},
 "joints": {
   "shoulder": [["Body", 3066], ["Body", 3086]],
   "elbow": [["Body", 1340], ["Body", 1369]],
