@@ -41,12 +41,15 @@ poses   Joint turns, a clip and time in seconds, or both (named joints override 
             farther it turned. Clips count with all their moments. Then poses that would fill the gaps, several joints at
             once, because a shoulder and a spine fail together. It maps what was looked at, not how good it looks.
 
---stills saves each pose as a plain model with its textures, which every other tool can read.
+--stills saves each pose as a plain model with its textures, which every other tool can read. It replaces only stills that it
+saved itself and nobody changed since; otherwise it stops without saving, so name another folder.
 """
 import hold_back  # noqa: F401, before NumPy
 
 import argparse
 import json
+import re
+import zlib
 from dataclasses import dataclass, field, replace
 from itertools import count, islice, product
 from pathlib import Path
@@ -56,7 +59,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from build_clay import save
 from model import Part, Unreadable, facing, listed, many, named, unit
-from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, seen, upright, will_save
+from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, saved_as, seen, upright, will_save
 from rig import WAYS, Joint, Pose, Rig, doubts, still
 from surface import EXACT, crossings
 
@@ -69,6 +72,8 @@ WIDE = 0.03              # how far around a place counts as the same one, as a s
 STRETCHED, THIN = 1.5, 0.6  # times as long, and times as thick, from where on a place is pointed at
 ASKED = 1500             # places where thickness is measured
 REACH, SHARE = 25, 0.35  # a direction counts as shown this many degrees around a pose, or this share of how far the joint goes if that is less
+SUGGESTED = "-suggested.json"  # what the file of suggestions adds to the name after --out
+STILL = re.compile(rb"glopper tool poses, ([0-9a-f]{8})")  # what a still says made it, with a number for all else in the file
 MOMENTS, MOST = 30, 240  # of a clip: each second, and in all
 SHOWN, MORE, GAP, BLOCKED, OUTSIDE = "#a9c9e0", "#d9e8c4", "#f3c98b", "#a3a7ab", "#ecebe7"
 
@@ -151,6 +156,8 @@ def open_poses(path, model):
         return Rig(model), [], {}
     try:
         given = json.loads(path.read_text("utf-8-sig"))
+        if isinstance(given, dict):
+            given.pop("made", None)  # our own note, in a file of suggestions
     except OSError as e:
         raise Unreadable(f"Could not read {path.name}: {e.strerror}.") from None
     except ValueError as e:
@@ -643,6 +650,8 @@ def coverage_sheet(args, skin, poses, ranges, names):
     found = turned_to(rig, poses, ranges)
     before = {name: some.gaps() for name, some in found.items()}
     more = suggested(rig, found, names)
+    if more:
+        will_save(args, SUGGESTED)
     parts = skin.shown(rig.file)
     (camera,), size = frame(parts, [(30, 10)], 76)
     locator = Image.blend(Image.new("RGB", size, PAPER), on_paper(draw(parts, camera, size)), 0.6), camera
@@ -684,7 +693,18 @@ def as_written(pose, rig):
 
 
 def suggestions(args):
-    return args.out.with_name(f"{args.out.stem}-suggested.json")
+    return saved_as(args.out, SUGGESTED)
+
+
+def as_ours(still):
+    """The bytes of a still with the number that fits them, so that one saved here can be told from any other file, and from one changed since."""
+    blank = STILL.sub(b"glopper tool poses, " + b"0" * 8, still, count=1)
+    return blank.replace(b"glopper tool poses, " + b"0" * 8, b"glopper tool poses, %08x" % zlib.crc32(blank), 1)
+
+
+def is_ours(path):
+    data = path.read_bytes()
+    return bool(STILL.search(data)) and as_ours(data) == data
 
 
 def outputs(args, poses, ranges, more):
@@ -709,7 +729,11 @@ def outputs(args, poses, ranges, more):
             raise Unreadable(f"{option} would overwrite {path.name}, an input file. Choose another {'folder' if option == '--stills' else 'name'}.")
         if (other := taken.setdefault(str(path.resolve()).casefold(), what)) is not what:  # capitals alone make no other file on many computers
             raise Unreadable(f"{other} and {what} would both be saved as {path.name}. Rename one.")
-    will_save(args, *(page for _, page in pages))
+    if others := [path.name for path in stills.values() if path.exists() and not (path.is_file() and is_ours(path))]:
+        one = len(others) == 1
+        raise Unreadable(f"Will not overwrite {listed(others)}: {'it was' if one else 'they were'} not saved by an earlier run with --stills, or {'was' if one else 'were'} changed since. "
+                         "Choose a different --stills folder.")
+    will_save(args, *(page for _, page in pages), maybe=re.escape(SUGGESTED) if more else None)
     return [page for _, page in pages], stills
 
 
@@ -733,7 +757,7 @@ def poses(args, parts):
     rest = [] if any(pose.name == "rest" for pose in all_poses) else [Pose("rest")]
     more = list(islice(letters(all_poses), max(args.suggest, 0))) if "coverage" in args.show else []
     pages, stills = outputs(args, [*rest, *all_poses], ranges, more)
-    skin, sheets, words, extra = Skin(rig, args.only), [], [], []
+    skin, sheets, texts, words, extra = Skin(rig, args.only), [], [], [], []
     if "poses" in args.show:
         made, said = pose_sheets(args, skin, [*rest, *all_poses])
         sheets += made
@@ -747,14 +771,13 @@ def poses(args, parts):
         sheets.append(sheet)
         words += said
         if extra:
-            path = suggestions(args)
-            save(path, json.dumps({"poses": {pose.name: as_written(pose, rig) for pose in extra}}, indent=1).encode())
-            words.append(f"The suggestions are in {path.name}. Copy what you want to keep into the poses file.")
+            texts.append((SUGGESTED, json.dumps({"poses": {pose.name: as_written(pose, rig) for pose in extra}}, indent=1)))
+            words.append(f"The suggestions are in {suggestions(args).name}. Copy what you want to keep into the poses file.")
     if args.stills:
         for pose in [*rest, *all_poses, *extra]:
-            save(stills[pose.name], still(rig.posed(pose)))
+            save(stills[pose.name], as_ours(still(rig.posed(pose), "glopper tool poses, 00000000")))
         words.append(f"{args.stills}: {many(len(rest) + len(all_poses) + len(extra), 'still')}.")
-    return list(zip(pages, sheets, strict=True)), "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *filter(None, words)]), True
+    return [*zip(pages, sheets, strict=True), *texts], "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *filter(None, words)]), True
 
 
 class List(argparse.Action):

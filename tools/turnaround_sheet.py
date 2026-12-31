@@ -9,15 +9,16 @@ Yaw 0 is front, 90 is the model's own left, and elevation 90 looks straight down
 With --earlier, every view puts all versions side by side from one camera at one scale, oldest first and current last
 (repeat --earlier per version; several files after one --earlier are parts of that version).
 --angle with --around or --earlier draws only those angles at double size; --marks draws each picture's angle plus any
---angle at double size. With --around or --marks, each angle is lit from left and right, since one light can hide or flip a
-form (a form showing under one light is still there).
+--angle at double size. With --marks, or --around with --angle, each view is drawn twice (lit from left and right), since
+one light can hide or flip a form (a form under one light is still there); --around alone draws the 16 small views once.
 Red is a face seen from behind. Two-sided open surfaces show plain backs, though a face turned against the rest stays red.
 --triangles draws the triangles of a game mesh over the surface.
 Hollows and places beside other parts are darkened on the model by how much light nearby clay blocks (keeping about a third
 of brightness at the deepest spots so shape still shows): deep openings read clearly darker than shallow ones of the same
-width. Look at nostrils from below (seen level from the front, their inner wall stays lighter than in real light), and use a
-close-up (--around) for very small holes, which can be too small to measure on a whole model. On large triangles this can
-look like bad shading; add --no-hollows to turn all of it off and inspect the mesh's own saved shading.
+width. Look at nostrils from below to see their shape (from the front they are dark as in real light; from the side, dark at
+the back and lighter toward the front end than in real light). Use a close-up (--around) for very small holes, which can be
+too small to measure on a whole model. On large triangles this can look like bad shading; add --no-hollows to turn all of it
+off and inspect the mesh's own saved shading.
 If another part covers the one you want to see, name yours with --only.
 
 Reference pictures beside the clay (--marks):

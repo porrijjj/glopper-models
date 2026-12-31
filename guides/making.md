@@ -14,7 +14,7 @@ Read `start.md` (`glopper guide models/start`) first, and `references.md` for **
 | **Clothes** | Main volume, shape-making seams (sleeve-shoulder ridge), only two or three large uneven bulges shaping outline (cloth gathered above a boot) | Smaller folds, wrinkles, hems, piping, buttons | Weave, stitching, flat seams, patterns |
 | **Hair, fur** | Outer mass; large clumps only if staying solid | Single locks, smaller clumps, loose tips (solid only) | Individual strands |
 | **Belts, bags** | Strap or body, plain buckle or clasp, load-bearing loops and tabs | Belt holes, rivets, edge thickness | Stitching, scratches |
-| **Close face** | Lids around the eyeballs, lips, nostril wings, ears, brow ridge | Lid folds, lip edges, nostril rims, ear folds, frown lines, teeth, tongue | Pores, fine lines, lip color |
+| **Close face** | Lids around the eyeballs, lips, nostril wings and openings, ears, brow ridge | Lid folds, lip edges, sharp nostril rims, ear folds, frown lines, teeth, tongue | Pores, fine lines, lip color |
 | **Hands, paws** | Palm or paw, fingers or toes, pads | Knuckles, nails, claws, tendons | Fine skin lines |
 | **Machines, props** | Body, moving parts, mounts and pivots | Rounded edges, surface seams, screws, grooves | Wood grain, scratches |
 

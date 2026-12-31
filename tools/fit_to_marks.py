@@ -42,6 +42,8 @@ Output notes:
 
   "Check ..." flags marks that clash with the rest; a wrong mark warps nearby clay.
   "Still off" lists remaining misses in millimeters (largest first): picture direction, then model x, y, z.
+  "Lines still off" lists traced lines that the clay still misses clearly worse than points do.
+  "Pictures disagree about" flags a line whose traces conflict across pictures, leaving the clay between them.
   "Check the locked angle" means marks clearly fit another camera better than the locked one.
   "No mark held" lists named model points that moved far with no picture marking them.
   "No picture traces" lists model lines beside your points that no picture traces yet.
@@ -81,10 +83,10 @@ from join_parts import tidied
 from model import File, Part, Unreadable, facing, listed, many, named, unit
 from part_contacts import nearest_face
 from picture import Camera, draw, frame, length, mark, on_paper, options, page, save_sheet, seen, shown, start
-from reference_overlay import ENOUGH, SPOT, draw_lines, draw_moves, each_move, fit_spots, in_marks, load_marked, measured, millimeters, pieces, stacked, window
+from reference_overlay import ENOUGH, SPOT, draw_lines, draw_moves, each_move, fit_spots, in_marks, load_marked, measured, millimeters, pieces, stacked, way_in_words, window
 from soft_clay import gap, sides
 from surface import EXACT, crossings, surface
-from traced import even, lines_on_model, smooth, ways_across
+from traced import across, even, lines_on_model, smooth, ways_across
 from warp import FLIP, Warp
 
 # All of these are shares of the span: how far apart the marks lie on the model.
@@ -105,6 +107,7 @@ STRETCH, ROUGH, CLOSE = 0.5, 0.04, 0.15  # how much a whole model can be stretch
 FREE, NEAR, TURNED = 0.2, 0.06, 5  # how far from every mark clay counts as unmarked, over how much of it the turn is averaged, and how many degrees are worth saying
 LOST = 0.25  # how much of an outline can be out of reach before that is worth saying
 ODD = 3  # how many times stranger than usual a mark is that may be wrong
+LINE_OFF = 1.5  # how many times farther than points usually miss a line is off, or pictures put it apart, to be named: with marks 1 to 2 mm off by carelessness it stays under 1.25, one line 3 mm aside reaches 1.6
 WORST, FEW_MARKS, APART, TILE, TALL = 4, 10, 20, 480, 640
 LOOSE = np.array([5, 4, 2, 0.04, 0.25, 0.25, 0])  # how far off a camera can start: yaw, elevation, roll, size, across, up and lens
 LENS = 25            # degrees: the same for the lens, once the points show that the picture has one
@@ -133,6 +136,7 @@ class View:
     rows: list = ()          # which rows of the last warp are its points
     now: np.ndarray = None   # its places on the model as it is now
     held: tuple = None       # those and places along its lines, each with the way in the picture in which it has to stay
+    along: dict = field(default_factory=dict)  # by name, the places of its lines on the model as it is now
 
     @property
     def size(self):
@@ -811,6 +815,7 @@ def fit(parts, views, even_sides, ride=None):
     for view, (own, *lines) in zip(views, places):
         view.camera = resized(view.camera, by, old, new)
         view.now, wide = own, np.linalg.norm(np.ptp(view.pixels, 0))
+        view.along = dict(zip(view.lines, lines))
         view.held = tuple(np.concatenate(some) for some in zip((own.repeat(2, 0), np.tile(BOTH, (len(own), 1))), *((at, across) for at, _, across in along_lines(view, lines, wide))))
     return points, volume, span, alone, stretch, even_sides
 
@@ -835,6 +840,40 @@ def moves_of(view):
             others.append(other)
     there = view.see(np.zeros(7), view.now)[0]
     return measured(SimpleNamespace(camera=view.camera, others=others, places=view.now, marks=dict(zip(view.names, np.stack([view.pixels, there], 1)))), view.size)
+
+
+def name_of(line):
+    """The two sides count as one."""
+    return line[:-2] if line.endswith((" L", " R")) else line
+
+
+def lines_off(views, span, alike):
+    """What the pictures say about their lines on the bent model. The lines that are clearly off, the farthest first: how far on average, how far at the worst
+    spot, the way there and its pixel, the name and the view. And by name those that the pictures clearly put in different places, so no shape suits all of
+    them: how far each picture puts it from where it is, right and down, its name there and the view. All in meters. What counts as clear depends on how far
+    the points are off, as no line can be surer than the camera they give."""
+    far = [np.linalg.norm(view.see(np.zeros(7), view.now)[0] - view.pixels, axis=1) * view.see(np.zeros(7), view.now)[1] * view.trust for view in views]
+    usual, off, every = max(np.median(np.concatenate(far)), CAREFUL * span), [], {}
+    for view, own in zip(views, far):
+        limit = LINE_OFF * max(usual, np.median(own)) / view.trust
+        for name, (line, _) in view.lines.items():
+            there, meters = view.see(np.zeros(7), view.along[name])
+            if (miss := across(line, there)) is None:
+                continue
+            gone, meters = -miss.far * np.mean(meters), np.mean(meters)
+            step = np.linalg.solve(miss.out.T @ miss.out + 0.1 * np.eye(2), miss.out.T @ gone)  # of all of it, as far as its own direction shows
+            mirror = FLIP if alike and name.endswith(" L") else 1
+            every.setdefault(name_of(name) if alike else name, []).append((step, view.camera.axes()[:, :2].T * mirror * [[1], [-1]], limit, name, view))
+            if np.abs(gone).mean() > limit:
+                worst = np.abs(gone).argmax()
+                off.append((np.abs(gone).mean(), abs(gone[worst]), way_in_words(gone[worst] * miss.out[worst]), miss.spots[worst], name, view))
+    apart = {}
+    for name, some in every.items():
+        rows, steps = np.concatenate([ways / limit for _, ways, limit, *_ in some]), np.concatenate([step / limit for step, _, limit, *_ in some])
+        best, _, rank, _ = np.linalg.lstsq(rows, steps, rcond=0.05)
+        if len(some) > 1 and np.sum((steps - rows @ best) ** 2) > len(steps) - rank:
+            apart[name] = sorted(((step, own, view) for step, _, _, own, view in some), key=lambda s: -np.linalg.norm(s[0]))
+    return sorted((one for one in off if (name_of(one[4]) if alike else one[4]) not in apart), key=lambda one: -one[0]), apart
 
 
 def turn_words(camera):
@@ -868,6 +907,8 @@ def sizes(before, after, keep=None, ride=None, on=True):
 
 def report(views, off, span, alike, deeper):
     """What matters about a fit, the worst first."""
+    def spot(view, pixel):
+        return f"{view.picture.info['mirrored'] - pixel[0] if view.picture.info['mirrored'] else pixel[0]:.0f}, {pixel[1]:.0f}"
     said, write = [], millimeters(max(off[0][0], 1e-6))
     if strange := [f"{view.names[i]} in {view.name} ({write(far)} mm)" for far, _, view, i in odd_ones(off, span)]:
         said.append(f"Check {listed(strange)}: other marks put {'it' if len(strange) == 1 else 'them'} that far away (ignore if {'this mark is' if len(strange) == 1 else 'these marks are'} right{'; mark the mirror spot too for a one-sided feature' if alike else ''}).")
@@ -875,7 +916,7 @@ def report(views, off, span, alike, deeper):
         if view.better:
             said.append(f"Check the locked angle of {view.name}: its marks fit {turn_words(view.better)} clearly better than {turn_words(view.given)}. Give only [yaw, elevation] unless you know all 4 numbers.")
         if view.given and (turn := between(view.given, view.camera, view.now.mean(0))) > SURE:
-            said.append(f"Check marks in {view.name} first if your angle was right: camera moved {turn:.0f}° ({turn_words(view.camera)} vs {turn_words(view.given)}).")
+            said.append(f"Camera of {view.name} turned {turn:.0f}° from your angle ({turn_words(view.camera)} vs {turn_words(view.given)}) to fit its marks better. If your angle is right, check the marks or lock it with {in_marks(view.given)}.")
     if deeper is not None:
         kept, one = deeper < STAYED * span, len(views) == 1
         said.append(("Add a side picture to fit depth: one picture shows " + ("none" if kept else "little") if one else "Add a picture from another side to fit depth: these angles are nearly the same") +
@@ -885,13 +926,20 @@ def report(views, off, span, alike, deeper):
         said += [line + ", less sure" * unsure for unsure, _, line in wrong[:WORST]] + [f"  and {len(wrong) - WORST} more"] * (len(wrong) > WORST)
         if any(unsure for unsure, *_ in wrong[:WORST]):
             said.append("Less sure: a slightly different camera or one wrong mark could explain half or more.")
+    off_ones, apart = lines_off(views, span, alike)
+    if off_ones:
+        write_off = millimeters(off_ones[0][1])
+        said.append("Lines still off (mm: average, then worst spot):")
+        said += [f"  {name} in {view.name}: {write_off(mean)}, {way} {write_off(most)} at {spot(view, pixel)}" for mean, most, way, pixel, name, view in off_ones[:WORST]] + [f"  and {len(off_ones) - WORST} more"] * (len(off_ones) > WORST)
+    for name, some in apart.items():
+        write_off = millimeters(np.linalg.norm(some[0][0]))
+        said.append(f"Pictures disagree about {name}, so no shape fits them all (mm from the clay): " + ", ".join(f"{own} in {view.name} {way_in_words(step)} {write_off(np.linalg.norm(step))}" for step, own, view in some) +
+                    '. Check these traces; if all are right, lower "trust" on the picture you trust less.')
     for view in views:
         missed = [list(run) for lost, run in groupby(view.lost, lambda spot: spot is not None) if lost]
         if sum(map(len, missed)) > LOST * len(view.lost):
             longest = max(missed, key=len)
-            across, down = longest[len(longest) // 2]
-            across = view.picture.info["mirrored"] - across if view.picture.info["mirrored"] else across
-            said.append(f"Mark points or add a surface line near {across:.0f}, {down:.0f} in {view.name}: {sum(map(len, missed)) / len(view.lost):.0%} of its outline had no model edge close enough to follow.")
+            said.append(f"Mark points or add a surface line near {spot(view, longest[len(longest) // 2])} in {view.name}: {sum(map(len, missed)) / len(view.lost):.0%} of its outline had no model edge close enough to follow.")
     for view in views:
         if view.absent:
             said.append(f"{view.name}:{without(view.absent)}")
@@ -925,8 +973,6 @@ def not_held(marks, parts, points, views, span, alike):
 
 def not_traced(marks, views, span):
     """The lines that the marks file names on the model but no picture traces, though the pictures mark points right beside them. The two sides count as one."""
-    def name_of(line):
-        return line[:-2] if line.endswith((" L", " R")) else line
     traced_ones, near = {name_of(line) for view in views for line in view.lines}, np.concatenate([view.places for view in views])
     return list(dict.fromkeys(name_of(line) for line, places in (marks.get("lines") or {}).items() if name_of(line) not in traced_ones
                               and (at := [place for place in places if len(place) == 3 and all(isinstance(v, (int, float)) for v in place)])
@@ -1051,6 +1097,7 @@ def fit_to_marks(args):
         old, by = np.concatenate(bent), np.concatenate(points) - np.concatenate(bent)
         for view in views:
             view.now = view.now + by[gap(view.now, old).argmin(1)]
+            view.along = {name: line + by[gap(line, old).argmin(1)] for name, line in view.along.items()}
     crossed, shaped = [], []
     for part, begin, new, old, far in zip(parts, start_from, points, before, smoothed):
         now = tangles(part, new)
@@ -1076,6 +1123,7 @@ def fit_to_marks(args):
         put(file, part, some)
     for view in views:
         view.camera, view.now = resized(view.camera, by, old, new), new + (view.now - old) * by
+        view.along = {name: new + (line - old) * by for name, line in view.along.items()}
     for group in groups:
         (size, shows, _), (off, deep) = found[group[0]], lies[group[0]]
         size = size * by[0]
@@ -1090,7 +1138,7 @@ def fit_to_marks(args):
     if loose := not_held(marks, parts, points, views, span, alike):
         told.append(f"No mark held {listed([f'{name} ({length(far, 2)})' for far, name in loose], MOST_LOOSE)}, which moved that far: mark any you can see, or trace the outline there.")
     if flat := not_traced(marks, views, span):
-        told.append(f"No picture traces {listed(flat)}: trace {'it' if len(flat) == 1 else 'each'} where clearly visible, since points alone flatten the form.")
+        told.append(f"No picture traces {listed(flat)}: trace {'it' if len(flat) == 1 else 'each'} in every picture that shows any of it, since points alone flatten the form.")
     if free:
         place = new + (free[1] - old) * by
         told.append(f"Inspect unmarked clay beyond {free[2]} (near {', '.join(f'{v:.2f}' for v in place)}) from all sides: its surface turned {free[0]:.0f}°, more than any other unmarked area. Add a mark there to hold it.")

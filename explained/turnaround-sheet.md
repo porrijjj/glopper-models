@@ -26,7 +26,7 @@ Cloth, hair cards and other open sheets are often marked two-sided, so a game dr
 
 ## Shaded hollows and two lights on close-ups
 
-Every clay render darkens spots on the model (not the picture) the less light reaches them past nearby clay, keeping about a third of their brightness at the deepest spots so shape still shows. Depth versus width decides: wide and shallow stays light, wide and deep gets dark, and deep openings read darker than shallow ones of the same width. Ears, lips, wrinkles, close parts and raised forms look as before; older sheets differ inside deep openings.
+Every clay render darkens spots on the model (not the picture) the less light reaches them past nearby clay, keeping about a third of their brightness at the deepest spots so shape still shows. Depth versus width decides: wide and shallow stays light, wide and deep gets dark, and deep openings read darker than shallow ones of the same width. Older sheets differ inside and right beside deep openings (now darker and evenly shaded, with rims beside them no longer shining), and the crease under an ear rim can be a bit darker; the rest looks as before.
 
 On large game-mesh triangles, this darkening can shift per triangle, making streaks near a cuff or down a button look like bad shading on a clean mesh. Turn it off to disable all of it and see only the mesh's shading: any streak that stays is real.
 

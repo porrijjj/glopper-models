@@ -48,6 +48,8 @@ class Luck:
     @classmethod
     def at(cls, seed, places, name):
         keys = np.full(len(places), seed % 2 ** 64, np.uint64)
+        while seed := seed >> 64:  # the rest of a very large one
+            keys = stirred(keys) + np.uint64(seed % 2 ** 64)
         for x in np.round(np.asarray(places, float).T / SAME).astype(np.int64).astype(np.uint64):
             keys = stirred(keys + x + np.uint64(0x9E3779B97F4A7C15))
         return cls(keys, name)

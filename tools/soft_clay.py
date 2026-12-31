@@ -231,7 +231,8 @@ class Clay:
             spots = self.points[some]
             # Cells farther than this add nothing that shows.
             close = ((middle > spots.min(0) - 3 * wide) & (middle < spots.max(0) + 3 * wide)).all(1)
-            out[some] = np.exp(-(gap(spots, middle[close]) / wide) ** 2) @ push[close]
+            if close.any():  # or it has no way out, and stays
+                out[some] = np.exp(-(gap(spots, middle[close]) / wide) ** 2) @ push[close]
         return unit(out)
 
 
