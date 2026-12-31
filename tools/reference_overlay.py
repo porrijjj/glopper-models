@@ -141,7 +141,7 @@ import close_ups
 import traced
 from camera import OFF, SURE, TURNS, Search, between, every_part, find_camera, fits_too, marks_of, open_marks, picture_names, places_of, read_pair, short, without
 from model import Unreadable, bounds, listed
-from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, font, in_rows, labels, mark, on_paper, page, pen_over, run, shown, upright
+from picture import PAPER, SMOOTH, TROUBLE, Camera, command, draw, font, in_rows, labels, mark, on_paper, page, pen_over, run, shown, upright, will_save
 from traced import lines_on_model, smooth
 
 OUTLINE, MISSING, SPOT, LINE = "#ff1f6b", "#1677d2", "#12a150", "#00b4d8"
@@ -878,6 +878,8 @@ def from_lines(args, reference):
 
 def with_close_ups(args, parts):
     """The sheet, and the marks to check up close on sheets of their own: beside all the rest they would be too small to see."""
+    if args.marks and not (args.around or args.lines):  # else no mark is checked up close
+        will_save(args, maybe=r"-marks(-\d+)?\.png")
     args.close = argparse.Namespace(tiles=[], trail={}, names={})  # what every picture adds to
     sheet, words, fine = reference_overlay(args, parts)
     sheets = [page("Marks up close", [LOOK], rows) for rows in in_rows(in_rows(args.close.tiles, 2 * ACROSS), DOWN)]
@@ -1008,4 +1010,4 @@ if __name__ == "__main__":
     ap = command(__doc__, models="*")
     line_up_options(ap, several=True)
     ap.add_argument("--lines", type=Path, metavar="LINES.json", help="inner lines traced on the reference (pixels) to draw over the clay from the same camera, instead of what is traced in the marks file")
-    run(with_close_ups, ap, more=r"-marks(-\d+)?")
+    run(with_close_ups, ap)

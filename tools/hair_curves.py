@@ -1,5 +1,6 @@
 """Curves from root to tip for every lock of a hairstyle, over plain hair clay. They know nothing about cards."""
 from dataclasses import dataclass, fields, replace
+from zlib import crc32
 
 import numpy as np
 
@@ -13,18 +14,63 @@ SIZE = 0.27
 PLACES = 49                # along every curve
 CELL = 0.004               # between the places whose nearest clay and skin are known
 STEP = 0.003               # of a curve that follows the hair
+SAME = 1e-4                # places closer than this have the same random numbers
 USUAL = 0.008              # hair this thick or thicker has room for every layer
 BARE = 0.0004              # clay closer to the skin than this is where the hair ends
 THIN_EAR, NEAR_EAR = 0.014, 0.045  # how thick an ear is at most, and how far from the end of the hair it can be
-OVER_EAR, OVER_SKIN = 0.015, 0.012  # hair this close above an ear or bare skin lies over it
+OVER_EAR, OVER_SKIN = 0.0165, 0.012  # hair this close above an ear or bare skin lies over it
 ROOM = 0.0095              # how far the dark layer inside stays from where the hair ends
 CLAY_NEAR = 0.006          # how far to the side of the clay is still on it
 INNER = 0.012              # how far from where the hair ends that is
+SUNK = 0.012               # how far the start of a drawn lock moves into the hair by itself
 LIFTED = 0.15              # of the width of a curl, how far off the clay its underside can be before something has to be behind it
 FAR_OUT = 0.015            # clay this far from the skin hangs beside the head more than it lies on it
 BY_CUT = 0.048             # how far from the flat end of hanging hair its underside can still turn a lock around
 ISLAND = 0.02              # how wide a patch has to be to count as the inside of the clay
 AIR = 0.008                # a gap under it higher than this is meant to be seen, and stays open
+
+
+def stirred(keys):
+    """Whole numbers of 64 bits turned into others that have nothing in common with them (SplitMix64)."""
+    with np.errstate(over="ignore"):
+        keys = (keys ^ (keys >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        keys = (keys ^ (keys >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        return keys ^ (keys >> np.uint64(31))
+
+
+class Luck:
+    """Random numbers that belong to a place or a lock, so whatever changes elsewhere leaves them as they are. Each call gives one for every key, or a
+    row of so many `columns`."""
+
+    def __init__(self, keys, name=""):
+        self.keys, self.turn = stirred(np.asarray(keys, np.uint64) ^ np.uint64(crc32(name.encode()))), 0
+
+    @classmethod
+    def at(cls, seed, places, name):
+        keys = np.full(len(places), seed % 2 ** 64, np.uint64)
+        for x in np.round(np.asarray(places, float).T / SAME).astype(np.int64).astype(np.uint64):
+            keys = stirred(keys + x + np.uint64(0x9E3779B97F4A7C15))
+        return cls(keys, name)
+
+    def new(self):
+        """Other keys, for what is made of each."""
+        self.turn += 1
+        return stirred(self.keys ^ stirred(np.uint64(self.turn)))
+
+    def take(self, some):
+        return Luck(self.new()[some])
+
+    def random(self, columns=None):
+        keys = self.new()
+        if columns is not None:
+            keys = stirred(keys[..., None] ^ stirred(np.arange(1, columns + 1, dtype=np.uint64)))
+        return (keys >> np.uint64(11)) * 2.0 ** -53
+
+    def uniform(self, low, high, columns=None):
+        return low + (high - low) * self.random(columns)
+
+    def normal(self, columns=None):
+        return np.sqrt(-2 * np.log(1 - self.random(columns))) * np.cos(2 * np.pi * self.random(columns))
 
 
 @dataclass
@@ -38,6 +84,7 @@ class Locks:
     layer: np.ndarray    # (n,), its name
     color: np.ndarray    # (n, 3), NaN for the usual one
     drawn: np.ndarray    # (n,), number of the curl somebody drew that it belongs to, or -1
+    key: np.ndarray      # (n,), what its random numbers come from
 
     def __len__(self):
         return len(self.path)
@@ -46,16 +93,16 @@ class Locks:
         return Locks(*(getattr(self, f.name)[some] for f in fields(self)))
 
 
-def locks(path, out, wide, shape, layer, roll=0.0, color=None, drawn=-1):
+def locks(path, out, wide, shape, layer, key, roll=0.0, color=None, drawn=-1):
     n = len(path)
     shape = np.interp(np.linspace(0, 1, PLACES), *shape) if isinstance(shape, tuple) else shape
     return Locks(np.asarray(path, float), np.broadcast_to(out, (n, PLACES, 3)).astype(float), np.broadcast_to(wide, n).astype(float), np.broadcast_to(shape, (n, PLACES)).astype(float),
-                 np.broadcast_to(roll, n).astype(float), np.full(n, layer, dtype="U8"), np.broadcast_to(np.nan if color is None else color, (n, 3)).astype(float), np.broadcast_to(drawn, n).astype(int))
+                 np.broadcast_to(roll, n).astype(float), np.full(n, layer, dtype="U8"), np.broadcast_to(np.nan if color is None else color, (n, 3)).astype(float), np.broadcast_to(drawn, n).astype(int), np.broadcast_to(key, n))
 
 
 def together(some):
     some = [s for s in some if len(s)]
-    return Locks(*(np.concatenate([getattr(s, f.name) for s in some]) for f in fields(Locks))) if some else locks(np.zeros((0, PLACES, 3)), np.zeros(3), 0, ([0, 1], [1, 1]), "")
+    return Locks(*(np.concatenate([getattr(s, f.name) for s in some]) for f in fields(Locks))) if some else locks(np.zeros((0, PLACES, 3)), np.zeros(3), 0, ([0, 1], [1, 1]), "", np.uint64(0))
 
 
 # Many lines at once, as rows of places
@@ -290,6 +337,12 @@ class Coat:
         up = ((places - self.flow.points[near]) * self.flow.out[near]).sum(-1)
         return up, np.sqrt(np.maximum(far ** 2 - up ** 2, 0)), near
 
+    def landed(self, places):
+        """These places moved onto the clay."""
+        out, middle = self.hair.mixed(places, self.flow.out, self.flow.points)
+        out = unit(out)
+        return places - out * ((places - middle) * out).sum(-1, keepdims=True)
+
     def lifted(self, lines, least):
         """Lines moved out where they are closer to the skin than `least`, which can differ along them."""
         near = self.of_skin.closest(lines)[0]
@@ -330,15 +383,21 @@ class Coat:
             ended |= now
         return np.stack(found, 1), count, ended
 
-    def spots(self, room, rng, some=None):
-        """Rows of clay places, no two closer than `room`, which can differ by place. A place in `some` is taken first come, first served."""
+    def spots(self, room, seed, name, some=None):
+        """Rows of clay places, no two closer than `room`, which can differ by place. A place in `some` is taken first come, first served, and the `seed`
+        and `name` say in which order."""
         points, open_ = self.flow.points, np.ones(len(self.flow.points), bool) if some is None else some.copy()
         room, found = np.broadcast_to(room, len(points)), []
-        for i in rng.permutation(np.flatnonzero(open_)):
+        for i in in_turn(np.flatnonzero(open_), points, seed, name):
             if open_[i]:
                 found.append(i)
                 open_ &= ((points - points[i]) ** 2).sum(1) > room[i] ** 2
         return np.array(found, int)
+
+
+def in_turn(some, places, seed, name):
+    """Rows in random order. Each place has its own turn, however many others there are."""
+    return some[np.argsort(Luck.at(seed, places[some], name).random(), kind="stable")]
 
 
 class Drift:
@@ -354,14 +413,14 @@ class Drift:
 
 # Locks
 
-NARROW = ([0, 0.15, 0.6, 1], [0.7, 1, 0.95, 0.5])
-POINTED = ([0, 0.2, 0.6, 1], [0.9, 1, 0.95, 0.55])
+NARROW = ([0, 0.2, 0.6, 0.85, 1], [0.15, 1, 0.95, 0.55, 0.06])
+POINTED = ([0, 0.25, 0.6, 0.85, 1], [0.3, 1, 0.95, 0.55, 0.06])
 BOTH_ENDS = ([0, 0.25, 0.65, 1], [0.35, 1, 0.8, 0.1])
 
 
 def plump(t, tip):
     """How wide a round lock is along its way, of its full width."""
-    return np.interp(t, [0, 0.15, 0.42, 0.75, 1], [0.4, 0.78, 1, 0.62, tip])
+    return np.interp(t, [0, 0.15, 0.42, 0.75, 1], [0.12, 0.68, 1, 0.62, tip])
 
 
 def bundle(path, out, wide, layer, rng, many, tip=0.12, around=74, loose=0.62, color=None, drawn=-1, wisps=0):
@@ -371,28 +430,29 @@ def bundle(path, out, wide, layer, rng, many, tip=0.12, around=74, loose=0.62, c
     wide = np.broadcast_to(wide, n).astype(float)
     side = np.cross(ways(path), out)
     size = wide[:, None] / 2 * plump(t, tip)
-    two = rng.random(n) < 0.5
-    aside = np.where(two[:, None], np.array([-0.4, 0.4]) * loose + rng.normal(size=(n, 2)) * 0.1 * loose, 0) * wide[:, None]
-    high = rng.uniform(-0.3, 0.3, (n, 2)) * wide[:, None] * 0.45 * loose
+    two = rng.random() < 0.5
+    aside = np.where(two[:, None], np.array([-0.4, 0.4]) * loose + rng.normal(2) * 0.1 * loose, 0) * wide[:, None]
+    high = rng.uniform(-0.3, 0.3, 2) * wide[:, None] * 0.45 * loose
     color, drawn, found = np.broadcast_to(np.nan if color is None else color, (n, 3)), np.broadcast_to(drawn, n), []
     for m, angle in enumerate(np.linspace(-around, around, many)):
         half = np.where(two, m * 2 // many, 0)
-        angle = np.radians(angle + rng.uniform(-6, 6, n))
-        turn, deep = angle[:, None] + rng.normal(size=(n, 1)) * 0.3 * t, rng.uniform(0.8, 1.04, (n, 1))
-        own = rng.normal(size=(n, 2)) * wide[:, None] * np.where(rng.random((n, 1)) < 0.2, 0.16, 0.05)
+        angle = np.radians(angle + rng.uniform(-6, 6))
+        turn, deep = angle[:, None] + rng.normal(1) * 0.3 * t, rng.uniform(0.8, 1.04, 1)
+        own = rng.normal(2) * wide[:, None] * np.where(rng.random(1) < 0.2, 0.16, 0.05)
         part, late = rise(t, 0.5, 1), rise(t, 0.25, 1)
         row = np.arange(n)
         over = size * deep * np.sin(turn) + aside[row, half][:, None] * part + own[:, :1] * late
         up = 0.85 * size * (deep * np.cos(turn) - 1) + high[row, half][:, None] * part + 0.7 * own[:, 1:] * late
         lines = path + side * over[..., None] + out * up[..., None]
-        short = 1 if m == many // 2 else rng.uniform(0.84, 1, (n, 1))
-        found.append(locks(picked(lines, t * short * (PLACES - 1)), out, wide * 2.5 / many * rng.uniform(0.75, 1.2, n), NARROW, layer, angle, color, drawn))
+        first, last = (0, 1) if m == many // 2 else (rng.uniform(0, 0.16 if layer == "curl" else 0.06, 1), rng.uniform(0.8, 1, 1))  # no two start or end side by side
+        found.append(locks(picked(lines, (first + t * (last - first)) * (PLACES - 1)), out, wide * 2.5 / many * rng.uniform(0.75, 1.2), NARROW, layer, rng.new(), angle, color, drawn))
     for m in range(int(np.ceil(wisps))):
-        i = np.flatnonzero(rng.random(n) < wisps - m)
-        turn = np.radians(rng.uniform(-around, around, (len(i), 1))) + rng.normal(size=(len(i), 1)) * 0.6 * t
-        far = size[i] * (1 + rng.uniform(0.05, 0.3, (len(i), 1)) * np.sin(np.pi * np.clip(t * rng.uniform(0.9, 1.5, (len(i), 1)), 0, 1))) + wide[i, None] * rng.uniform(0, 0.25, (len(i), 1)) * t ** 2
+        i = np.flatnonzero(rng.random() < wisps - m)
+        own = rng.take(i)
+        turn = np.radians(own.uniform(-around, around, 1)) + own.normal(1) * 0.6 * t
+        far = size[i] * (1 + own.uniform(0.05, 0.3, 1) * np.sin(np.pi * np.clip(t * own.uniform(0.9, 1.5, 1), 0, 1))) + wide[i, None] * own.uniform(0, 0.25, 1) * t ** 2
         lines = path[i] + side[i] * (far * np.sin(turn))[..., None] + out[i] * (0.85 * (far * np.cos(turn) - size[i]) + 0.04 * wide[i, None])[..., None]
-        found.append(locks(picked(lines, t * rng.uniform(0.8, 1, (len(i), 1)) * (PLACES - 1)), out[i], wide[i] * rng.uniform(0.22, 0.4, len(i)), NARROW, "wisp", turn[:, 0], color[i], drawn[i]))
+        found.append(locks(picked(lines, t * own.uniform(0.8, 1, 1) * (PLACES - 1)), out[i], wide[i] * own.uniform(0.22, 0.4), NARROW, "wisp", own.new(), turn[:, 0], color[i], drawn[i]))
     return together(found)
 
 
@@ -412,10 +472,11 @@ def wound(line, out, turn, lean, start):
 LAYERS = {"base": (0.0165, (0.35, 0.6), 1.15, 0.15, 1.05, 0.034), "body": (0.0165, (0.58, 0.8), 1.25, 0.65, 1.0, 0.017), "fill": (0.025, (0.84, 1.03), 1.5, 1.0, 1.0, 0.0165)}
 
 
+SLIM = 0.5                 # how wide a lock is at an edge of the hair, of its width elsewhere
 STUB = 0.032               # a wide lock shorter than this, as where the hair turns at a parting, crumples
 
 
-def loose(coat, said, rng, curls):
+def loose(coat, said, seed, curls):
     """Hair that lies over the head in layers and ends where the clay does. `curls` are Locks somebody drew, which it makes room for."""
     flow, k, drift, found = coat.flow, coat.k, Drift(coat.k), []
     length, height = (0.056 * k, 0.0) if said["wave"] is None else said["wave"]
@@ -424,63 +485,68 @@ def loose(coat, said, rng, curls):
     if len(curls):
         taken = nearest(flow.points, curls.path[:, 4:].reshape(-1, 3), most=0.03 * k)[1]
     points, out, thick = flow.points, flow.out, coat.thick
+    slim = lambda far: SLIM + (1 - SLIM) * rise(far, 0.002 * k, 0.026 * k)  # near an edge of the hair the locks get narrower, and more of them lie side by side
+    to_edge = nearest(points, coat.edge, most=0.05 * k)[1] if len(coat.edge) else np.full(len(points), 1.0)
     for layer, (room, high, long, waves, longer, wide) in LAYERS.items():
         some = thick > 0.0025 * k * coat.thin
         if layer == "fill":
             some &= flow.share < 0.985
             if taken is not None:
                 some &= taken > 0.0085 * k
-        i = coat.spots(room * k * np.clip(0.62 + thick / (0.045 * k), 0.6, 1.15), rng, some)
+        i = coat.spots(room * k * np.clip(0.62 + thick / (0.045 * k), 0.6, 1.15) * slim(to_edge) ** 0.6, seed, layer, some)
         if not len(i):
             continue
-        long = long * (1 + 0.9 * (1 - bent)) * np.clip(0.026 * k + 2.1 * thick[i], 0.03 * k, 0.105 * k) * rng.uniform(0.8, 1.2, len(i))
-        back, a, _ = coat.follow(points[i], 0.5 * long, True, rng.integers(1, 6, len(i)))
-        on, b, ended = coat.follow(points[i], 0.6 * long, False, (rng.uniform(1.3, 4.3, len(i)) * (0.6 if layer == "base" else 1.3)).astype(int))
+        rng = Luck.at(seed, points[i], f"{layer} lock")
+        long = long * (1 + 0.9 * (1 - bent)) * np.clip(0.026 * k + 2.1 * thick[i], 0.03 * k, 0.105 * k) * rng.uniform(0.8, 1.2)
+        back, a, _ = coat.follow(points[i], 0.5 * long, True, rng.uniform(1, 6).astype(int))
+        on, b, ended = coat.follow(points[i], 0.6 * long, False, (rng.uniform(1.3, 4.3) * (0.6 if layer == "base" else 1.3)).astype(int))
         both = np.concatenate([back[:, ::-1], on[:, 1:]], 1)
         first = back.shape[1] - 1 - a
         lines = picked(both, first[:, None] + (a + b)[:, None] * np.linspace(0, 1, PLACES))
         keep = a + b >= 5
         lines, ended, i, long = evened(eased(lines[keep], 3)), ended[keep], i[keep], long[keep]
+        rng = rng.take(keep)
         n, s = len(lines), gone(lines)
         if not n:
             continue
         whole = s[:, -1:]
         t, (normal, deep) = s / whole, coat.hair.mixed(lines, out, thick)
         normal = unit(normal)
-        up = rng.uniform(*high, (n, 1)) * rise(s, -0.002 * k, np.clip(1.5 * deep.max(1, keepdims=True), 0.012 * k, 0.42 * whole))
+        up = rng.uniform(*high, 1) * rise(s, -0.002 * k, np.clip(1.5 * deep.max(1, keepdims=True), 0.012 * k, 0.42 * whole))
         up = (up - 1) * deep - 0.0015 * k * (1 - rise(s, 0, 0.006 * k))
         side, start = np.cross(ways(lines), normal), lines[:, 0]
-        wavy = waves * height * np.clip((deep - 0.004 * k) / (0.022 * k), 0.12, 1.15) * rng.uniform(0.55, 1.3, (n, 1)) * rise(t, 0.05, 0.55) * (1 + 0.35 * t)
-        phase = (2 * np.pi * 1.6 * drift(start) + rng.normal(size=n) * 0.35)[:, None] + 2 * np.pi * s / (longer * length) * rng.uniform(0.8, 1.35, (n, 1)) * (1 + 0.1 * t ** 2)
-        hand = np.where(drift(start + 0.5) > rng.normal(size=n) * 0.15, 1, -1)[:, None]
+        wavy = waves * height * np.clip((deep - 0.004 * k) / (0.022 * k), 0.12, 1.15) * rng.uniform(0.55, 1.3, 1) * rise(t, 0.05, 0.55) * (1 + 0.35 * t)
+        phase = (2 * np.pi * 1.6 * drift(start) + rng.normal() * 0.35)[:, None] + 2 * np.pi * s / (longer * length) * rng.uniform(0.8, 1.35, 1) * (1 + 0.1 * t ** 2)
+        hand = np.where(drift(start + 0.5) > rng.normal() * 0.15, 1, -1)[:, None]
         lines = lines + normal * (up + (0.35 if layer == "fill" else 0.22) * wavy * np.cos(phase))[..., None] + side * (wavy * np.sin(phase) * hand)[..., None]
         middle = deep.mean(1)
-        wide = wide * k * rng.uniform(0.65, 1.35, n) * np.clip(0.7 + middle / (0.05 * k), 0.7, 1.1)
+        wide = wide * k * rng.uniform(0.65, 1.35) * np.clip(0.7 + middle / (0.05 * k), 0.7, 1.1)
         if layer == "fill" and bent:
+            turn = 1.15 * bent * rng.uniform(110, 200) * (1 - 0.55 * ended) * np.clip(middle / (0.016 * k), 0.25, 1)
+            lean, begins = np.where(rng.random() < 0.5, -1, 1) * rng.uniform(0.9, 1.5), 1 - np.clip(rng.uniform(0.019, 0.029) * k / whole[:, 0], 0.15, 0.45)
             for m in range(n):
-                turn = 1.15 * bent * rng.uniform(110, 200) * (1 - 0.55 * ended[m]) * np.clip(middle[m] / (0.016 * k), 0.25, 1)
-                lines[m] = wound(lines[m], normal[m], turn, rng.choice([-1, 1]) * rng.uniform(0.9, 1.5), 1 - np.clip(rng.uniform(0.019, 0.029) * k / whole[m, 0], 0.15, 0.45))
+                lines[m] = wound(lines[m], normal[m], turn[m], lean[m], begins[m])
         lines = eased(coat.lifted(lines, np.where(s > 0.008 * k, 0.003 * k * coat.thin, -9)), 2)
         if layer == "fill":
-            wide = np.clip(wide * np.exp(rng.normal(size=n) * 0.35), 0.008 * k, 0.026 * k) * np.clip(middle / (0.014 * k), 0.5, 1)
+            wide = np.clip(wide * np.exp(rng.normal() * 0.35), 0.008 * k, 0.026 * k) * np.clip(middle / (0.014 * k), 0.5, 1)
             whole = gone(lines)[:, -1] > STUB * k
-            made = bundle(lines[whole], normal[whole], (wide * (1 + 0.35 * (1 - bent)))[whole], layer, rng, 4, around=25 + 49 * bent, wisps=0.3)
+            made = bundle(lines[whole], normal[whole], (wide * (1 + 0.35 * (1 - bent)) * slim(coat.hair.mixed(lines, to_edge)[0].mean(1)))[whole], layer, rng.take(whole), 4, around=25 + 49 * bent, wisps=0.3)
         else:
-            made = locks(lines, normal, wide, POINTED, layer, rng.normal(size=n) * 0.12)
-        found.append(cut_back(coat, on_clay(coat, made) if layer != "fill" else made, rng))
+            made = locks(lines, normal, wide, np.interp(t, *POINTED) * slim(coat.hair.mixed(lines, to_edge)[0]), layer, rng.keys, rng.normal() * 0.12)
+        found.append(cut_back(coat, on_clay(coat, made) if layer != "fill" else made))
     if bent:
-        found.append(hooks(coat, rng, bent))
-    return together([*found, ending(coat, rng)])
+        found.append(hooks(coat, seed, bent))
+    return together([*found, ending(coat, seed)])
 
 
-def kept(some, last, rng, least, first=0):
+def kept(some, last, name, least, first=0):
     """Every lock only from one row up to another, where it now ends in a point, some a little sooner. Those that get shorter than `least` go."""
     cut, first = last < PLACES - 1, np.broadcast_to(first, len(last))
-    last = np.maximum(np.where(cut, first + (last - first) * (1 - 0.25 * rng.random(len(last)) ** 2), last), first)
+    last = np.maximum(np.where(cut, first + (last - first) * (1 - 0.25 * Luck(some.key, name).random() ** 2), last), first)
     far, row, t = gone(some.path), np.arange(len(some)), np.linspace(0, 1, PLACES)
     long = far[row, last.astype(int)] - far[row, first]
     path, out = (picked(x, first[:, None] + (last - first)[:, None] * t) for x in (some.path, some.out))
-    shape = some.shape * np.where(cut[:, None], np.interp(t, [0, 0.6, 1], [1, 0.9, 0.2]), 1) * np.where(first[:, None] > 0, np.interp(t, [0, 0.2], [0.4, 1]), 1)
+    shape = some.shape * np.where(cut[:, None], np.interp(t, [0, 0.55, 1], [1, 0.9, 0.08]), 1) * np.where(first[:, None] > 0, np.interp(t, [0, 0.25], [0.15, 1]), 1)
     return replace(some, path=path, out=out, shape=shape).take(long > least)
 
 
@@ -491,11 +557,11 @@ def first_bad(bad, start=0):
     return np.where(bad.any(1), bad.argmax(1) - 1, PLACES - 1)
 
 
-def cut_back(coat, some, rng):
+def cut_back(coat, some):
     """Without what stands out of the clay or beside it, which looks like spikes."""
     up, aside, near = coat.on(some.path)
     rim = coat.flow.rim[near]
-    return kept(some, first_bad((np.where(rim, 0, up) > 0.0045 * coat.k) | (aside > np.where(rim, 0.02, 0.006) * coat.k), 3), rng, 0.012 * coat.k)
+    return kept(some, first_bad((np.where(rim, 0, up) > 0.0045 * coat.k) | (aside > np.where(rim, 0.02, 0.006) * coat.k), 3), "cut", 0.012 * coat.k)
 
 
 def on_clay(coat, some):
@@ -506,7 +572,7 @@ def on_clay(coat, some):
     return replace(some, shape=eased(np.where(past, 0.35, 1.0)[..., None] * some.shape[..., None], 6)[..., 0])
 
 
-def off_ears(coat, some, rng, whole=False):
+def off_ears(coat, some, whole=False):
     """Without what lies over an ear, or over bare skin farther down than hair falls at its end. Curls that hang free may do both. `whole` locks have
     to reach their end, as those that run to a tie do, or they go."""
     near, far = coat.of_skin.closest(some.path)
@@ -516,14 +582,16 @@ def off_ears(coat, some, rng, whole=False):
     first = np.where(over[:, 0], np.where(over.all(1), PLACES - 1, (~over).argmax(1)), 0)  # one that starts there starts later
     over &= np.arange(PLACES) >= first[:, None]
     last = np.maximum(first_bad(over), first)
-    return kept(some, np.where(whole & (last < PLACES - 1), first, last), rng, 0.008 * coat.k, first)
+    return kept(some, np.where(whole & (last < PLACES - 1), first, last), "ear", 0.008 * coat.k, first)
 
 
-def hooks(coat, rng, bent):
+def hooks(coat, seed, bent):
     """Small loose ends that leave the hair and bend round again, as open Cs, for its outline."""
     flow, k, found = coat.flow, coat.k, []
     start = nearest(flow.points, flow.points[flow.begin & flow.rim], most=0.05 * k)[1] if (flow.begin & flow.rim).any() else np.full(len(flow.points), np.inf)
-    for i in coat.spots(0.0245 * k, rng, (coat.thick > 0.011 * k) & (flow.share < 0.95) & (start > 0.022 * k)):
+    spots = coat.spots(0.0245 * k, seed, "hook", (coat.thick > 0.011 * k) & (flow.share < 0.95) & (start > 0.022 * k))
+    for i, key in zip(spots, Luck.at(seed, flow.points[spots], "hook lock").keys):
+        rng = Luck(key)
         place, out, way = flow.points[i], flow.out[i], flow.ways[i]
         side, turn = np.cross(out, way), rng.normal() * 0.9
         along = way * np.cos(turn) + side * np.sin(turn)
@@ -537,16 +605,16 @@ def hooks(coat, rng, bent):
         t, along = np.linspace(0, 1, PLACES)[:, None], ways(line[None])[0]
         for face, up, over in ((flat(np.tile(axis, (PLACES, 1)), along), 0, rng.uniform(0, 0.001)), (unit(np.cross(axis, along)), rng.uniform(-0.0012, 0), 0)):
             own = line + (unit(np.cross(axis, along)) * up + axis * over) * k * (1 - 0.8 * t ** 2) + axis * rng.normal() * 0.0012 * k * t
-            found.append(locks(picked(own[None], t.T * rng.uniform(0.86, 1) * (PLACES - 1)), face, rng.uniform(0.0036, 0.0056) * k, ([0, 0.2, 0.6, 1], [0.6, 1, 0.8, 0.15]), "hook"))
+            found.append(locks(picked(own[None], t.T * rng.uniform(0.86, 1) * (PLACES - 1)), face, rng.uniform(0.0036, 0.0056) * k, ([0, 0.2, 0.6, 1], [0.6, 1, 0.8, 0.15]), "hook", rng.new()))
     return together(found)
 
 
 # Under where loose hair ends: how far apart, how wide a card, how long, how far past the edge, and how high in the clay
-ENDING = [(0.006, 0.013, (0.024, 0.032), (0.001, 0.004), (0.15, 0.35)), (0.008, 0.01, (0.022, 0.034), (0.003, 0.008), (0.3, 0.55))]
-STRIP, BETWEEN = 0.018, 0.0035  # how far from the edge no skin may show, and how far from the middle of a card it would
+ENDING = [(0.0033, 0.0122, (0.02, 0.032), (0.002, 0.007), (0.15, 0.35)), (0.0055, 0.007, (0.018, 0.034), (0.003, 0.009), (0.3, 0.55))]
+STRIP, BETWEEN = 0.018, 0.0028  # how far from the edge no skin may show, and how far from the middle of a card it would
 
 
-def ending(coat, rng):
+def ending(coat, seed):
     """Short locks side by side along every edge where hair ends. The others get there by chance, as tips with skin between them."""
     flow, k, found, drift = coat.flow, coat.k, [], Drift(0.3 * coat.k)
     edge = flow.rim & ~flow.begin
@@ -572,11 +640,11 @@ def ending(coat, rng):
         lost = by_cut(here) & ((np.linalg.norm(way, axis=1) < 0.5) | ((unit(way) * end).sum(1) < -0.5))
         return np.where(lost[:, None], end, unit(way))
 
-    def lay(here, past, wide, long, high):
+    def lay(here, past, wide, long, high, rng):
         """From the tip back to the root, over the skin, since the clay can end like a wall."""
-        n, high = len(here), rng.uniform(*high, (len(here), 1))
-        lean = np.radians(10 * drift(here) + 4 * rng.normal(size=n))[:, None]
-        step, line, outs = (rng.uniform(*long, (n, 1)) * k + past) / (PLACES - 1), [], []
+        high = rng.uniform(*high, 1)
+        lean = np.radians(10 * drift(here) + 4 * rng.normal())[:, None]
+        step, line, outs = (rng.uniform(*long, 1) * k + past) / (PLACES - 1), [], []
         here = here + down(here, unit(coat.of_skin.mixed(here, coat.skin_out)[0])) * past
         for t in np.linspace(1, 0, PLACES):
             deep, out = coat.hair.mixed(here, coat.thick)[0], unit(coat.of_skin.mixed(here, coat.skin_out)[0])
@@ -586,25 +654,74 @@ def ending(coat, rng):
             way = down(here, out)
             here = here - (way * np.cos(lean * t) + np.cross(out, way) * np.sin(lean * t)) * step
         lines = eased(np.stack(line[::-1], 1), 6)
-        made = locks(lines, np.stack(outs[::-1], 1), wide * k * rng.uniform(0.8, 1.25, n), ([0, 0.2, 0.7, 1], [0.6, 1, 1, 0.6]), "base", rng.normal(size=n) * 0.1)
+        made = locks(lines, np.stack(outs[::-1], 1), wide * k * rng.uniform(0.8, 1.25), ([0, 0.25, 0.78, 1], [0.3, 1, 0.95, 0.08]), "base", rng.keys, rng.normal() * 0.1)
         root = coat.of_skin.closest(lines[:, :PLACES // 2])[0]  # one that comes from an ear, or from the neck below a flat end, has none
         found.append(made.take(~(coat.ear[root].any(1) | by_cut(lines[:, -1]) & ~coat.covered[root].all(1))))
-    for room, wide, long, past, high in ENDING:
-        i = coat.spots(room * k, rng, edge)
-        lay(flow.points[i], rng.uniform(*past, (len(i), 1)) * k, wide, long, high)
-    skin = np.flatnonzero(coat.covered & (nearest(coat.skin, flow.points[edge], most=0.05 * k)[1] < STRIP * k))
+    for n, (room, wide, long, past, high) in enumerate(ENDING):
+        i = coat.spots(room * k, seed, f"end {n}", edge)
+        rng = Luck.at(seed, flow.points[i], f"end lock {n}")
+        lay(flow.points[i], rng.uniform(*past, 1) * k, wide, long, high, rng)
+    skin = np.flatnonzero(coat.covered & (coat.to_edge > 0.003 * k) & (nearest(coat.skin, flow.points[edge], most=0.05 * k)[1] < STRIP * k))
     skin = skin[clear(coat.skin[skin])]
     _, wide, long, past, high = ENDING[0]
-    for _ in range(3):  # where they lean apart, more of them lie between
-        bare = skin[nearest(coat.skin[skin], np.concatenate([some.path[:, 4:] for some in found]).reshape(-1, 3), most=0.05 * k)[1] > BETWEEN * k]
+    for n in range(4):  # where they lean apart, or have come to a point, more of them lie between
+        bare = skin[nearest(coat.skin[skin], np.concatenate([some.path[:, 4:-9] for some in found]).reshape(-1, 3), most=0.05 * k)[1] > BETWEEN * k]
         some = []
-        for i in rng.permutation(bare):
+        for i in in_turn(bare, coat.skin, seed, f"more {n}"):
             if not some or np.linalg.norm(coat.skin[some] - coat.skin[i], axis=1).min() > 0.006 * k:
                 some.append(i)
         if not some:
             break
-        lay(coat.skin[some], coat.to_edge[some][:, None] + rng.uniform(*past, (len(some), 1)) * k, wide, long, high)
+        rng = Luck.at(seed, coat.skin[some], f"more lock {n}")
+        lay(coat.skin[some], coat.to_edge[some][:, None] + rng.uniform(*past, 1) * k, wide, long, high, rng)
     return together(found)
+
+
+# In a hole: how far apart, how wide a card, how long, and how high over the skin or how deep under the clay, of the hair's thickness
+FILLER = (0.0045, 0.0125, (0.024, 0.034), (0.1, 0.35), (0.15, 0.4))
+
+
+def filler(coat, places, on_skin, seed, turn):
+    """Short locks where one sees the skin, or nothing at all. Each runs as the hair around it does, over the skin or a little under the clay, so the others
+    lie over it and it shows only in the hole. It ends where the hair does. Every `turn` they lie nearer to the clay, since along its outline one looks
+    through only the outermost of it."""
+    flow, k, some, name = coat.flow, coat.k, [], f"gap {turn} {int(on_skin)}"
+    room, wide, long, high, low = FILLER
+    for i in in_turn(np.arange(len(places)), places, seed, name):
+        if not some or np.linalg.norm(places[some] - places[i], axis=1).min() > room * k:
+            some.append(i)
+    rng = Luck.at(seed, places[some], f"{name} lock")
+    step, sides_ = rng.uniform(*long, 1) * k / (PLACES - 1), []
+    for sign in (-1, 1):
+        here, line = places[some], []
+        for _ in range(PLACES // 2 + 1):
+            if on_skin:
+                out = unit(coat.of_skin.mixed(here, coat.skin_out)[0])
+                here = here - out * coat.above(here)[:, None]
+            else:
+                here = coat.landed(here)
+                out = unit(coat.hair.mixed(here, flow.out)[0])
+            line.append(here)
+            here = here + flat(coat.hair.mixed(here, flow.ways)[0], out) * step * sign
+        sides_.append(np.stack(line, 1))
+    lines = eased(np.concatenate([sides_[0][:, ::-1], sides_[1][:, 1:]], 1), 6)
+    near = coat.of_skin.closest(lines)[0]
+    ended = ~coat.covered[near] if on_skin else coat.on(lines)[1] > 0.003 * k
+    middle = PLACES // 2
+    first = np.where(ended[:, :middle].any(1), middle - ended[:, :middle][:, ::-1].argmax(1), 0)
+    last = np.where(ended[:, middle:].any(1), middle - 1 + ended[:, middle:].argmax(1), PLACES - 1)
+    out, deep = coat.hair.mixed(lines, flow.out, coat.thick)
+    last = np.maximum(last, first)
+    t = np.clip((np.arange(PLACES) - first[:, None]) / np.maximum(last - first, 1)[:, None], 0, 1)  # along what is left of each
+    if on_skin:
+        out = unit(coat.of_skin.mixed(lines, coat.skin_out)[0])
+        up = 0.0012 * k + rng.uniform(*high, 1) * deep * rise(t, 0, 0.4) * (1 - rise(t, 0.6, 1))
+    else:
+        deep = np.maximum(deep, 0)
+        up = np.clip(rng.uniform(*low, 1) * deep, 0.001 * k * coat.thin, 0.006 * k) / (1 + 2 * turn)
+        out, up = unit(out), -up - np.maximum(deep + 0.0005 * k - up, 0) * (1 - rise(t, 0, 0.3))  # its root goes down to the skin
+    made = locks(eased(lines + out * up[..., None], 2), out, wide * k * rng.uniform(0.85, 1.2), ([0, 0.25, 0.7, 1], [0.15, 1, 1, 0.1]), "base", rng.keys, rng.normal() * 0.08)
+    return off_ears(coat, kept(made, last, "gap", 0.006 * k, first))
 
 
 # Short hairs along the hairline: how far apart, how wide a card, how long, how high in the clay, and how far in front of the line they can start
@@ -612,7 +729,7 @@ FRINGE = [(0.0065, 0.0115, (0.014, 0.028), (0.15, 0.5), 0.009), (0.0055, 0.0095,
 SWIRL, CROOKED = 45, 20    # degrees they are turned, together with their neighbors and each by itself
 
 
-def hairline(coat, rng):
+def hairline(coat, seed):
     """Fine short hairs where the hair starts. They begin at different places, lean together in patches and bend back into the rest, so the skin shows
     less and less instead of ending at a line."""
     flow, k, found, drift = coat.flow, coat.k, [], Drift(0.45 * coat.k)
@@ -621,11 +738,12 @@ def hairline(coat, rng):
         edge &= nearest(flow.points, coat.skin[coat.ear], most=0.05 * k)[1] > 0.01 * k
     if not edge.any():
         return together([])
-    for room, wide, long, high, front in FRINGE:
-        i = coat.spots(room * k, rng, edge)
-        n, long = len(i), rng.uniform(*long, len(i))[:, None] * k
-        turn = np.radians(np.clip(SWIRL * drift(flow.points[i]) + CROOKED * rng.normal(size=n), -65, 65))[:, None]
-        ahead, high = front * k * rng.random((n, 1)) ** 2 * flow.begin[i][:, None] - 0.001 * k, rng.uniform(*high, (n, 1))
+    for n, (room, wide, long, high, front) in enumerate(FRINGE):
+        i = coat.spots(room * k, seed, f"edge {n}", edge)
+        rng = Luck.at(seed, flow.points[i], f"edge lock {n}")
+        long = rng.uniform(*long, 1) * k
+        turn = np.radians(np.clip(SWIRL * drift(flow.points[i]) + CROOKED * rng.normal(), -65, 65))[:, None]
+        ahead, high = front * k * rng.random(1) ** 2 * flow.begin[i][:, None] - 0.001 * k, rng.uniform(*high, 1)
         # They run over the skin, since the clay stands up like a wall where hair begins.
         here, step, line, outs = flow.points[i], (long + np.maximum(ahead, 0)) / (PLACES - 1), [], []
         way, out = coat.hair.mixed(here, flow.ways)[0], coat.of_skin.mixed(here, coat.skin_out)[0]
@@ -639,7 +757,7 @@ def hairline(coat, rng):
             way, bent = flat(way, out), turn * (1 - 1.2 * t)  # it starts out crooked and falls in with the rest
             here = here + (way * np.cos(bent) + np.cross(out, way) * np.sin(bent)) * step
         lines = eased(np.stack(line, 1), 6)
-        found.append(locks(lines, np.stack(outs, 1), wide * k * rng.uniform(0.75, 1.25, n), BOTH_ENDS, "edge", rng.normal(size=n) * 0.12))
+        found.append(locks(lines, np.stack(outs, 1), wide * k * rng.uniform(0.75, 1.25), BOTH_ENDS, "edge", rng.keys, rng.normal() * 0.12))
     return together(found)
 
 
@@ -647,14 +765,15 @@ def hairline(coat, rng):
 
 START = (0.001, 0.008)     # how far in from the hairline the locks start
 
-def tied(coat, rng, tie, tail, wave=None):
+def tied(coat, seed, tie, tail, wave=None):
     """Long hair drawn from where it starts to a tie. `tail` has the path and width of what hangs from there, or is None. `wave` is as in loose hair:
     the tail has all of it, and the hair drawn tight over the head a little."""
     flow, k, found = coat.flow, coat.k, []
     edge = flow.begin & flow.rim
 
-    def lay(layer, i, more, wide, high):
+    def lay(layer, i, more, wide, high, turn=0):
         """Locks from places on the clay to the tie."""
+        rng = Luck.at(seed, flow.points[i], f"{layer} lock {turn}")
         lines, count, _ = coat.follow(flow.points[i], 3 * coat.size)
         if more:
             back, a, _ = coat.follow(flow.points[i], more, True)
@@ -664,42 +783,42 @@ def tied(coat, rng, tie, tail, wave=None):
             first = np.zeros(len(i), int)
         keep = count >= 7
         lines = evened(eased(picked(lines, first[:, None] + count[:, None] * np.linspace(0, 1, PLACES))[keep], 6))
-        n = len(lines)
+        n, rng = len(lines), rng.take(keep)
         if not n:
             return np.zeros((0, 3))
         if not more:  # each starts a little way in, so together they end in no line. The fine hairs fill that
-            lines = picked(lines, PLACES - 1 - (PLACES - 1) * (1 - np.minimum(rng.uniform(*START, (n, 1)) * k / gone(lines)[:, -1:], 0.3)) * np.linspace(1, 0, PLACES))
+            lines = picked(lines, PLACES - 1 - (PLACES - 1) * (1 - np.minimum(rng.uniform(*START, 1) * k / gone(lines)[:, -1:], 0.3)) * np.linspace(1, 0, PLACES))
         s, t = gone(lines), np.linspace(0, 1, PLACES)[None]
         normal, deep = coat.hair.mixed(lines, flow.out, coat.thick)
         normal = unit(normal)
-        up = rng.uniform(*high, (n, 1)) * rise(s, -0.002 * k, 0.022 * k)
+        up = rng.uniform(*high, 1) * rise(s, -0.002 * k, 0.022 * k)
         lines = lines + normal * ((up - 1) * deep - 0.0008 * k * (1 - rise(t, 0, 0.05)))[..., None]
         if layer == "strand":
             bow = np.sin(np.pi * t)
-            lines = lines + normal * (0.0015 * k * bow)[..., None] + np.cross(normal, ways(lines)) * (rng.normal(size=(n, 1)) * 0.004 * k * bow)[..., None]
+            lines = lines + normal * (0.0015 * k * bow)[..., None] + np.cross(normal, ways(lines)) * (rng.normal(1) * 0.004 * k * bow)[..., None]
         ends = np.linalg.norm(lines[:, -1] - tie, axis=1) < 0.035 * k
         into, on = (tie, tie - flow.out[np.linalg.norm(flow.points - tie, axis=1).argmin()] * 0.004 * k) if tail is None else (tail[0][5], tail[0][11])
         last = lines[:, -1]
         longer = np.concatenate([lines, (0.35 * last + 0.65 * into)[:, None], (on + 0.3 * (last - into))[:, None]], 1)
         lines = np.where(ends[:, None, None], eased(evened(longer), 3), lines)
         if wave is not None and layer != "under":
-            phase = 2 * np.pi * (s / wave[0] + 0.8 * Drift(k)(lines[:, 0])[:, None])[..., None] + rng.normal(size=(n, 1, 1)) * 0.3
+            phase = 2 * np.pi * (s / wave[0] + 0.8 * Drift(k)(lines[:, 0])[:, None])[..., None] + rng.normal(1)[..., None] * 0.3
             lines = lines + np.cross(normal, ways(lines)) * (TIGHT * wave[1] * rise(t, 0.05, 0.3) * (1 - rise(t, 0.7, 0.95)))[..., None] * np.sin(phase)
         lines = eased(coat.lifted(lines, np.where(t > 0.04, 0.0018 * k * coat.thin, -9) * np.ones((n, 1))), 2)
-        found.append(locks(lines, normal, wide * k * rng.uniform(0.8, 1.25, n), ([0, 0.05, 0.14, 0.6, 1], [0.4, 0.75, 1, 0.75, 0.34]), layer, np.radians(rng.normal(size=n) * 5)))
+        found.append(locks(lines, normal, wide * k * rng.uniform(0.8, 1.25), ([0, 0.05, 0.14, 0.6, 1], [0.4, 0.75, 1, 0.75, 0.34]), layer, rng.keys, np.radians(rng.normal() * 5)))
         if layer != "strand":
             found[-1] = on_clay(coat, found[-1])
         return lines.reshape(-1, 3)
     for layer, room, high, wide in (("under", 0.017, (0.35, 0.6), 0.026), ("sleek", 0.0095, (0.82, 1.02), 0.019), ("strand", 0.021, (1.0, 1.14), 0.011)):
-        mine = lay(layer, coat.spots(room * k, rng, edge), 0, wide, high)
-        for _ in range(4 if layer != "strand" else 0):  # where the locks spread apart, more of them start between
+        mine = lay(layer, coat.spots(room * k, seed, layer, edge), 0, wide, high)
+        for turn in range(1, 5 if layer != "strand" else 1):  # where the locks spread apart, more of them start between
             far = nearest(flow.points, mine, most=0.05 * k)[1] if len(mine) else np.full(len(flow.points), np.inf)
-            i = coat.spots(0.8 * wide * k, rng, (far > (0.33 * wide + 0.0012) * k) & ~flow.finish)
+            i = coat.spots(0.8 * wide * k, seed, f"{layer} {turn}", (far > (0.33 * wide + 0.0012) * k) & ~flow.finish)
             if not len(i):
                 break
-            mine = np.concatenate([mine, lay(layer, i, 0.02 * k, wide, high)])
+            mine = np.concatenate([mine, lay(layer, i, 0.02 * k, wide, high, turn)])
     if tail is not None:
-        found.append(hanging(coat, rng, *tail, wave))
+        found.append(hanging(coat, seed, *tail, wave))
     return together(found)
 
 
@@ -709,7 +828,7 @@ TIGHT = 0.25               # of the height of a wave, on hair that is drawn tigh
 FLATTER = 0.55             # of its width, how deep a tail is
 
 
-def hanging(coat, rng, path, wide, wave=None):
+def hanging(coat, seed, path, wide, wave=None):
     """A tail of locks in rings around a path, which has its width at every place."""
     n, most, along = len(path), wide.max(), ways(path[None])[0]
     side = np.eye(3)[[0, 2][int(abs(along[0, 0]) > 0.8)]]
@@ -721,32 +840,35 @@ def hanging(coat, rng, path, wide, wave=None):
     out = np.cross(side, along)
     out *= np.sign((out[:n // 2] * (coat.flow.out[np.linalg.norm(coat.flow.points - path[0], axis=1).argmin()])).sum()) or 1
     share = np.maximum(wide / most, 0.3)
-    for count, far, layer, width, stray in RINGS:
-        turn = 2 * np.pi * (np.arange(count) + rng.uniform(-0.18, 0.18, count) + 0.5 * (far == 0.72))[:, None] / count
-        turn = turn + rng.normal(size=(count, 1)) * (0.1 if layer == "tail" else 0.3) * t
-        size, own = wide / 2 * far * rng.uniform(0.94, 1.04, (count, 1)), rng.normal(size=(count, 2, 1)) * stray * most * rise(t, 0.15, 0.9)
+    for ring, (count, far, layer, width, stray) in enumerate(RINGS):
+        rng = Luck.at(seed, np.arange(count)[:, None] * [1, 0, 0], f"ring {ring}")
+        turn = 2 * np.pi * (np.arange(count) + rng.uniform(-0.18, 0.18) + 0.5 * (far == 0.72))[:, None] / count
+        turn = turn + rng.normal(1) * (0.1 if layer == "tail" else 0.3) * t
+        size, own = wide / 2 * far * rng.uniform(0.94, 1.04, 1), rng.normal(2)[..., None] * stray * most * rise(t, 0.15, 0.9)
         lines = path + side * (size * np.sin(turn) + own[:, 0])[..., None] + out * (FLATTER * size * np.cos(turn) + own[:, 1])[..., None]
         if wave is not None:  # locks beside each other wave together, and more toward the tip
             far_ = np.r_[0, np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))]
-            phase = 2 * np.pi * far_ / wave[0] + 0.7 * np.sin(turn) + rng.normal(size=(count, 1)) * 0.45
-            high = wave[1] * np.minimum(share, 1) * rise(t, 0.04, 0.4) * rng.uniform(0.7, 1.2, (count, 1))
+            phase = 2 * np.pi * far_ / wave[0] + 0.7 * np.sin(turn) + rng.normal(1) * 0.45
+            high = wave[1] * np.minimum(share, 1) * rise(t, 0.04, 0.4) * rng.uniform(0.7, 1.2, 1)
             lines = lines + side * (high * np.sin(phase))[..., None] + out * (0.5 * high * np.cos(phase))[..., None]
         face = unit(side * (FLATTER * np.sin(turn))[..., None] + out * np.cos(turn)[..., None])
-        at = t * rng.uniform(0.82, 1, (count, 1)) * (n - 1)
+        at = t * rng.uniform(0.82, 1, 1) * (n - 1)
         at = at[:, np.linspace(0, n - 1, PLACES).round().astype(int)]
         shape = np.interp(at / (n - 1), t, share) * np.interp(np.linspace(0, 1, PLACES), [0, 0.6, 1], [1, 1, 0.55])
-        found.append(locks(picked(lines, at), picked(face, at), width * most * rng.uniform(0.85, 1.15, count), shape, layer, np.radians(rng.normal(size=count) * 6)))
+        found.append(locks(picked(lines, at), picked(face, at), width * most * rng.uniform(0.85, 1.15), shape, layer, rng.keys, np.radians(rng.normal() * 6)))
     return together(found)
 
 
 # Curls somebody drew
 
-def drawn_curl(coat, line, out, wide, free, rng, over_skin):
+def drawn_curl(coat, line, out, wide, free, over_skin):
     """The middle of a round lock along a line that lies on the hair or in the open. Its root dives into the hair."""
     k, t = coat.k, np.linspace(0, 1, PLACES)
     line, out = eased(evened(line[None]), 4), out[None]
     line = line + out * ((0.3 if over_skin else 0.18) * wide - (wide + 0.003 * k) * (1 - rise(t, 0, 0.14 if over_skin else 0.2)))[None, :, None]
     line = eased(coat.lifted(line, np.where(t > 0.12, 0.0035 * k, -9)[None]), 2)
+    up, _, near = coat.on(line[:, 0])  # it starts in the hair, not on it
+    line = line - coat.flow.out[near][:, None] * (np.clip(up + 0.004 * k, 0, SUNK * k)[:, None] * (1 - rise(t, 0, 0.2)))[..., None]
     if not free:  # it rests on the hair
         up, _, near = coat.on(line)
         far = np.linalg.norm(line - coat.flow.points[near], axis=2)
@@ -774,7 +896,7 @@ def gaps(coat, path, wide):
     return found
 
 
-def backed(coat, path, wide, number, color):
+def backed(coat, path, wide, number, color, rng):
     """What lies behind a lock that stands a little off the hair: a dark card on edge from the lock down into the clay, so nobody looks through under it."""
     found = []
     for first, last in gaps(coat, path, wide):
@@ -784,7 +906,7 @@ def backed(coat, path, wide, number, color):
         top, foot = picked(path[None], at)[0], picked(foot, at)[0]
         tall = np.linalg.norm(top - foot, axis=1)
         face = flat(np.cross(ways(path[None])[0][np.round(at[0]).astype(int)], unit(top - foot)), ways(((top + foot) / 2)[None])[0])
-        found.append(locks(((top + foot) / 2)[None], face, tall.max(), (tall / tall.max())[None], "back", 0.0, color, number))
+        found.append(locks(((top + foot) / 2)[None], face, tall.max(), (tall / tall.max())[None], "back", rng.new(), 0.0, color, number))
     return together(found)
 
 

@@ -2,9 +2,9 @@
 
 glopper tool hair-cards HEAD.glb HAIR.glb CARDS.json --out CARDS.glb --show cards.png [--marks marks.json] [--bare BARE.glb] [--curves CURVES.json]
 
-HEAD.glb is the head; HAIR.glb is closed hair clay on it (neither file is modified). Clay sets only overall shape and
-hairline; style-defining locks (forelock, big curls, tail) come from "curls" or "tail". Cards in --out are matte;
-hair shine comes from the game engine. Use --bare for plain clay in Game mesh, --out for rough strands or Materials.
+HEAD.glb is the head; HAIR.glb is closed hair clay (neither is modified). Clay sets only overall shape and hairline; style
+locks (forelock, big curls, tail) come from "curls" or "tail". Cards in --out are matte (shine comes from the game engine).
+Use --bare for plain clay in Game mesh, --out for rough strands or Materials.
 
 Loose hair (add "curls" after inspecting --show):
 
@@ -15,63 +15,60 @@ Loose hair (add "curls" after inspecting --show):
      "strokes": [{"from": "left", "at": [[0.02, 1.7], [-0.04, 1.68], [-0.08, 1.64]]}],
      "curls": [{"name": "forehead", "at": [[410, 220, "front.png"], [380, 260, "front.png"], [390, 310, "front.png"]], "wide": 0.02, "free": true}]}
 
-Tied hair (locks run from hairline to tie, with short hairs along the hairline):
+Tied hair (runs from hairline to tie, with short hairline hairs):
 
     {"color": "#674f4c", "flow": {"gather": [0, 1.7, "back"]}, "band": "#c3625a",
      "tail": [[0, 1.7, -0.13, 0.026], [0, 1.68, -0.16, 0.04], [0, 1.5, -0.17, 0.07], [0, 1.3, -0.16, 0.03]]}
 
 Coordinates & places:
-  Meters by default ("unit": 0.01 for cm). +X model's left, +Y up, +Z face forward.
-  A place is [a, b, VIEW] where VIEW picks the axes: "front"/"back" [x, y], "left"/"right" [z, y], "top"/"bottom" [x, z],
-  or a picture name [px, py, "front.png"] (needs --marks). Paths take {"from": VIEW, "at": [[a, b], ...]} (a 3rd entry
-  overrides VIEW per point).
+  Meters ("unit": 0.01 for cm). +X model's left, +Y up, +Z forward. A place is [a, b, VIEW]: "front"/"back" [x, y],
+  "left"/"right" [z, y], "top"/"bottom" [x, z], or [px, py, "front.png"] (--marks). Paths: {"from": VIEW, "at": [[a, b], ...]}
+  (3rd entry overrides VIEW per point).
 
 Keys in CARDS.json:
   color    Required. Lit hair color, e.g. "#79655d".
-  flow     Three forms: {"start": [x, z, "top"]} for a crown, {"start": [[x, z, "top"], ...]} for a parting, or
-           {"gather": [x, y, "back"]} for tied hair (do not mix "gather" with "start", "grows" or "curls").
-           Optional angles (-90 to 90 deg): "turn" turns away from shortest way down (+ counterclockwise seen from
-           outside; default 40 crown, 0 parting); "sweep" turns hair from "grows" to one side (default 0).
-  grows    Hairline path (2+ places; "mirror": true repeats the other side).
-  strokes  Root-to-tip guide paths (2+ places each) that nearby hair follows.
-  wave     [length, height] of one wave. Omit for straight hair (longer, flatter cards). With "gather", the tail gets
-           the full wave and head hair gets a quarter.
-  curls    Root-to-tip lock paths (3+ places each, all in one view/picture or all [x, y, z]), built as round 11-card
-           bundles with wisps. Required "wide" is the whole lock. Optional: "name", "free": true (may stand off hair or
-           cross ear/skin; false rests on hair and trims there), "color" (tints loose cards within ~8 mm), "mirror": true
-           (varied copy on the other side, rooted just as deep).
+  flow     {"start": [x, z, "top"]} crown, {"start": [[x, z, "top"], ...]} parting, or {"gather": [x, y, "back"]} tied
+           (never mix "gather" with "start", "grows" or "curls"). Optional angles (-90..90 deg): "turn" off shortest way down
+           (+ counterclockwise from outside; default 40 crown, 0 parting); "sweep" off "grows" (default 0).
+  grows    Every hairline stretch hair grows away from, not only front (2+ places; "mirror": true copies other side); unmarked
+           edges count as hair ends. Cards near the hairline are narrower with varied lengths; starts/ends stagger and point.
+  strokes  Root-to-tip guide paths (2+ places) that nearby hair follows.
+  wave     [length, height] of one wave. Omit for straight hair (longer, flatter cards); with "gather", tail gets full wave, head a quarter.
+  curls    Root-to-tip locks (3+ places, one view/picture or [x, y, z]), as round 11-card bundles with wisps. Required "wide"
+           (whole lock). Rests on hair even from a flat view, sinking up to 12 mm at root; editing one changes only nearby cards.
+           Optional: "name", "free": true (only to stand off hair or cross ear/skin), "color" (tints loose cards beside it for
+           > 40% of their length), "mirror": true (varied copy, rooted as deep).
   tail     Ponytail path: 3+ rows of [x, y, z, width] from tie to tip. Needs "gather".
   band     Tie band color. Needs "tail".
   part     Part name in HEAD.glb holding the scalp (default: largest part).
   unit     Meters per unit in this file (default: 1).
-  seed     Whole number >= 0 to rearrange cards (default: 1).
+  seed     Whole number >= 0; a new seed rearranges all cards (default: 1).
 
 Options:
   --out     Required. Textured cards with dark inner layer (.glb).
-  --marks   Marks file with cameras for any picture pixels.
-  --show    Reference pictures beside cards from the same camera, then all sides (.png).
-  --bare    Same cards in plain clay without texture or colors (.glb, different name from --out).
-  --curves  Root-to-tip centerline, width and layer of every card (.json).
+  --marks   Marks file with cameras for picture pixels.
+  --show    Reference pictures beside cards from same camera, then all sides (.png).
+  --bare    Plain-clay cards without texture/colors (.glb, different name from --out).
+  --curves  Root-to-tip centerline, width, layer and drawn "lock" name (with " (mirrored side)" on copies) per card (.json).
 
-Warnings (file is still saved; look-through/bare-skin list up to 6 spots with place, area and angle; curl/card warnings
-give a count, one place, and curl name with "(mirrored side)" for copies; extra pieces give a count):
-  Cards fold over themselves              Drawn curl bends tighter than its width; widen the bend or lower "wide".
-  You can look through the hair           Empty space behind clay or under a lifted curl (checked where dark backing is
-                                          added); lay a lifted curl closer, draw another behind it, or try another "seed".
-  Bare skin shows through the hair        Scalp shows past the inner layer (> 4 mm from where loose hair ends on skin,
-                                          > 12 mm from tied edge or an ear; skin behind flat-cut tips is ignored up to
-                                          ~1.5 cm above that skin edge); try another "seed" or draw a curl.
+Warnings (file saves; bare spots are auto-filled—bald spots, shaved sides, partings stay bare—so only leftovers warn; small
+gaps right beside an ear can stay open unreported, so look there. Look-through/bare-skin: <= 6 spots with place, area, angle;
+curl/card: count, place, name/"(mirrored side)"; extra pieces: count):
+  Cards fold over themselves              Drawn curl bends tighter than its width; widen bend or lower "wide".
+  You can look through the hair           Empty space behind clay or under a lifted curl (checked where dark backing is added);
+                                          lay a lifted curl closer or draw another curl behind/over it.
+  Bare skin shows through the hair        Scalp past inner layer (> 4 mm from loose skin edge, > 12 mm from tied edge or ear;
+                                          skin behind flat-cut tips ignored up to ~1.5 cm above skin edge); draw a curl.
   Cards over an ear / bare skin           Drawn curl without "free": true crosses ear/skin; move it or set "free": true.
-  Drawn curls start in the open           Drawn curl's root sits outside skin and hair; start it deeper inside the hair.
-  Cards the tool laid by itself start...  Auto-placed card starts outside skin/hair; smooth clay there or try another "seed".
-  Extra closed pieces                     HAIR.glb has multiple closed pieces (only the largest gets cards); join them.
+  Drawn curls start in the open           Drawn curl's root is outside skin and hair; start it deeper inside hair.
+  Cards the tool laid by itself start...  Auto-placed card starts outside skin/hair; smooth hair clay there.
+  Extra closed pieces                     HAIR.glb has multiple closed pieces (only largest gets cards); join them.
 
 Limits (size thresholds scale with head size):
-  Straight, short and tied hair come out best (bobs, thick short hair and hair to the nape work). Clay must be >= 1.1 mm
-  thick in most places and stay within 6 cm of skin, so long loose hair is refused (tie with "gather"/"tail" instead).
-  Hair lying solidly from neck to shoulders runs, but its tips come out messy. Small tight curls look rough up close, and
-  prominent curls must be drawn one by one. Dark backing only fills lifted gaps up to ~8 mm; higher stays open. No fur or
-  plaits; untried on animals or buns.
+  Straight, short and tied hair come out best (bobs, thick short hair, nape-length hair work; tried on a mane too). Clay must
+  be >= 1.1 mm thick in most places and within 6 cm of skin, so long loose hair is refused (use "gather"/"tail"). Solid
+  neck-to-shoulder hair runs with messy tips. Tight curls look rough up close; prominent curls must be drawn. Dark backing
+  fills lifted gaps up to ~8 mm; higher stays open. No fur or plaits; untried on buns.
 """
 from hold_back import THREADS  # before NumPy
 
@@ -82,6 +79,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 from manifold3d import Error, Manifold, Mesh
@@ -90,7 +88,7 @@ from PIL import Image, ImageColor, ImageFilter
 from build_clay import CLAY, curve, glb, known, numbers, opened, save
 from camera import open_marks, picture_names
 from fit_to_marks import read_views
-from hair_curves import PLACES, STEP, Coat, Drift, Locks, backed, beneath, bundle, drawn_curl, eased, evened, flat, gone, hairline, locks, loose, off_ears, picked, tied, together, ways
+from hair_curves import PLACES, STEP, Coat, Drift, Locks, Luck, backed, beneath, bundle, drawn_curl, eased, evened, filler, flat, gone, hairline, locks, loose, off_ears, picked, tied, together, ways
 from hair_mass import Eyes, Grid, blurred, nearest, place, read_flow, read_path, rise
 from hair_strands import KINDS, TILES, paint_strands
 from model import Part, Unreadable, facing, joined, many, named, read, unit
@@ -124,6 +122,8 @@ FLAT = 1e-6                # meters. A face lower than this has no area in the f
 THINNEST, HANGING = 0.0011, 0.06  # how thick hair clay has to be, and how much air can lie between it and the skin
 SOFTER = 4                 # how much smaller a copy of the strand picture they are looked for in
 FINE = 0.0007              # meters in a pixel where holes are looked for
+FILL = 0.3                 # of the size that is worth saying, from which it fills a hole
+ROUNDS = 3                 # how often it looks for holes and fills them
 SAID = 6                   # places named in one message
 AROUND = [(yaw, 5) for yaw in range(0, 360, 45)] + [(yaw, 50) for yaw in (0, 120, 240)]  # where holes are looked for from
 SHOWN = [("front", 0, 0), ("right", -90, 0), ("left", 90, 0), ("back", 180, 0), ("high behind", 150, 30)]
@@ -188,7 +188,7 @@ def load(path):
         if what in names:
             raise Unreadable(f"{what} is used twice. Give each curl a unique name.")
         names.add(what)
-        said["curls"].append({"name": what, "places": places, "mirror": mirror, "wide": numbers(f'{what}: "wide"', one["wide"], above=0) * said["unit"], "free": one.get("free", False),
+        said["curls"].append({"name": what, "title": one.get("name", what), "places": places, "mirror": mirror, "wide": numbers(f'{what}: "wide"', one["wide"], above=0) * said["unit"], "free": one.get("free", False), "key": what if "name" in one else f"curl from {places[0]}",
                               "color": color_of(f'{what}: "color"', one["color"]) if "color" in one else None})
     said["tail"], said["band"] = None, color_of('"band"', given["band"]) if "band" in given else None
     if "tail" in given:
@@ -258,14 +258,19 @@ def lay_curl(coat, eyes, one):
         raise Unreadable(f"{one['name']} misses the hair clay by {length(far.min(), 2)}. Check its pixels or coordinates.")
     on = far < np.maximum(0.0035 * coat.k, far.min(1, keepdims=True) + 1e-12)
     row = np.where(on, xyz[:, 2], -np.inf).argmax(1)
-    deep, wide = xyz[row, 2], 2 if one["free"] else 6
+    deep, wide = xyz[row, 2], 2
+    if not one["free"]:  # it lies on the hair, also where that turns away from the picture
+        line = np.array([camera.place(pixel, z, size) for pixel, z in zip(pixels, deep)])
+        for times in (6, 4, 3, 2):
+            line = coat.landed(eased(line[None], times)[0])
+        return line, unit(eased(unit(coat.hair.mixed(line, coat.flow.out)[0])[None], 10))[0]
     top = np.max([np.pad(deep, wide, mode="edge")[n:n + PLACES] for n in range(2 * wide + 1)], 0)
     deep = np.mean([np.pad(top, wide, mode="edge")[n:n + PLACES] for n in range(2 * wide + 1)], 0)
     line = np.array([camera.place(pixel, z, size) for pixel, z in zip(pixels, deep)])
     return line, unit(eased(out[row][None], 10)[0] * 0.6 + camera.toward(line) * 0.7)
 
 
-def draw_curls(coat, eyes, said, rng):
+def draw_curls(coat, eyes, said):
     """Every drawn curl as a round lock with what goes behind it, and the gaps under all of them. The number of a lock is twice that of its curl, and one
     more on the mirrored side."""
     found, under, flip = [], [np.zeros((0, 6))], np.array([-1, 1, 1])
@@ -273,20 +278,21 @@ def draw_curls(coat, eyes, said, rng):
         first = lay_curl(coat, eyes, one)
         for side, (line, out) in enumerate([first, (first[0] * flip, first[1] * flip)][:1 + one["mirror"]]):
             number = number // 2 * 2 + side if side else number * 2
+            rng = Luck.at(said["seed"], np.zeros((1, 3)), one["key"] + " (mirrored side)" * side)
             if side:  # never quite the same on both sides, but it starts at the same place, as deep in the hair as the other
-                a, up = rng.normal(size=3) * 0.1, coat.on(np.stack([first[0][0], line[0]]))
+                a, up = rng.normal(3)[0] * 0.1, coat.on(np.stack([first[0][0], line[0]]))
                 turn = np.array([[1, -a[2], a[1]], [a[2], 1, -a[0]], [-a[1], a[0], 1]])
                 line = line[0] + (line - line[0]) @ turn.T * rng.uniform(0.92, 1.08)
                 move = np.clip(up[0][0] - up[0][1], -ROOTED * coat.k, ROOTED * coat.k)
                 line = line + coat.flow.out[up[2][1]] * move * (1 - rise(np.linspace(0, 1, PLACES), 0, 0.5))[:, None]
             near, far = coat.of_skin.closest(line)
             over_skin = (~coat.covered[near] & (coat.to_edge[near] > 0.004 * coat.k)).mean() > 0.3
-            line = drawn_curl(coat, line, out, one["wide"], one["free"], rng, over_skin)
+            line = drawn_curl(coat, line, out, one["wide"], one["free"], over_skin)
             made = bundle(line[None], out[None], one["wide"], "curl", rng, 11, 0.12, 80 if over_skin else 74, 0 if over_skin else 0.62, one["color"], number, 3)
-            back = locks(picked((line - out * 0.22 * one["wide"])[None], np.linspace(0, 0.94, PLACES)[None] * (PLACES - 1)), out, 0.8 * one["wide"], ([0, 0.15, 0.42, 0.75, 1], [0.4, 0.8, 1, 0.6, 0.1]), "back", 0.0, one["color"], number)
+            back = locks(picked((line - out * 0.22 * one["wide"])[None], np.linspace(0.14, 0.94, PLACES)[None] * (PLACES - 1)), out, 0.8 * one["wide"], ([0, 0.12, 0.35, 0.72, 1], [0.1, 0.6, 1, 0.65, 0.08]), "back", rng.new(), 0.0, one["color"], number)
             both = together([made, back])
-            found.append(both if one["free"] else off_ears(coat, both, rng))
-            found.append(backed(coat, line, one["wide"], number, one["color"]))
+            both = together([both, backed(coat, line, one["wide"], number, one["color"], rng)])
+            found.append(both if one["free"] else off_ears(coat, both))
             under.append(beneath(coat, line, one["wide"], BESIDE * coat.k))
     return together(found), np.concatenate(under)
 
@@ -306,8 +312,9 @@ def frames(some, k):
     return along, side * c - out * s, out * c + side * s, bend
 
 
-def lay(coat, some, said, rng):
+def lay(coat, some, said):
     """The points and faces of a card along every lock."""
+    rng = Luck(some.key, "card")
     k, n, t = coat.k, len(some), np.linspace(0, 1, PLACES)
     along, side, out, bend = frames(some, k)
     # An edge never runs backward: where a card bends to its side, it can only be so wide.
@@ -321,13 +328,13 @@ def lay(coat, some, said, rng):
     light = np.array([LOOK[layer][2] for layer in some.layer])
     base = np.where(np.isfinite(some.color), some.color, said["color"])
     calm = 1 - 0.7 * np.clip((base @ (0.2126, 0.7152, 0.0722) - 0.15) / 0.35, 0, 1)  # light hair differs less from lock to lock
-    own = base * np.stack([np.ones(n), rng.uniform(0.94, 1.04, n), rng.uniform(0.92, 1.08, n)], 1)
+    own = base * np.stack([np.ones(n), rng.uniform(0.94, 1.04), rng.uniform(0.92, 1.08)], 1)
     tone = np.where(np.isin(some.layer, SHADED)[:, None], np.interp(t, [0, 0.2, 0.45, 0.75, 1], [0.45, 0.8, 1.12, 1.05, 0.95]), (0.55 + 0.45 * rise(t, 0, 0.3)) * (1 + 0.25 * t))
     tone = np.where((some.layer == "edge")[:, None], np.interp(t, [0, 0.5, 1], [1.8, 1.3, 1]), tone)  # single hairs on skin look lighter than many together
     slowly = 1 + 0.2 * Drift(0.5 * k)(some.path[:, PLACES // 2])  # hair gets lighter and darker from lock to lock, not from card to card
-    tone = tone * (slowly * rng.uniform(0.93, 1.07, n) * light ** calm)[:, None]
-    tile = np.array([rng.choice(KINDS[LOOK[layer][0]]) for layer in some.layer])
-    hand = np.where(rng.random(n) < 0.5, -1, 1)
+    tone = tone * (slowly * rng.uniform(0.93, 1.07) * light ** calm)[:, None]
+    tile = np.array([KINDS[LOOK[layer][0]][int(x * len(KINDS[LOOK[layer][0]]))] for layer, x in zip(some.layer, rng.random())])
+    hand = np.where(rng.random() < 0.5, -1, 1)
     soft = np.isin(some.layer, ["base", "body", "edge", "hook"])
     found, faces, count, folds = {key: [] for key in ("points", "normals", "uv", "colors", "lock")}, [], 0, []
     for m in np.unique(pieces):
@@ -546,7 +553,7 @@ def write(out, cards, picture=None):
 # What is wrong with it
 
 def patches(mask, whole):
-    """Every patch of pixels that touch: how many of it are in `mask`, and one in the middle of those in it. What `whole` has beside the mask only joins them,
+    """Every patch of pixels that touch: how many of it are in `mask`, one in the middle of those, and all of them. What `whole` has beside the mask only joins them,
     and a patch that reaches the border of the picture is no hole."""
     if not mask.any():
         return
@@ -558,63 +565,105 @@ def patches(mask, whole):
     use = mask[whole] & ~np.isin(group, outside)
     for one, count in zip(*np.unique(group[use], return_counts=True)):
         mine = spots[use & (group == one)]
-        yield count, mine[np.linalg.norm(mine - mine.mean(0), axis=1).argmin()][::-1]
+        yield count, mine[np.linalg.norm(mine - mine.mean(0), axis=1).argmin()][::-1], mine[:, ::-1]
 
 
-def holes(coat, head, clay, cards, picture, under, along, tips):
-    """Where the hair clay hides everything but the cards do not: skin that shows, or nothing at all behind them. Between a lifted curl and the hair, at the
-    places `under` it, nothing at all is a hole too, unless one looks `along` the curl. Skin within `tips` of where the hair ends is fine, and so is the neck behind a flat cut. Seen from all around, largest first."""
-    low, high = coat.flow.points.min(0), coat.flow.points.max(0)
-    low[1] = max(low[1], high[1] - 1.3 * coat.size)  # long hair hangs in the open below that
-    middle, tall = (low + high) / 2, 1.15 * np.linalg.norm(high - low)
-    n = int(min(tall / (FINE * coat.k), 900))
-    small = picture.getchannel("A")
-    small = np.asarray(small.resize((small.width // SOFTER, small.height // SOFTER), Image.Resampling.BOX)) / 255  # about as a viewer sees it from there
-    own = surfaces(cards)
-    ear, cut = coat.skin[coat.ear], coat.cut_ends()  # hair is meant to thin out there, and at its edge
+class Around:
+    """The hair seen from all around, to find where its clay hides everything but the cards do not: skin that shows, or nothing at all behind them.
+    Between a lifted curl and the hair, at the places `under` it, nothing at all is a hole too, unless one looks `along` the curl. Skin within `tips` of
+    where the hair ends is fine, and so is the neck behind a flat cut."""
 
-    def off(ends, spots):
-        return np.linalg.norm(spots[:, None] - ends, axis=2).min(initial=1)
+    def __init__(self, coat, head, clay, picture, under, along, tips):
+        self.coat, self.under, self.along, self.tips = coat, under, along, tips
+        low, high = coat.flow.points.min(0), coat.flow.points.max(0)
+        low[1] = max(low[1], high[1] - 1.3 * coat.size)  # long hair hangs in the open below that
+        self.middle, self.tall = (low + high) / 2, 1.15 * np.linalg.norm(high - low)
+        self.n = int(min(self.tall / (FINE * coat.k), 900))
+        small = picture.getchannel("A")
+        self.small = np.asarray(small.resize((small.width // SOFTER, small.height // SOFTER), Image.Resampling.BOX)) / 255  # about as a viewer sees it from there
+        self.cut = coat.cut_ends()
 
-    def look(angle):
-        camera, found = Camera(*angle, tuple(middle), tall), []
-        skin, over = (seen(parts, camera, (n, n), (0, 0), 1, (n, n))[0] for parts in (head, [clay]))
-        hair = np.asarray(Image.fromarray((over > skin).reshape(n, n).astype("u1") * 255).filter(ImageFilter.MinFilter(9))) > 0
-        what = np.where(skin > -np.inf, 1, 0)
-        for surface in own:
-            piece, uv = Piece(surface, camera, (n, n), 1), surface.uv(0)
-            for face, pixel, depth in fragments(piece.spots, surface.faces, (n, n), 0):
-                front = depth > skin[pixel]
+        def look(angle):
+            camera, n = Camera(*angle, tuple(self.middle), self.tall), self.n
+            skin, over = (seen(parts, camera, (n, n), (0, 0), 1, (n, n))[0] for parts in (head, [clay]))
+            hair = np.asarray(Image.fromarray((over > skin).reshape(n, n).astype("u1") * 255).filter(ImageFilter.MinFilter(9))) > 0
+            return angle, camera, skin, over, hair, np.where(skin > -np.inf, 1, 0)
+        with ThreadPoolExecutor(THREADS) as pool:
+            self.views = list(pool.map(look, AROUND))
+
+    def add(self, cards):
+        """Put these cards in every view."""
+        surface, uv, small = SimpleNamespace(part=SimpleNamespace(points=cards["points"]), faces=cards["faces"]), cards["uv"][cards["faces"]], self.small
+
+        def put(view):
+            _, camera, skin, _, _, what = view
+            piece = Piece(surface, camera, (self.n, self.n), 1)
+            for face, pixel, depth in fragments(piece.spots, surface.faces, (self.n, self.n), 0):
+                front = (depth > skin[pixel]) & (what[pixel] < 2)
                 face, pixel = face[front], pixel[front]
                 x, y = (piece.put(None, face, pixel).at(uv) * small.shape[::-1]).astype(int).T
                 what[pixel[small[np.clip(y, 0, small.shape[0] - 1), np.clip(x, 0, small.shape[1] - 1)] >= CUT]] = 2
-        what, one_pixel = what.reshape(n, n), (tall / n) ** 2
-        y, x = np.nonzero((what == 1) & hair)
-        bare = coat.of_skin.closest(np.array([camera.place((a + 0.5, b + 0.5), skin[b * n + a], (n, n)) for a, b in zip(x, y)]).reshape(-1, 3))[0]
-        shown = ~coat.covered[bare]
-        what[y[shown], x[shown]] = 3  # skin beyond the hair, past its edge
-        for kind, least in ((0, THROUGH), (1, HOLE)):
-            for count, pixel in patches((what == kind) & hair, (what == kind) & (hair | (kind == 0))):
-                ends = np.array([camera.place(pixel + 0.5, deep[pixel[1] * n + pixel[0]], (n, n)) for deep in ((over, skin) if kind else (over,))])  # on the clay and on the skin
-                if count * one_pixel > least * coat.k ** 2 and off(ends, ear) > THINS * coat.k and (off(ends[:1], cut) > THINS * coat.k or off(ends[-1:], coat.shore) > BEHIND * coat.k) and off(ends, coat.edge) > (tips if kind else THINS) * coat.k and not (kind and off(ends[-1:], coat.shore) < tips * coat.k):
-                    found.append((count * one_pixel, kind, ends[-1], angle))
-        mine = under[np.abs((along * camera.toward(under)).sum(1)) < 0.7]
-        if len(mine):
-            at = np.clip(camera.project(mine, (n, n))[:, :2].astype(int), 0, n - 1)
-            mask = np.zeros((n, n), "u1")
-            mask[at[:, 1], at[:, 0]] = 255
-            mask = (np.asarray(Image.fromarray(mask).filter(ImageFilter.MaxFilter(2 * round(BESIDE * n / tall * coat.k) + 1))) > 0) & (what == 0)
-            for count, pixel in patches(mask, mask):
-                if count * one_pixel > UNDER * coat.k ** 2:
-                    found.append((count * one_pixel, 0, mine[np.abs(at - pixel).sum(1).argmin()], angle))
-        return found
-    with ThreadPoolExecutor(THREADS) as pool:
-        found = sorted(sum(pool.map(look, AROUND), []), key=lambda one: -one[0])
-    apart = []
-    for one in found:  # the same spot from several sides counts once
-        if all(np.linalg.norm(one[2] - other[2]) > 0.012 * coat.k or one[1] != other[1] for other in apart):
-            apart.append(one)
-    return apart
+        with ThreadPoolExecutor(THREADS) as pool:
+            list(pool.map(put, self.views))
+
+    def holes(self, share=1.0, beside=THINS):
+        """Every hole that is worth saying, or that large a `share` of it, and not right `beside` an ear or the outline, largest first: its area, whether skin
+        shows in it, where it is, from which angle, and places all over it, on the skin or on the clay."""
+        coat, n, one_pixel, k = self.coat, self.n, (self.tall / self.n) ** 2, self.coat.k
+        ear = coat.skin[coat.ear]  # hair is meant to thin out there, and at its edge
+
+        def off(ends, spots):
+            return np.linalg.norm(spots[:, None] - ends, axis=2).min(initial=1)
+
+        def look(view):
+            angle, camera, skin, over, hair, what = view
+            what, found = what.reshape(n, n).copy(), []
+            put = lambda spots, deep: np.array([camera.place((x + 0.5, y + 0.5), deep[y * n + x], (n, n)) for x, y in spots]).reshape(-1, 3)
+            y, x = np.nonzero((what == 1) & hair)
+            bare = coat.of_skin.closest(put(zip(x, y), skin))[0]
+            shown = ~coat.covered[bare]
+            what[y[shown], x[shown]] = 3  # skin beyond the hair, past its edge
+            for kind, least in ((0, THROUGH), (1, HOLE)):
+                for count, pixel, all_ in patches((what == kind) & hair, (what == kind) & (hair | (kind == 0))):
+                    ends = np.concatenate([put([pixel], deep) for deep in ((over, skin) if kind else (over,))])  # on the clay and on the skin
+                    if count * one_pixel > share * least * k ** 2 and off(ends, ear) > beside * k and (off(ends[:1], self.cut) > THINS * k or off(ends[-1:], coat.shore) > BEHIND * k) and off(ends, coat.edge) > (self.tips if kind else beside) * k and not (kind and off(ends[-1:], coat.shore) < self.tips * k):
+                        found.append((count * one_pixel, kind, ends[-1], angle, put(all_, skin if kind else over)))
+            mine = self.under[np.abs((self.along * camera.toward(self.under)).sum(1)) < 0.7]
+            if len(mine):
+                at = np.clip(camera.project(mine, (n, n))[:, :2].astype(int), 0, n - 1)
+                mask = np.zeros((n, n), "u1")
+                mask[at[:, 1], at[:, 0]] = 255
+                mask = (np.asarray(Image.fromarray(mask).filter(ImageFilter.MaxFilter(2 * round(BESIDE * n / self.tall * k) + 1))) > 0) & (what == 0)
+                for count, pixel, _ in patches(mask, mask):
+                    if count * one_pixel > UNDER * k ** 2:
+                        found.append((count * one_pixel, 0, mine[np.abs(at - pixel).sum(1).argmin()], angle, np.zeros((0, 3))))
+            return found
+        with ThreadPoolExecutor(THREADS) as pool:
+            return sorted(sum(pool.map(look, self.views), []), key=lambda one: -one[0])
+
+
+def apart(found, k):
+    """The same hole seen from several sides counts once."""
+    once = []
+    for one in found:
+        if all(np.linalg.norm(one[2] - other[2]) > 0.012 * k or one[1] != other[1] for other in once):
+            once.append(one)
+    return once
+
+
+def filled(coat, around, some, cards, said):
+    """The cards with short ones in every hole that `around` finds, and what is still open after a few rounds."""
+    for turn in range(ROUNDS):
+        found = around.holes(FILL, 0.4 * THINS)
+        more = [filler(coat, np.concatenate(places), kind, said["seed"], turn) for kind in (0, 1) if (places := [one[4] for one in found if one[1] == kind and len(one[4])])]
+        more = together(more)
+        if not len(more):
+            break
+        new, _ = lay(coat, more, said)
+        around.add(new)
+        cards = {**{key: np.concatenate([cards[key], new[key] + (len(some) if key == "lock" else 0)]) for key in new if key != "faces"}, "faces": np.concatenate([cards["faces"], new["faces"] + len(cards["points"])])}
+        some = together([some, more])
+    return some, cards, around.holes()
 
 
 def on_face(coat, some, cards):
@@ -669,7 +718,6 @@ def hair_cards(args):
     if len({path.resolve() for path in (args.out, args.bare) if path}) < bool(args.bare) + 1:
         raise Unreadable("--out and --bare need different names.")
     said = load(args.source)
-    rng = np.random.default_rng(said["seed"])
     parts = read([args.model])
     chosen = named([said["part"]], parts) if said["part"] else [max(range(len(parts)), key=lambda n: np.ptp(parts[n].points, 0).prod())]
     if len(chosen) != 1:
@@ -720,22 +768,25 @@ def hair_cards(args):
         if said["tail"] is not None:
             rows = smooth_rows(said["tail"])
             tail = rows[:, :3], rows[:, 3]
-        made = tied(coat, rng, gather[0], tail, said["wave"])
+        made = tied(coat, said["seed"], gather[0], tail, said["wave"])
         hangs = np.isin(made.layer, ["tail", "lock", "strand"])
-        some = together([made.take(hangs), off_ears(coat, made.take(~hangs), rng, True), off_ears(coat, hairline(coat, rng), rng)])
+        some = together([made.take(hangs), off_ears(coat, made.take(~hangs), True), off_ears(coat, hairline(coat, said["seed"]))])
     else:
-        curls, under = draw_curls(coat, eyes, said, rng)
-        some = together([curls, tint(coat, off_ears(coat, loose(coat, said, rng, curls), rng), curls, rng)])
+        curls, under = draw_curls(coat, eyes, said)
+        some = together([curls, tint(coat, off_ears(coat, loose(coat, said, said["seed"], curls)), curls)])
     if not len(some):
         raise Unreadable("No card fits on this hair clay; it may be too thin. Make the clay thicker and run again.")
 
     picture, spot = paint_strands()
-    cards, folded = lay(coat, some, said, rng)
+    cards, folded = lay(coat, some, said)
     wrong = np.concatenate([folded, *(who for who, _ in on_face(coat, some, cards))]).astype(int)
     some, cards, folded = without(some, cards, folded, wrong[some.drawn[wrong] < 0])  # nobody misses one of those
     p, n, f, color, uv = inside(coat, said["color"])
     if len(f):
         cards = added(cards, p, n, f, color, uv)
+    around = Around(coat, parts, body[0], picture, under[:, :3], under[:, 3:], TIPS if gather is None else THINS)  # the fine hairs around tied hair are meant to let skin through
+    around.add(cards)
+    some, cards, found = filled(coat, around, some, cards, said)
     fine = np.r_[some.layer == "edge", False][cards["lock"]]
     cards["colors"] = cards["colors"] * (shade(coat, cards) ** np.where(fine, 0.35, 1))[:, None]
     if said["band"] is not None:
@@ -744,20 +795,21 @@ def hair_cards(args):
     write(args.out, cards, picture)
     if args.bare:
         write(args.bare, cards)
+    whose = lambda n, what="name": said["curls"][n // 2][what] + " (mirrored side)" * (n % 2)
     if args.curves:
-        save(args.curves, json.dumps({"unit": "m", "order": "root to tip", "curves": [{"layer": str(some.layer[i]), "wide": round(float(some.wide[i]), 5), "points": np.round(some.path[i], 5).tolist()} for i in range(len(some))]}).encode())
+        save(args.curves, json.dumps({"unit": "m", "order": "root to tip", "curves": [{"layer": str(some.layer[i]), **({"lock": whose(some.drawn[i], "title")} if some.drawn[i] >= 0 else {}), "wide": round(float(some.wide[i]), 5), "points": np.round(some.path[i], 5).tolist()} for i in range(len(some))]}).encode())
 
     done = read([args.out])
     title = f"{args.out.name}: {many(len(some), 'card')}, {many(len(cards['faces']), 'triangle')}, {len(cards['points']):,} vertices"
-    name = lambda rows: ": " * bool(who := sorted({said["curls"][n // 2]["name"] + " (mirrored side)" * (n % 2) for n in some.drawn[rows] if n >= 0})) + ", ".join(who)
+    name = lambda rows: ": " * bool(who := sorted({whose(n) for n in some.drawn[rows] if n >= 0})) + ", ".join(who)
     if len(folded):
         notes.append(f'Cards fold over themselves: {len(folded)}, e.g. at {place(some.path[folded[0], PLACES // 2])}{name(folded)}. Widen the bend on that curl or lower its "wide".')
-    found = holes(coat, parts, body[0], done, picture, under[:, :3], under[:, 3:], TIPS if gather is None else THINS)  # the fine hairs around tied hair are meant to let skin through
-    other = ' Try another "seed" or draw a curl over the spot.' if gather is None else ' Try another "seed".'
+    found = apart(found, coat.k)
+    other = " Draw a curl over the spot." if gather is None else ""
     for kind, words, fix in ((0, "You can look through the hair", " Lay any lifted curl closer to the hair or draw another curl behind it." if len(under) else other),
                              (1, "Bare skin shows through the hair", other)):
         if mine := [one for one in found if one[1] == kind]:
-            where = "; ".join(f"{place(spot)} ({area * 1e6:.0f} mm², from {angle[0]}°, {angle[1]}° up)" for area, _, spot, angle in mine[:SAID])
+            where = "; ".join(f"{place(spot)} ({area * 1e6:.0f} mm², from {angle[0]}°, {angle[1]}° up)" for area, _, spot, angle, _ in mine[:SAID])
             notes.append(f"{words} at {many(len(mine), 'place')}: {where}{' and more' if len(mine) > SAID else ''}.{fix}")
     free = np.array([one["free"] for one in said["curls"] for _ in range(2)] + [False])
     for (some_, spots), words in zip(on_face(coat, some, cards), ("an ear", "bare skin away from the hair")):
@@ -765,7 +817,7 @@ def hair_cards(args):
         if len(some_ := some_[~meant]):
             notes.append(f'Cards over {words}: {len(some_)}, e.g. at {place(spots[~meant][0])}{name(some_)}. Move the curl away or set "free": true if it should hang there.')
     in_open = rooted(coat, some)
-    for loose_, words, fix in ((in_open[some.drawn[in_open] >= 0], "Drawn curls", "Start that curl deeper inside the hair."), (in_open[some.drawn[in_open] < 0], "Cards the tool laid by itself", 'Smooth the hair clay at that spot or try another "seed".')):
+    for loose_, words, fix in ((in_open[some.drawn[in_open] >= 0], "Drawn curls", "Start that curl deeper inside the hair."), (in_open[some.drawn[in_open] < 0], "Cards the tool laid by itself", "Smooth the hair clay at that spot.")):
         if len(loose_):
             notes.append(f"{words} start in the open: {many(len(loose_), 'card')}, e.g. at {place(some.path[loose_[0], 0])}{name(loose_)}. {fix}")
     if args.show:
@@ -790,8 +842,8 @@ def tail_start(tail):
     return rows[:, :3], rows[0, 3]
 
 
-def tint(coat, some, curls, rng):
-    """Locks beside a curl with a color of its own take that color, each a little farther or nearer."""
+def tint(coat, some, curls):
+    """Locks that run beside a curl with a color of its own take that color, each a little farther or nearer."""
     own = np.flatnonzero(np.isfinite(curls.color[:, 0]))
     if len(own) and len(some):
         places = curls.path[own][:, ::3]
@@ -799,7 +851,7 @@ def tint(coat, some, curls, rng):
         far, near = far.reshape(len(some), -1), near.reshape(len(some), -1)
         best = far.argmin(1)
         row = np.arange(len(some))
-        close = far[row, best] < 0.007 * coat.k * rng.uniform(0.6, 1.2, len(some))
+        close = (far < 0.007 * coat.k * Luck(some.key, "tint").uniform(0.7, 1.3, 1)).mean(1) > 0.4  # one that only touches it keeps its own
         some.color[close] = curls.color[own][near[row, best][close] // places.shape[1]]
     return some
 

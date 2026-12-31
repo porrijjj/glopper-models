@@ -70,7 +70,7 @@ from PIL import Image
 from cross_sections import COLORS, SIZE, cut_picture
 from file_summary import CROSSING, placed
 from model import Unreadable, bounds, facing, file_names, joined, listed, on_face, read, unit
-from picture import PAPER, TROUBLE, Camera, closeness, command, draw, in_rows, length, mark, on_paper, page, run, step
+from picture import PAPER, TROUBLE, Camera, closeness, command, draw, in_rows, length, mark, on_paper, page, run, step, will_save
 from surface import EXACT, surface
 
 NEAR = 0.01      # of the model's longest side
@@ -709,6 +709,7 @@ def across_poses(args, parts):
     shown = list(enumerate(sorted(shown, key=lambda one: (one[0][0], -one[1][0][0])), 1))
     pages = in_rows(shown, WORST) or [[]]
     start, stop = asked_pages(args.page or 1, len(pages))
+    will_save(args, *of_pages(start, stop))
 
     count = Counter(kind for _, ((kind, _), _) in shown)
     says = [(0, "hidden end shows", "hidden ends show"), (1, "part comes out through another", "parts come out through others"), (2, "contact is lost", "contacts are lost"),
@@ -747,9 +748,17 @@ def across_poses(args, parts):
     return drawn(start) if start == stop else ((f"-{n}", drawn(n)) for n in range(start, stop + 1)), "\n".join(words), True
 
 
+ASKED = r"(\d+)(?:-(\d+))?"
+
+
+def of_pages(start, stop):
+    """What each of these pages adds to the name of its file."""
+    return [f"-{n}" * (start < stop) for n in range(start, stop + 1)]
+
+
 def asked_pages(text, last):
     """The first and the last page that somebody asks for."""
-    asked = re.fullmatch(r"(\d+)(?:-(\d+))?", str(text))
+    asked = re.fullmatch(ASKED, str(text))
     start, stop = (int(asked[1]), int(asked[2] or asked[1])) if asked else (0, 0)
     if not asked or stop < start:
         raise Unreadable("Write one page after --page, such as 6, or several, such as 6-12.")
@@ -759,8 +768,12 @@ def asked_pages(text, last):
 
 
 def part_contacts(args, parts):
+    if asked := re.fullmatch(ASKED, str(args.page)):
+        start, stop = int(asked[1]), int(asked[2] or asked[1])
+        will_save(args, *of_pages(start, min(stop, start + 999)))  # more there never are, and what is wrong with it is said later
     if args.posed:
         return across_poses(args, parts)
+    will_save(args, maybe=r"-pairs\.txt" if args.page else r"-(\d+\.png|pairs\.txt)")
     if len(parts) == 1:
         parts = separate(parts[0])
     if len(parts) < 2:
@@ -836,6 +849,7 @@ def part_contacts(args, parts):
     drawn_now = dict(sum(pages[start - 1:stop], []))
     ordinary = {n for n, _ in numbered[large:]} & {*drawn_now, *listed_only}  # so many that the printed list puts them together by part
     one_by_one = args.out.with_name(f"{args.out.stem}-pairs.txt")
+    will_save(args, *of_pages(start, stop), *["-pairs.txt"] * bool(ordinary))
 
     def called(some):
         """The names of a piece: a part whose shapes are all in it once, and otherwise each shape."""
@@ -890,8 +904,8 @@ def part_contacts(args, parts):
     if len(pages) > 1:
         words.append(f"Page {start} of {len(pages)}." + (f" Add --page {start + 1} for the next pairs." if start < len(pages) and args.page else "") if start == stop else
                      f"Pages {start} to {stop} of {len(pages)} are in {args.out.stem}-{start}.png to {args.out.stem}-{stop}.png.")
-    printed, complete, kinds, saves = [], [], {}, ordinary or one_by_one.exists()  # one of an earlier run would no longer be right
-    for number, ((i, j), end) in numbered if saves else [*drawn_now.items(), *listed_only.items()]:
+    printed, complete, kinds = [], [], {}
+    for number, ((i, j), end) in numbered if ordinary else [*drawn_now.items(), *listed_only.items()]:
         key, shown_now = min((i, j), (j, i)), number in drawn_now
         # How far apart two parts are is known by now. Where exactly takes seconds on fine clay, so that is only looked for where it is drawn.
         found = end or met.get(key) or (contact(solids[i], solids[j], near) if shown_now else (sizes[key] * (states[key] == 0), None, None, 0))
@@ -916,12 +930,6 @@ def part_contacts(args, parts):
     words += printed
     for some in kinds.values():
         words += [together([one[:4] for one in some])] if len(some) > 3 else [said for *_, said in some]
-    if saves:
-        try:
-            one_by_one.parent.mkdir(parents=True, exist_ok=True)
-            one_by_one.write_text("\n".join(complete) + "\n", "utf-8")
-        except OSError as e:
-            raise Unreadable(f"Could not save {one_by_one.name}: {e.strerror or e}.") from None
 
     def drawn(number):
         """One page. The rest is smaller, so that many of a kind are side by side."""
@@ -942,7 +950,8 @@ def part_contacts(args, parts):
             notes.append("Each pair is shown alone, then sliced straight down. The first part named is blue, the second is orange, and dark shading marks overlap. "
                          "Red rings circle the narrowest gap, deepest overlap or open end.")
         return page("Part contacts", notes, in_rows(tiles, 4))
-    return drawn(start) if start == stop else ((f"-{n}", drawn(n)) for n in range(start, stop + 1)), "\n".join(words), True
+    sheets = [(page, drawn(n)) for n, page in enumerate(of_pages(start, stop), start)]
+    return [*sheets, *[("-pairs.txt", "\n".join(complete))] * bool(ordinary)], "\n".join(words), True
 
 
 if __name__ == "__main__":
