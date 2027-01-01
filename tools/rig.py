@@ -96,7 +96,7 @@ class Pose:
     shapes: dict = field(default_factory=dict)  # name of a face or body shape: how far it is on
     clip: str = None
     time: float = 0
-    picture: str = None
+    picture: str | list[str] = None
     crop: tuple = None                          # the piece of the picture to show: left, top, right and bottom, in its pixels
     angle: tuple = None
 

@@ -714,7 +714,7 @@ def report(args, clay_part, clay, what, off, off_loops, without, lighter, places
         off_clay = f"Off the clay on the surface: half within {half:.3f} mm, 95% within {most:.3f} mm, 99.9% within {all_most:.3f} mm." + f" Farthest: {'; '.join(names[:len(rows)])}." * bool(rows)
     else:
         off_clay = "No open surface to measure: every triangle lies at an open end or is hidden."
-    lines = [f"{args.out}: {len(faces):,} triangles from {many(len(clay.faces), 'triangle')} of clay, with the loops of {what}.", off_clay,
+    lines = [f"{args.out.name}: {len(faces):,} triangles from {many(len(clay.faces), 'triangle')} of clay, with the loops of {what}.", off_clay,
              *([f"Deep inside (visible from under {HARDLY:.0%} of directions): 95% within {np.percentile(far[deep], 95):.3f} mm. Farthest: {names[-1]}."] if inside else []),
              f"Triangle shape (1 is even): half above {np.median(shape):.2f}, 95% above {np.percentile(shape, 5):.2f}. Open edges: {len(found['open edge'])}."]
     if ends.any():

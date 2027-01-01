@@ -54,6 +54,8 @@ poses   Joint turns, a clip and time in seconds, or both (named joints override 
         meters. "picture" puts a real picture of the same movement beside an extreme pose (the sheet and terminal remind
         you of poses without one, never an error), "crop" takes [left, top, right, bottom] in pixels of the picture when
         the figure is small in a wide photo, and "angle" sets the yaw and elevation to view the pose from.
+        For several pictures, give "picture" a list of paths and, if needed, "crop" a list in the same order (use null
+        to show a picture whole). Keep the name "rest" for the unchanged model.
 
 --show says what to draw:
 
@@ -202,6 +204,27 @@ def placed_joints(given):
     return found
 
 
+def crops(name, some):
+    """Check the paths and pair each with its crop. A single path keeps its single crop."""
+    if "picture" not in some:
+        if "crop" in some:
+            raise Unreadable(f"{name} has a crop but no picture to take it from.")
+        return None
+    paths = some["picture"]
+    several = isinstance(paths, list)
+    paths = paths if several else [paths]
+    if not paths or not all(isinstance(p, str) and p.strip() and "\0" not in p for p in paths):
+        raise Unreadable(f'"picture" in {name} must be a path or a list of paths.')
+    if "crop" not in some:
+        return None
+    if not several:
+        return tuple(number(f"crop in {name}", some["crop"], 4))
+    given = some["crop"]
+    if not isinstance(given, list) or len(given) != len(paths):
+        raise Unreadable(f'"crop" in {name} needs one entry per picture. Use null to show a picture whole.')
+    return tuple(None if box is None else tuple(number(f"crop of {path} in {name}", box, 4)) for path, box in zip(paths, given))
+
+
 def open_poses(path, models):
     """The rig, the poses and the ranges."""
     if path is None:
@@ -246,11 +269,11 @@ def open_poses(path, models):
             ranges[name].cannot.append((turned(joint, where, {k: v for k, v in spot.items() if k in WAYS})[:2], number(f"within in {where}", spot.get("within", REACH)), str(spot.get("why", ""))))
     for name, some in pairs("poses", given.get("poses", {})).items():
         pairs(name, some, "turns", "moves", "shapes", "clip", "time", "picture", "crop", "angle")
+        if name == "rest" and any(some.get(key) for key in ("turns", "moves", "shapes", "clip")):
+            raise Unreadable('The name "rest" is for the unchanged model. Give the moving pose another name.')
         pose = Pose(name, clip=some.get("clip"), time=number(f"time in {name}", some.get("time", 0)), picture=some.get("picture"))
         pose.angle = tuple(number(f"angle in {name}", some["angle"], 2)) if "angle" in some else None
-        pose.crop = tuple(number(f"crop in {name}", some["crop"], 4)) if "crop" in some else None
-        if pose.crop and not pose.picture:
-            raise Unreadable(f"{name} has a crop but no picture to take it from.")
+        pose.crop = crops(name, some)
         for joint, turns in pairs(f"turns in {name}", some.get("turns", {})).items():
             pose.turns[joint] = turned(rig.joint(joint), f"{joint} in {name}", pairs(f"{joint} in {name}", turns, *WAYS, "twist"))
         pose.moves = {rig.joint(joint).name: number(f"{joint} in {name}", way, 3) for joint, way in pairs(f"moves in {name}", some.get("moves", {})).items()}
@@ -432,6 +455,15 @@ def parts_size(parts):
     return np.linalg.norm(np.ptp(np.concatenate([p.points for p in parts]), 0))
 
 
+def pictures(pose):
+    """One copy of the pose for each picture beside it."""
+    if isinstance(pose.picture, list):
+        for path, box in zip(pose.picture, pose.crop or [None] * len(pose.picture)):
+            yield replace(pose, picture=path, crop=box)
+    elif pose.picture:
+        yield pose
+
+
 def reference(folder, pose, tall):
     """The picture beside a pose, as tall as the pose is drawn."""
     try:
@@ -477,7 +509,7 @@ def pose_sheets(args, skin, poses, clay=None):
     rows = []
     for n, pose in enumerate(poses):
         said = f"{pose.clip} at {pose.time:g} s" if pose.clip else ""
-        row = [(reference(args.poses.parent, pose, TILE), f"{pose.name}: {pose.picture}")] if pose.picture else []
+        row = [(reference(args.poses.parent, one, TILE), f"{pose.name}: {one.picture}") for one in pictures(pose)]
         row += [(rung(tile.copy(), c, parts[n], spots[n]), f"{pose.name}{f' ({said})' if said and not k else ''}  {c.label}") for k, (tile, c) in enumerate(zip(whole[n], cameras[n]))]
         mine = [(tile, spot, c) for tile, (m, spot, c) in zip(close, near) if m == n]
         row += [(tile, (f"{k}. {spot.said}", LOOK)) for k, (tile, spot, c) in enumerate(mine, 1)]
@@ -816,7 +848,7 @@ def outputs(args, poses, ranges, more):
     stills = {name: args.stills / f"{plain(name, ' _-')}.glb" for name in [*names, *(f"suggestion {letter}" for letter in more)]} if args.stills else {}
     if args.clay:
         stills |= {f"{name} of the clay": path.parent / "clay" / path.name for name, path in stills.items()}
-    read, taken = [*args.models, *args.clay, *filter(None, [args.poses]), *(args.poses.parent / pose.picture for pose in poses if pose.picture)], {}
+    read, taken = [*args.models, *args.clay, *filter(None, [args.poses]), *(args.poses.parent / one.picture for pose in poses for one in pictures(pose))], {}
     for what, path, option in [*((what, args.out.with_stem(args.out.stem + page), "--out") for what, page in pages), *[("the suggestions", suggestions(args), "--out")] * bool(more),
                                *((name, path, "--stills") for name, path in stills.items())]:
         if any(path.exists() and other.exists() and path.samefile(other) for other in read):

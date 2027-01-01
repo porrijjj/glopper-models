@@ -32,7 +32,7 @@ Keep a `rig-notes.md` beside the model for what these steps decide.
 12. **Repair in this order:** the pivot, then the weights, then a helper bone. A shape that corrects one pose comes last, since the game has to switch it on. Then pose again.
 13. **Find what no pose has shown yet.** Go through the ranges joint by joint and add poses for the gaps (`glopper tool poses --show coverage` maps them and suggests poses). Covering everything is no pass mark: every pose still has to look right. What never moves needs no pose.
 
-Save every pose as a plain still model of its own, named for what it shows, so every tool and reviewer can look at it (`glopper tool poses --stills FOLDER`). Then `glopper tool part-contacts MODEL.glb --posed FOLDER` lists where layers or parts come through others.
+Save every pose as a plain still model of its own, named for what it shows, so every tool and reviewer can look at it (`glopper tool poses --stills FOLDER`). Then `glopper tool part-contacts MODEL.glb --posed FOLDER --out contacts.png` lists where layers or parts come through others.
 
 ## Techniques
 

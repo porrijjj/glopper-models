@@ -31,6 +31,14 @@ Clay has to be closed, so every open edge is a fault. A game mesh may be open wh
 
 ![A game mesh of a chest with a blue ring around the cloth over its lid and one around its open bottom. Its sixteen rivets share one line.](summary-game-mesh.png)
 
+## Unwanted creases against the smooth clay
+
+Rebuilding dense approved clay with far fewer triangles can leave small creases or folds where patches meet—showing as scratches, cuts or pinches up close, even when the mesh looks clean on its own.
+
+When you give the approved clay in the same pose and place, the summary rings in orange up to 20 visible spots where the mesh turns sharply (40 degrees or more) while the clay is smooth, sharpest first, and prints close-up numbers for the turnaround sheet. Orange rings are places to inspect and never fail the file, since a crease can be intentional. If other parts are worn over this one (such as a coat over a shirt), include those parts and their clay too so covered areas are left out. Soft pinches—such as where a seam's rows stop—cannot be told from a real seam and go unmarked, so still check patch borders by eye at the closest camera distance.
+
+![An orange ring marks a sharp crease on the game mesh where the approved clay beside it is smooth.](summary-new-creases.png)
+
 ## What moves the model
 
 Wherever the file has a skeleton, the summary says how many joints it has and the most joints that pull any single point. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, a file without a skeleton is a fault, and so is a part that stays behind when the skeleton moves.
