@@ -849,6 +849,7 @@
         { "path": "explained/summary-clean.png", "name": "Clean summary" },
         { "path": "explained/summary-faulty.png", "name": "Faulty summary" },
         { "path": "explained/summary-game-mesh.png", "name": "Openings of a game mesh" },
+        { "path": "explained/summary-new-creases.png", "name": "Sharp turns" },
         { "path": "explained/summary-materials.png", "name": "Materials and missing maps" }
       ],
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/file_summary.py"],

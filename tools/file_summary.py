@@ -1,7 +1,7 @@
 """List what is in a model file, whether its surface is sound, and whether its clay is plain or its textures are all there.
 
 glopper tool file-summary MODEL.glb --out summary.png
-glopper tool file-summary MODEL.glb --stage mesh --out summary.png
+glopper tool file-summary MODEL.glb --stage mesh [--clay CLAY.glb ...] --out summary.png
 
 The file cannot say which stage it is at, so add --stage from Game mesh on. Without it, the model is inspected as clay.
 
@@ -9,6 +9,12 @@ The file cannot say which stage it is at, so add --stage from Game mesh on. With
   mesh              Game mesh: openings are no fault, as cloth, cards and hidden ends are open on purpose. They are listed
                     and ringed in blue as places to look at. So are thin triangles that catch the light, in purple
   surface, rig, lod Materials, Rigging and LODs: the same, and every material is listed with its maps and what is missing
+
+With --stage mesh, pass the approved clay in the same pose and place with --clay. Orange rings mark up to 20 visible sharp
+turns (40 degrees or more) where the clay is smooth, sharpest first, as places to look at—not faults by themselves. If
+other parts are worn over this one (such as a coat over a shirt), pass those parts and their clay too so covered areas
+are left out. Check each listed spot up close with glopper tool turnaround-sheet and its --around values. Soft pinches
+can go unmarked, so still inspect patch borders by eye.
 
 A skeleton, clips and shapes are named wherever the file has them. Red lines flag points with no joint, weights that do not
 add up, or a model saved in another pose than its skeleton was fitted in. With --stage rig, red lines also flag a missing
@@ -24,11 +30,13 @@ import hold_back  # noqa: F401, before NumPy
 
 import re
 from collections import Counter
+from pathlib import Path
 
 import numpy as np
 
-from model import bounds, facing, joined, listed, unit
-from picture import INK, QUIET, TROUBLE, closeness, columns, command, draw, frame, length, mark, on_paper, page, run
+from model import Unreadable, bounds, facing, joined, listed, on_face, read, spread, unit
+from nearest import nearest_face
+from picture import INK, QUIET, TROUBLE, Camera, closeness, columns, command, draw, frame, length, mark, on_paper, page, run
 from rig import doubts, left_behind, rigged
 from surface import overlapping, surface
 from textured_views import material_said
@@ -41,12 +49,16 @@ LOOKS_PLAIN = {"KHR_materials_unlit", "KHR_materials_ior", "KHR_materials_specul
 FINISH = 0.05    # how far apart roughness or metal of one clay can be
 CROSSING, MISFIT, OPEN = "pair of crossing faces", "face with wrong normals", "open edge"
 LOOK = "#2b63b8"  # places to look at that are no fault
-RINGED = 20      # openings in the pictures
+RINGED = 20      # rings each for openings, thin triangles and sharp turns
 CLAY, TEXTURED = ("blockout", "refine"), ("surface", "rig", "lod")  # stages, and between them is the Game mesh
 SHINES = "#8e3fb5"  # and those that are thin triangles
 THIN, SHORT = 10, 0.002  # a thin triangle is this many times as long as it is wide. A shorter one than this share of the model is too small to see
 TURNED = 25      # degrees that the light on it turns away from both sides, and back
 LEAN = 25        # degrees. Every way to smooth or crease that we tried stays under 15
+CREASE = "#c25c00"
+SHARP, BACK, SHOWS = 40, 120, 10  # degrees across a join, folded back, and enough change of light across the two faces
+SIGHTS = 20      # directions spread around the model
+FIT = 0.0015     # how far the median mesh point can lie from the clay, as a share of the size of its file's model
 
 
 def looks(parts):
@@ -120,6 +132,18 @@ def misfits(part):
     return points[faces[(past > LEAN).all(1) | (past > 90).any(1) | (normals == 0).all(2).any(1) & way.any(1)]]
 
 
+def paired(points, faces):
+    """Both ends of each side, and the pairs of sides that make an ordinary shared edge."""
+    ends = np.stack([faces, np.roll(faces, -1, 1)], 2).reshape(-1, 2)
+    edge, count = np.unique(ends.min(1) * len(points) + ends.max(1), return_inverse=True, return_counts=True)[1:]
+    order = np.argsort(edge, kind="stable")
+    return ends, order[(count == 2)[edge[order]]].reshape(-1, 2)
+
+
+def turn(a, b):
+    return np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1)))
+
+
 def shining(part, size):
     """The corners of the thin triangles on this part that show as a scratch, the longest first. `size` is that of the whole model.
 
@@ -138,10 +162,7 @@ def shining(part, size):
     near[faces[thin]] = True
     rows = np.flatnonzero(near[faces].sum(1) > 1)  # all that can share a side with one
     faces, sides, thin = faces[rows], sides[rows], np.flatnonzero(thin[rows])
-    ends = np.stack([faces, np.roll(faces, -1, 1)], 2).reshape(-1, 2)
-    edge, count = np.unique(ends.min(1) * len(points) + ends.max(1), return_inverse=True, return_counts=True)[1:]
-    pairs = np.argsort(edge, kind="stable")
-    pairs = pairs[(count == 2)[edge[pairs]]].reshape(-1, 2)
+    ends, pairs = paired(points, faces)
     other = np.full(len(ends), -1)
     other[pairs] = pairs[:, ::-1]
     shades = part.shading[part.whole][rows]
@@ -153,11 +174,172 @@ def shining(part, size):
     share[one, first] = 0
     second, past = (unit((ways * share[..., None]).sum(1)) for ways in (along, beside))
 
-    def turn(a, b):
-        return np.degrees(np.arccos(np.clip((a * b).sum(1), -1, 1)))
     away = turn(along[one, first], beside[one, first]) + turn(second, past) - turn(beside[one, first], past)
     found = thin[(away > TURNED) & shared[one, first] & (2 * share.sum(1) > sides.max(1))]
     return corners[rows[found[np.argsort(-long[rows[found]], kind="stable")]]]
+
+
+def together(ends, near):
+    """One number for all edges that meet or end within about `near` of one another."""
+    # Rounded to a third of that, so a crowd of points is only a few.
+    places, place = np.unique(np.pad(np.round(ends.reshape(-1, 3) / near * 3), ((0, 0), (0, 1))), axis=0, return_inverse=True)
+    close = [np.stack(pair, 1) for pair in overlapping(places - [1.5, 1.5, 1.5, 0], places + [1.5, 1.5, 1.5, 0])]
+    return joined(len(places), np.concatenate([place.reshape(-1, 2), *close]))[place.reshape(-1, 2)[:, 0]]
+
+
+def sharp_edges(part, size):
+    """Edges worth comparing with the clay. A turn can show in the stored normals alone. At a smooth join they agree
+    exactly along the edge, so look across both faces too. On a coarse curve the light turns as far as the faces or
+    farther. A fold back can show even with no change of light."""
+    points, faces = part.welded
+    ends, pairs = paired(points, faces)
+    a, b = pairs.T
+    way, shades = unit(facing(points, faces)), part.shading[part.whole]
+    side = unit(shades + np.roll(shades, -1, 1)).reshape(-1, 3)
+    fold, light = turn(way[a // 3], way[b // 3]), turn(side[a], side[b])
+    edges = points[ends[a]]
+    long = np.linalg.norm(edges[:, 1] - edges[:, 0], axis=1)
+    some = (ends[a, 0] != ends[b, 0]) & way[a // 3].any(1) & way[b // 3].any(1)
+    some &= (long > SHORT * size) & (np.maximum(fold, light) >= SHARP)
+    a, b, edges, fold, light, long = (x[some] for x in (a, b, edges, fold, light, long))
+    least = (shades[a // 3] @ shades[b // 3].transpose(0, 2, 1)).min((1, 2))
+    across = np.degrees(np.arccos(np.clip(least, -1, 1)))
+    # Look as far over the clay as one edge or the width of either face, even where a short edge ends a long triangle.
+    along = unit(edges[:, 1] - edges[:, 0])
+    reach = np.maximum(long, 2 * SHORT * size)
+    for row in (a, b):
+        off = points[faces[row // 3, (row + 2) % 3]] - edges[:, 0]
+        reach = np.maximum(reach, np.linalg.norm(np.cross(off, along), axis=1))
+    out = unit(side[a] + side[b])
+    for i in np.flatnonzero((light >= SHARP) | (fold >= BACK) | ((across >= SHOWS) & (across < fold))):
+        yield part.title, edges[i], max(fold[i], light[i]), reach[i], out[i]
+
+
+def smooth_clay(clay, edges, reach, out, turns):
+    """The direction of smooth clay under each edge, or zero where the clay turns too or there is no match.
+
+    Allow for the mesh moving a little to one side. Check the whole neighborhood against the nearest face,
+    including the shading, so a narrow seam between two flat stretches still counts. A thin sheet can have
+    another side right behind it facing the opposite way."""
+    middle = edges.mean(1)
+    axis, smooth = np.zeros_like(middle), np.ones(len(middle), bool)
+    # A regular bend in the clay splits the mesh's turn about equally between the two sides. Stay below half.
+    limit = np.radians(np.minimum(SHARP / 2, 0.4 * turns))
+    for p in clay:
+        low, high = p.points.min(0), p.points.max(0)
+        some = np.flatnonzero(smooth & (np.maximum(low - middle, middle - high) <= reach[:, None]).all(1))
+        if not len(some):
+            continue
+        block, center, radius = p.blocks
+        count, order = np.bincount(block), np.argsort(block)
+        first = np.cumsum(count) - count
+        corners, way = p.points[p.faces], unit(facing(p.points, p.faces))
+        at = corners.mean(1)
+        shade = unit(p.shading.sum(1)) if p.normals is not None else way
+        for i in some:
+            spot, r = middle[i], reach[i]
+            blocks = np.flatnonzero(sum((center[:, k] - spot[k]) ** 2 for k in range(3)) <= (radius + r) ** 2)
+            if not len(blocks):
+                continue
+            row, offset = spread(count[blocks])
+            j = order[first[blocks[row]] + offset]
+            # Most are real corners. Two face centers inside the ball can settle that without measuring every triangle.
+            inside = way[j[sum((at[j, k] - spot[k]) ** 2 for k in range(3)) <= r ** 2]]
+            if len(inside) and np.abs(inside @ inside[0]).min() < np.cos(2 * limit[i]):
+                smooth[i] = False
+                continue
+            q = corners[j] - spot
+            j = j[(np.maximum(q.min(1), -q.max(1)) <= r).all(1)]
+            if not len(j):
+                continue
+            near = on_face(np.broadcast_to(spot, (len(j), 3)), *corners[j].transpose(1, 0, 2))
+            distance = np.linalg.norm(near - spot, axis=1)
+            j, distance = j[distance <= r], distance[distance <= r]
+            front = way[j] @ out[i] > 0
+            if not front.any():
+                continue
+            normal = way[j[front][distance[front].argmin()]]
+            least = min(np.abs(way[j] @ normal).min(), np.abs(shade[j] @ normal).min())
+            if axis[i].any():
+                least = min(least, axis[i] @ normal)
+            if least < np.cos(limit[i]):
+                smooth[i] = False
+                continue
+            # A nearby edge of the clay or an unrelated surface on one side is not a match.
+            across = unit(np.cross(normal, edges[i, 1] - edges[i, 0]))
+            span = (corners[j[front]] - spot) @ across
+            if distance[front].min() < r / 2 and span.min() < -r / 4 and span.max() > r / 4:
+                axis[i] = normal
+    axis[~smooth] = 0
+    return axis
+
+
+def in_sight(parts, middle, way, size):
+    """Test the actual line of sight to each edge. A glimpse from a single direction can be a slit between layers."""
+    from camera import seen_at
+
+    center, seen = tuple(middle.mean(0)), np.zeros(len(middle), int)
+    for n in np.arange(SIGHTS) + 0.5:
+        camera = Camera(n * 137.508, np.degrees(np.arcsin(1 - 2 * n / SIGHTS)), center, size)
+        i = np.flatnonzero((way @ camera.axes()[:, 2] > 0.55) & (seen < 2))
+        if len(i):
+            front = seen_at(parts, camera, (1, 1), camera.project(middle[i], (1, 1))[:, :2])
+            seen[i] += np.linalg.norm(front - middle[i], axis=1) < 1e-6 * size
+    return seen >= 2
+
+
+def on_clay(parts, clay):
+    """Check from mesh to clay only. The mesh can leave out whole shapes or the back of a sheet.
+
+    Count each place once, even at a split seam. A few points can be well inside the clay or pulled
+    away by the very crease being sought. Judge each part separately so a large one cannot hide a miss.
+    """
+    points, files = [], {}
+    for p in parts:
+        places, faces = p.places
+        used = places[np.unique(faces)]
+        points.append(used)
+        files.setdefault(id(p.file), []).extend([used.min(0), used.max(0)])
+    sizes = {file: np.ptp(ends, 0).max() for file, ends in files.items()}
+    mesh = np.concatenate(points)
+    near, _ = nearest_face(mesh, np.concatenate([p.points[p.faces] for p in clay]))
+    gaps = np.split(np.linalg.norm(mesh - near, axis=1), np.cumsum(list(map(len, points)))[:-1])
+    compared, missing, distances = [], [], []
+    for p, gap in zip(parts, gaps):
+        if np.median(gap) <= FIT * sizes[id(p.file)]:
+            compared.append(p)
+            distances.append(gap)
+        else:
+            missing.append(p.title)
+    return compared, missing, np.concatenate(distances).mean() if distances else 0
+
+
+def new_creases(parts, clay, size, compared):
+    """One spot per visible crease, sharpest first."""
+    found = [edge for p in compared for edge in sharp_edges(p, size)]
+    if not found:
+        return []
+    names, edges, turns, reach, out = map(np.array, zip(*found))
+    way = smooth_clay(clay, edges, reach, out, turns)
+    seen = in_sight(parts, edges.mean(1), way, size)
+    places = []
+    for name in np.unique(names[seen]):
+        rows = np.flatnonzero((names == name) & seen)
+        group = together(edges[rows], 2 * SHORT * size)
+        for k in np.unique(group):
+            some = rows[group == k]
+            places.append((name, turns[some].max(), edges[some]))
+    return sorted(places, key=lambda place: -place[1])
+
+
+def already_ringed(creases):
+    """Test for thin triangles with a side already marked as a crease."""
+    marked = {(name, frozenset(map(tuple, edge))) for name, _, edges in creases for edge in edges}
+
+    def marked_side(name, triangle):
+        corners = list(map(tuple, triangle))
+        return any((name, frozenset((corners[i - 1], corners[i]))) in marked for i in range(3))
+    return marked_side
 
 
 def faults(found, near):
@@ -169,10 +351,7 @@ def faults(found, near):
     found = {what: v.reshape(len(v), -1, 3) for what, v in found.items()}
     found = {what: np.stack([v, np.roll(v, -1, 1)], 2).reshape(-1, 2, 3) if v.shape[1] == 3 else v[:, [0, -1]] for what, v in found.items()}
     ends = np.concatenate(list(found.values()))
-    # Rounded to a third of that, so a crowd of points is only a few.
-    places, place = np.unique(np.pad(np.round(ends.reshape(-1, 3) / near * 3), ((0, 0), (0, 1))), axis=0, return_inverse=True)
-    close = [np.stack(pair, 1) for pair in overlapping(places - [1.5, 1.5, 1.5, 0], places + [1.5, 1.5, 1.5, 0])]
-    fault = joined(len(places), np.concatenate([place.reshape(-1, 2), *close]))[place.reshape(-1, 2)[:, 0]]
+    fault = together(ends, near)
     points = np.concatenate([ends, ends.mean(1, keepdims=True)], 1)
     # From behind a hole, half of its edge can still be on the outline. Where a surface passes through itself, much of the line is always around the back.
     least = np.repeat([0.1 if what == CROSSING else 0.6 for what in found], [len(v) for v in found.values()])
@@ -264,8 +443,18 @@ def by_group(parts, checked):
 
 def file_summary(args, parts):
     stage = args and args.stage or CLAY[-1]
+    clay = getattr(args, "clay", None)
+    if clay and stage != "mesh":
+        raise Unreadable("--clay needs --stage mesh.")
     cameras, size = frame(parts, VIEWS, 420)
     low, high = bounds(parts)
+    creases = []
+    if clay:
+        approved = read(clay)
+        compared, skipped, gap = on_clay(parts, approved)
+        creases = new_creases(parts, approved, (high - low).max(), compared)
+    total, creases = len(creases), creases[:RINGED]
+    marked = already_ringed(creases) if creases else None
     wide, tall, deep = map(length, high - low)
     checked, spots, faulty, crossed, odd, is_open, holes, shine = [], [], [], [], [], [], [], {}
     for p in parts:
@@ -276,6 +465,8 @@ def file_summary(args, parts):
         place = placed([p])
         wrong = ", ".join(f"{many(len(v), k)} near {place(v[0].reshape(-1, 3).mean(0))}" for k, v in found.items())
         thin = shining(p, (high - low).max()) if stage == "mesh" else ()
+        if marked and len(thin):
+            thin = thin[[not marked(p.title, t) for t in thin]]
         checked.append((len(np.unique(shape)), around, wrong and f"{wrong}.", len(thin) and scratches(thin, place)))
         shine |= {p.title: thin} if len(thin) else {}
         holes += around
@@ -295,7 +486,8 @@ def file_summary(args, parts):
     if crossed:
         facts.append((f"Surface passes through itself: {listed(crossed)}.", TROUBLE))
     if not (faulty or crossed):
-        facts.append(("No flipped, folded or crossing faces." if is_open else "Every surface is closed, with no flipped, folded or crossing faces.")
+        sound = "flipped or crossing faces." if creases else "flipped, folded or crossing faces."
+        facts.append(("No " if is_open else "Every surface is closed, with no ") + sound
                      + " Each shape is inspected alone, as shapes may go into each other on purpose." * (sum(shapes for shapes, *_ in checked) > 1))
     if is_open:
         facts.append((f"Open, which is no fault in a game mesh: {listed(is_open)}. Look at each opening: is it there on purpose, and can a camera see into it?", LOOK))
@@ -324,6 +516,29 @@ def file_summary(args, parts):
     lines = by_group(parts, checked)
 
     rings = [(*spot, TROUBLE) for spot in spots]
+    checks = []
+    if clay:
+        if skipped:
+            facts.append((f"Not compared with the clay (no clay lies there): {listed(skipped)}. "
+                          "Check that --clay is the right file in the same pose and place, unless the part has no clay.", LOOK))
+            if compared:
+                facts.append(f"Compared parts: {listed([p.title for p in compared])}.")
+        if compared and not creases:
+            facts.append("Compared with the clay: no sharp turns on smooth clay.")
+        if gap > 1e-6 * (high - low).max():
+            facts.append(f"Mesh points are {length(gap, 2)} from the clay on average.")
+    if creases:
+        note = "Sharp turns where the clay is smooth (not faults by themselves)."
+        if total > RINGED:
+            note = f"{total:,} sharp turns where the clay is smooth (sharpest {RINGED} listed; not faults by themselves)."
+        facts.append((f"{note} Check each up close with glopper tool turnaround-sheet and its --around values.", CREASE))
+        place = placed(parts)
+        for name, angle, edges in creases:
+            points = edges.reshape(-1, 3)
+            center = (points.min(0) + points.max(0)) / 2
+            height = 6 * np.linalg.norm(points - center, axis=1).max()
+            checks.append((f"{name}, {angle:.0f} degrees. --around {place(center)} {height:.3g}", CREASE))
+            rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, CREASE))
     for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
         rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, LOOK))
     if shine:
@@ -341,18 +556,20 @@ def file_summary(args, parts):
             mark(tile, spot, color, dashed=seen.mean() < least)
         tiles.append((tile, camera.label))
     more = "Middle and size (wide, tall, deep) are in meters."
-    words = "\n".join(f if isinstance(f, str) else f[0] for f in [*facts, *about, more, *lines])
+    words = "\n".join(f if isinstance(f, str) else f[0] for f in [*facts, *checks, *about, more, *lines])
     if rings:
         what = ["Red rings mark each fault."] * bool(spots) + [f"Blue rings mark {f'the {RINGED} widest openings' if len(holes) > RINGED else 'each opening'}."] * bool(holes)
         what += [f"Purple rings mark {f'the {RINGED} longest thin triangles' if sum(map(len, shine.values())) > RINGED else 'each thin triangle'}."] * bool(shine)
+        what += [f"Orange rings mark {f'the {RINGED} sharpest turns' if total > RINGED else 'each sharp turn'}."] * bool(creases)
         facts.append(f"{' '.join(what)} A dashed ring means it is partly or fully hidden.")
     across = sum(tile.width + 14 for tile, _ in tiles) - 14
-    lists = [(about, "Materials")] * bool(about) + [(lines, f"Parts. {more}")]
+    lists = [(checks, "Sharp turns")] * bool(checks) + [(about, "Materials")] * bool(about) + [(lines, f"Parts. {more}")]
     rows = [tiles, *([(columns(some, across), title)] for some, title in lists)]
     return page("File summary", facts, rows), words, not (spots or plain or missing or broken)
 
 
 if __name__ == "__main__":
     ap = command(__doc__)
+    ap.add_argument("--clay", type=Path, nargs="+", metavar="CLAY.glb", help="with --stage mesh, approved clay in the same pose and place, to ring sharp turns where the clay is smooth")
     ap.add_argument("--stage", choices=[*CLAY, "mesh", *TEXTURED], help="what to inspect the model as: blockout or refine for closed, plain clay, mesh for a Game mesh, which may be open, and surface, rig or lod for Materials, Rigging and LODs, which also have textures. Without it, the model is inspected as clay")
     run(file_summary, ap, moves=True)

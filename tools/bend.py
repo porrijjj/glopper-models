@@ -1,18 +1,19 @@
 """Bends a model that has no skeleton yet, by joints that somebody places in the poses file. Only a test of the mesh: Rigging builds the real skeleton.
 
-How far a point goes along with a joint depends on nothing but where it is at rest. So cloth, what is under it and the clay it was made from all follow
-alike wherever they lie together, whatever their triangles are.
+Joints share the same measurements for mesh and clay. Where limbs lie close together, their surfaces tell which
+one a point belongs to. Cloth that spans both still bends with both.
 """
 import shutil
 import tempfile
 import weakref
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
 
 from join_parts import join_parts
-from model import File, facing, listed, named, unit
+from model import File, facing, joined, listed, named, unit
 from nearest import Faces
 from picture import THREADS, length
 from rig import Joint, Pose, Rig
@@ -25,14 +26,12 @@ NEAR = 2.0    # times that thickness, from where on a joint decides more and mor
 APART = 1.0   # times that thickness, from where on neighbors such as two fingers no longer pull on each other
 CLEAR = 0.8   # how much nearer to one bone than to another a place has to be, as a share of both distances, to go along with it alone
 SPLIT = 0.6   # the same between two neighbors
-BORDER = 0.07  # how near to the border between two limbs a surface has to come to need a soft change, in times how far apart the two are
-TIP = 0.6     # how far around the end of a limb its border to the next one is sharp, as a share of the way to such a surface
-OFF = 1.5, 2.0  # how far from such a surface a place has to be for that, in times how far it is from the border. On a skirt both are the same
+CLEARANCE = 1.25  # how far from the parent bone to look for separate limbs, in times its radius
+SMOOTH = 360  # most steps along the surface to soften a bend on a fine mesh
 AROUND = np.concatenate([np.stack(np.meshgrid(*[(-1, 1)] * 3), -1).reshape(-1, 3) / 3 ** 0.5, np.eye(3), -np.eye(3)])
 BLEND = 2     # how sharply a place near a bend belongs to the nearer of the two bones that meet there
 ROUND = 0.3   # how softly a place is held back when a bend would swing it away from both, as a share of how far it moved
 ALONE, LARGE = 2, 0.006  # this many times the thickness of the nearest bone away from it, and this share of the surface, is a part without a joint
-ASKED = 20000  # places on the surface where that is looked at
 LOOKS = 500  # places on a part where it is looked at what it lies on
 ROWS, COLUMNS = 8, 12  # places along and around a bone where its thickness is measured
 
@@ -67,8 +66,6 @@ class Bones:
         self.bare = []  # joints with nothing around them
         self.thick = self.measured(places)
         self.reach = np.clip(self.around_joints(places), self.thick, MORE * self.thick)
-        self.apart = {(k, n): self.between_ends(k, n) for k, others in enumerate(self.others) for n in others}
-        self.free, self.over = self.unspanned(parts)
         self.size = np.linalg.norm(np.ptp(np.concatenate([p.points for p in parts]), 0))
 
     def hangs(self, n, k):
@@ -137,96 +134,136 @@ class Bones:
             other = outside[:, self.below[n]].min(1)
             both = np.maximum(own, 0) + np.maximum(other, 0)
             soft = 1 / (both + self.thick[self.below[k] | self.below[n]].min() / 4)
-            # Both distances grow alike far from the bones. Around the end of a limb it counts how far across to the other one a place is, so a toe stays with
-            # its own leg. A skirt around both legs still needs the soft change
-            apart, thick = self.apart[k, n]
-            sharp = np.maximum(soft, both / max(apart - thick, 1e-6) ** 2)
-            tip = 1 - eased((self.from_ends(k, n, places) / self.free[k, n] - TIP) / (1 - TIP))
-            some = np.flatnonzero((tip > 0) & (np.abs(other - own) * soft < SPLIT))
-            if len(some) and (k, n) in self.over:
-                away = np.linalg.norm(self.over[k, n].found(places[some])[0] - places[some], axis=1)
-                across = np.abs(self.across(k, n, own[some], other[some]))
-                tip[some] *= eased((away / np.maximum(across, 1e-9) - OFF[0]) / (OFF[1] - OFF[0]))
-            share *= eased(0.5 + (other - own) * (soft + (sharp - soft) * tip) / SPLIT / 2)
+            share *= eased(0.5 + (other - own) * soft / SPLIT / 2)
         return 1 - (1 - share) * eased(np.linalg.norm(places - self.at[k], axis=1) / self.reach[k] - APART)
 
-    def across(self, k, n, own, other):
-        """About how far places are from the border between two limbs, or minus that on the side of the second one."""
-        apart, thick = self.apart[k, n]
-        return (other - own) * (np.maximum(own, 0) + np.maximum(other, 0) + thick) / (2 * max(apart, 1e-9))
-
-    def between_ends(self, k, n):
-        """How far apart two limbs are at their ends, and how thick both are there together."""
-        found = []
-        for one, two in ((k, n), (n, k)):
-            other = np.flatnonzero(self.below[two])
-            for end in np.flatnonzero(self.below[one] & self.last):
-                away = self.outside(self.ends[end][None])[0, other]
-                thick = self.thick[end] + self.thick[other[away.argmin()]]
-                found.append((away.min() + thick - self.thick[end], thick))
-        return min(found, key=lambda some: some[0] - some[1])
-
-    def from_ends(self, k, n, places):
-        """How far these places are from the nearest end of two limbs, such as both ankles when no joints are placed for the feet."""
-        return np.linalg.norm(places[:, None] - self.ends[(self.below[k] | self.below[n]) & self.last], axis=2).min(1)
-
-    def unspanned(self, parts):
-        """How far around the ends of each two neighbors no surface comes to the border between them, as a long skirt or the edges of an open coat do and
-        two feet do not."""
-        free, found = np.full((len(self.names),) * 2, np.inf), {}
-        for p in parts:
-            outside = np.concatenate([self.outside(some) for some in np.array_split(p.points, len(p.points) // 8192 + 1)])
-            limbs = np.stack([outside[:, some].min(1) for some in self.below], 1)
-            for k, n in ((k, n) for k, others in enumerate(self.others) for n in others if k < n):
-                across, near = self.across(k, n, limbs[:, k], limbs[:, n])[p.faces], BORDER * self.apart[k, n][0]
-                over = p.faces[(across.min(1) < near) & (across.max(1) > -near)]
-                if len(over):
-                    free[k, n] = free[n, k] = min(free[k, n], self.from_ends(k, n, p.points[over].mean(1)).min())
-                    found.setdefault((k, n), []).append(p.points[over])
-        faces = {pair: Faces(np.concatenate(some)) for pair, some in found.items()}
-        return free, faces | {pair[::-1]: some for pair, some in faces.items()}
+    def separate(self, family, points, faces, beside):
+        """Follow the skin from the ends of neighboring limbs inward, stopping where they meet their parent.
+        A patch reaching both ends, such as a skirt, must still share the movement."""
+        up = self.up[family[0]]
+        radius = max(self.thick[up], self.found[up])
+        off = points - self.at[up] - self.along(up, points)[:, None] * self.way[up] * self.long[up]
+        distance = np.linalg.norm(off, axis=1) / radius
+        far = distance > CLEARANCE
+        edges = np.vstack([faces[:, :2], faces[:, 1:], faces[:, ::2]])
+        region = joined(len(points), edges[far[edges].all(1)])
+        # Seed each patch from nearby ends. A joint may be off center, so a point halfway between two
+        # ends is poor evidence that a surface reaches either one.
+        gap = np.full((len(points), len(family)), np.inf)
+        scale = np.zeros_like(gap)
+        for i, k in enumerate(family):
+            for n in np.flatnonzero(self.below[k] & self.last):
+                away = np.linalg.norm(points - self.ends[n], axis=1)
+                scale[away < gap[:, i], i] = self.reach[n]
+                gap[:, i] = np.minimum(gap[:, i], away)
+        nearest, close = gap.argmin(1), gap.min(1)
+        gap[np.arange(len(points)), nearest] = np.inf
+        clear = close < CLEAR * gap.min(1)
+        close /= scale[np.arange(len(points)), nearest]
+        anchor = far & clear & (close < NEAR)
+        if not anchor.any():
+            return
+        held = np.zeros_like(gap, bool)
+        held[region[anchor], nearest[anchor]] = True
+        held = held[region]
+        count = held.sum(1)
+        # A detached piece needs no blend. On continuous skin, keep the soft bend near the parent unless
+        # another limb would take over a patch that does not run to it.
+        attached = np.zeros(len(points), bool)
+        attached[region[faces[~far[faces].all(1)]]] = True
+        share = beside[:, family]
+        foreign = np.where(held, 0, share).max(1)
+        local = np.where(held, share, 0).max(1)
+        crossed = np.zeros(len(points), bool)
+        crossed[region[(foreign > local) & (count > 0)]] = True
+        free = ~attached[region] | crossed[region]
+        amount = np.where(free, 1, eased(distance - CLEARANCE) * eased(2 * NEAR - close))
+        for i, k in enumerate(family):
+            alone = (count > 0) & (~held[:, i] | (count == 1))
+            beside[alone, k] += (held[alone, i] - beside[alone, k]) * amount[alone]
+        if (crossed & attached).any():
+            return radius, distance
 
     def along(self, k, places):
         return np.clip((places - self.at[k]) @ self.way[k] / self.long[k], 0, 1)
 
-    def shares(self, places):
+    def shares(self, places, faces=None):
         """How much each place goes along with every joint, as its end swings and as it twists."""
         with ThreadPoolExecutor(THREADS) as pool:
             found = list(pool.map(self.some_shares, np.array_split(places, len(places) // 8192 + 1)))
-        return np.concatenate(found, 1)
-
-    def some_shares(self, places):
-        """A twist spreads evenly along the bone up to what hangs on it, as in a forearm. The last of a chain, such as a head, twists whole."""
-        swing, twist = np.ones((2, len(places), len(self.names)))
-        outside, own = self.outside(places), {}
+        swing, beside = (np.concatenate(some) for some in zip(*found))
+        own, changes = {}, []
         for family in self.families:
-            for k in family:
-                if self.above[k].any():
-                    reach = EVEN * self.reach[k] * np.clip(2 - np.linalg.norm(places - self.at[k], axis=1) / (NEAR * self.reach[k]), 0, 1)
-                    swing[:, k] = self.follows(k, places, outside)
-                    near = np.flatnonzero(reach > 0)
-                    if len(near):
-                        swing[near, k] *= 2
-                        for way in AROUND:
-                            moved = places[near] + reach[near, None] * way
-                            swing[near, k] += self.follows(k, moved, self.outside(moved))
-                        swing[near, k] /= len(AROUND) + 2
+            if faces is not None and len(family) > 1 and self.up[family[0]] is not None:
+                if patch := self.separate(family, places, faces, beside):
+                    changes.append((family, *patch))
             most = swing[:, family].max(1)
-            for k in family:
-                own[k] = self.beside(k, places, outside)
-                swing[:, k] *= own[k]
+            swing[:, family] *= beside[:, family]
             # between the roots of two fingers a place follows both, but together no more than it would follow one alone
             part = np.minimum(most / np.maximum(swing[:, family].sum(1), 1e-300), 1)
             for k in family:
                 part_of = part if self.up[k] is None else part * own[self.up[k]]
-                own[k], swing[:, k] = own[k] * part_of, swing[:, k] * part_of
+                own[k] = beside[:, k] * part_of
+                swing[:, k] *= part_of
+        for family, radius, distance in changes:
+            self.soften(places, faces, swing, family, radius, distance)
+        twist = swing.copy()
         for k in range(len(self.names)):
             ends = [n for n, up in enumerate(self.up) if up == k]
-            twist[:, k] = self.along(k, places) * swing[:, k] if ends and self.up[k] is not None else swing[:, k]
-            if self.up[k] is not None:
+            if self.up[k] is not None and ends:
+                twist[:, k] *= self.along(k, places)
                 for n in ends:  # what hangs on a bone goes with the place where it hangs
                     twist[:, k] += (self.along(k, self.at[n][None]) - twist[:, k]) * swing[:, n]
         return np.stack([swing, twist])
+
+    @staticmethod
+    def soften(points, faces, swing, family, radius, d):
+        """Spread a change at the attachment along the skin. Mean value coordinates give closer neighbors more
+        say, and keep a straight slope on a flat patch even when the triangles are uneven."""
+        # Keep half a radius of smoothing beyond the cut, taper over the next radius, and
+        # leave a buffer so the edge of the calculation is invisible.
+        end = CLEARANCE + 1.5
+        mask = d < end + 0.3
+        f = np.cumsum(mask)[faces[mask[faces].all(1)]] - 1
+        if not len(f):
+            return
+        x = points[mask]
+        a, b, c = f.T
+        a, b, c = np.r_[a, b, c], np.r_[b, c, a], np.r_[c, a, b]
+        u, v = unit(x[b] - x[a]), unit(x[c] - x[a])
+        tangent = np.linalg.norm(u - v, axis=1) / np.maximum(np.linalg.norm(u + v, axis=1), 1e-6)
+        a, b = np.r_[a, a], np.r_[b, c]
+        length = np.linalg.norm(x[a] - x[b], axis=1)
+        weight = np.r_[tangent, tangent] / length
+        total = np.bincount(a, weight, len(x))
+        weight /= np.maximum(total[a], 1e-300)
+        along = eased(end - d[mask]) * (total > 0)
+        # In a random walk the distance covered grows as the square root of the number of steps.
+        count = int(np.clip((0.5 * radius / np.median(length)) ** 2, 1, SMOOTH))
+        for n in family:
+            values = swing[mask, n]
+            if not values.any():
+                continue
+            for _ in range(count):
+                values = 0.25 * values + 0.75 * np.bincount(a, weight * values[b], len(x))
+            swing[mask, n] += (values - swing[mask, n]) * along
+
+    def some_shares(self, places):
+        swing = np.ones((len(places), len(self.names)))
+        outside, beside = self.outside(places), np.empty_like(swing)
+        for k in range(len(self.names)):
+            beside[:, k] = self.beside(k, places, outside)
+            if self.above[k].any():
+                reach = EVEN * self.reach[k] * np.clip(2 - np.linalg.norm(places - self.at[k], axis=1) / (NEAR * self.reach[k]), 0, 1)
+                swing[:, k] = self.follows(k, places, outside)
+                near = np.flatnonzero(reach > 0)
+                if len(near):
+                    swing[near, k] *= 2
+                    for way in AROUND:
+                        moved = places[near] + reach[near, None] * way
+                        swing[near, k] += self.follows(k, moved, self.outside(moved))
+                    swing[near, k] /= len(AROUND) + 2
+        return swing, beside
 
     def whole(self, k):
         """The shares of what goes along with one joint alone."""
@@ -314,6 +351,19 @@ def lies_on(parts, others):
         yield np.bincount(owner[faces.nearest(p.points[p.faces[some]].mean(1))[1]]).argmax()
 
 
+def matching(parts, others):
+    """Match the path under the file, then the short name, only where unique on both sides. Use the surface for the rest."""
+    matches = {}
+    for key in (lambda p: p.path[1:], lambda p: p.name):
+        here, there = Counter(map(key, parts)), Counter(map(key, others))
+        names = {key(p): n for n, p in enumerate(others) if here[key(p)] == there[key(p)] == 1}
+        for n, p in enumerate(parts):
+            if key(p) in names:
+                matches.setdefault(n, names[key(p)])
+    lies = lies_on([p for n, p in enumerate(parts) if n not in matches], others)
+    return [matches[n] if n in matches else next(lies) for n in range(len(parts))]
+
+
 def turned_along(ways, before, after):
     """These directions turned as far, and around the same axis, as each point's `before` has to turn to become `after`."""
     axis, even = np.cross(before, after), (before * after).sum(1)[:, None]
@@ -355,15 +405,12 @@ class PlacedRig(Rig):
     def as_stiff_as(self, like):
         """Keep the shape of the clay of every stiff part of the mesh: what has the same name, or else what lies on it, as clay often has names of its own.
         `unlike` says which stiff parts are in clay that bends or goes with another joint, as when a buckle is one piece with its belt."""
-        names = {part.name: n for n, part in enumerate(like.file.parts)}
-        lies = lies_on([part for part in self.file.parts if part.name not in names], like.file.parts)
-        for part in self.file.parts:
-            node = like.file.parts[names[part.name] if part.name in names else next(lies)].node
+        for part, n in zip(self.file.parts, matching(self.file.parts, like.file.parts)):
+            node = like.file.parts[n].node
             if node in like.stiff:
                 self.stiff[part.node], self.middle[part.node] = like.stiff[node], like.middle[node]
-        stiff = [part for part in like.file.parts if part.node in like.stiff]
-        odd = [part.title for part, n in zip(stiff, lies_on(stiff, self.file.parts))
-               if not np.allclose(self.stiff.get(self.file.parts[n].node, np.nan), like.stiff[part.node], atol=0.05)]
+        odd = [part.title for part, n in zip(like.file.parts, matching(like.file.parts, self.file.parts))
+               if part.node in like.stiff and not np.allclose(self.stiff.get(self.file.parts[n].node, np.nan), like.stiff[part.node], atol=0.05)]
         if odd:
             self.unlike.append(f"{listed(odd)} {'is stiff, but its' if len(odd) == 1 else 'are stiff, but their'} clay is missing or joined to clay that bends. A difference there is no fault of the mesh.")
 
@@ -371,8 +418,21 @@ class PlacedRig(Rig):
         """The shares of the points of a surface at rest."""
         key = number, surface["attributes"]["POSITION"]
         if key not in self.known:
-            points = self.file.posed(number, surface)[0]
-            self.known[key] = [np.broadcast_to(some, (len(points), len(some))) for some in self.stiff[number]] if number in self.stiff else self.bones.shares(points)
+            if number in self.stiff:
+                count = len(self.file.posed(number, surface)[0])
+                self.known[key] = [np.broadcast_to(some, (count, len(some))) for some in self.stiff[number]]
+            else:
+                part = next(p for p in self.file.parts if p.node == number)
+                # A seam can split a single surface over several materials or copies of one point.
+                points, rows = np.unique(part.points, axis=0, return_inverse=True)
+                faces = rows[part.faces]
+                shares = self.bones.shares(points, faces[(faces != np.roll(faces, 1, 1)).all(1)])
+                start = 0
+                for s, _ in part.surfaces:
+                    position = s["attributes"]["POSITION"]
+                    count = self.doc["accessors"][position]["count"]
+                    self.known[number, position] = shares[:, rows[start:start + count]]
+                    start += count
         return self.known[key]
 
     def held(self, part, surface):
@@ -386,29 +446,41 @@ class PlacedRig(Rig):
     def alone(self, turned):
         """What to say about every large part of the surface that lies far from every bone and yet goes along with one of these joints, as a skirt with the
         hand beside it when no joint was placed for the hips. What is stiff does not bend, so it needs no joint of its own."""
-        parts = self.file.parts
-        corners, faces = [np.concatenate(some) for some in ([p.points[p.faces] for p in parts], [np.linalg.norm(facing(p.points, p.faces), axis=1) for p in parts])]
-        owner = np.repeat(np.arange(len(parts)), [len(p.faces) for p in parts])
-        some = np.linspace(0, len(faces) - 1, min(ASKED, len(faces))).astype(int)
-        corners, areas, owner = corners[some], faces[some], owner[some]
-        points, low, high = corners.mean(1), corners.min(1), corners.max(1)
-        outside, moves = self.bones.outside(points), self.bones.shares(points)[0][:, [self.bones.names.index(name) for name in turned]].max(1, initial=0) > 0.02
-        near = outside.argmin(1)
-        bends = np.array([part.node not in self.stiff for part in parts])[owner]
-        far = np.flatnonzero(moves & bends & (outside.min(1) > ALONE * self.bones.thick[near]))
-        spots = []
-        for part, bone in np.unique(np.stack([owner[far], near[far]], 1), axis=0):
-            spot, rest = far[(owner[far] == part) & (near[far] == bone)], []
-            for other in spots:  # both halves of a head, each nearest to the collarbone on its side, are one spot
-                room = self.bones.thick[bone]
-                if owner[other[0]] == part and (low[spot].min(0) < high[other].max(0) + room).all() and (low[other].min(0) < high[spot].max(0) + room).all():
-                    spot = np.concatenate([spot, other])
-                else:
-                    rest.append(other)
-            spots = [*rest, spot]
-        spots = sorted((some for some in spots if areas[some].sum() >= LARGE * areas.sum()), key=lambda some: -areas[some].sum())
-        return [f"{parts[owner[some[0]]].title}: a large part of it lies far from every joint and still bends with {self.bones.names[np.bincount(near[some], areas[some]).argmax()]}, "
-                f"near {' '.join(f'{x:.3f}' for x in np.average(points[some], 0, areas[some]))}. Place a joint there too, even if it never turns." for some in spots]
+        if not turned:
+            return []
+        columns = [self.bones.names.index(name) for name in turned]
+        areas = [np.linalg.norm(facing(p.points, p.faces), axis=1) for p in self.file.parts]
+        large, spots = LARGE * sum(a.sum() for a in areas), []
+        for part, area in zip(self.file.parts, areas):
+            if part.node in self.stiff or area.sum() < large:
+                continue
+            swing = np.concatenate([self.shares(part.node, s)[0][:, columns].max(1) for s, _ in part.surfaces])
+            moving = np.flatnonzero((swing[part.faces].mean(1) > 0.02) & (area > 0))
+            points = part.points[part.faces[moving]].mean(1)
+            near, far = [], []
+            for some in np.array_split(points, len(points) // 8192 + 1):
+                outside = self.bones.outside(some)
+                near.append(outside.argmin(1))
+                far.append(outside.min(1) > ALONE * self.bones.thick[near[-1]])
+            rows = np.flatnonzero(np.concatenate(far))
+            if not len(rows):
+                continue
+            # Join only distant faces. A near strip can separate two regions of a single piece.
+            vertices, faces = part.places
+            faces = faces[moving[rows]]
+            group = joined(len(vertices), np.vstack([faces[:, :2], faces[:, 1:]]))[faces[:, 0]]
+            size = np.bincount(group, area[moving[rows]])
+            near = np.concatenate(near)
+            for region in np.flatnonzero(size >= large):
+                some = rows[group == region]
+                weights = area[moving[some]]
+                bone = np.bincount(near[some], weights).argmax()
+                center = np.average(points[some], 0, weights)
+                place = points[some[np.linalg.norm(points[some] - center, axis=1).argmin()]]
+                spots.append((size[region], part.title, self.bones.names[bone], place))
+        return [f"{title}: a large part of it lies far from every joint and still bends with {bone}, "
+                f"near {' '.join(f'{x:.3f}' for x in place)}. Place a joint there too, even if it never turns."
+                for _, title, bone, place in sorted(spots, key=lambda spot: -spot[0])]
 
     def about(self, turned):
         """How thick each bone was measured, as a joint in the wrong place shows there."""

@@ -342,15 +342,33 @@ def unpinched(faces):
         faces = np.delete(faces, np.unique(gone), 0)
 
 
-def largest(faces, *values, least=0.002, lost=None):
-    """Without small loose pieces. Keep their bounds for the report."""
-    group = joined(len(values[0]), np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]]]))[faces[:, 0]]
+def pieces(points, faces):
+    """One number per face for the piece it belongs to."""
+    return joined(len(points), np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]]]))[faces[:, 0]]
+
+
+def missing(part, mesh):
+    """Bounds of pieces of the original clay with no piece in the export. A cut can split off scraps anywhere in between."""
+    points, faces = part.welded
+    group = pieces(points, faces)
+    left = set(np.unique(group))
+    if len(left) > 1:
+        p, f = mesh.welded
+        island = pieces(p, f)
+        # Each piece votes as a whole, so a hem near another piece cannot speak for it.
+        near = group[Faces(points[faces]).nearest(p[f].mean(1))[1]]
+        for k in np.unique(island):
+            left.discard(np.bincount(near[island == k]).argmax())
+        for k in sorted(left):
+            piece = points[faces[group == k].ravel()]
+            yield piece.min(0), piece.max(0)
+
+
+def largest(faces, *values, least=0.002):
+    """Without small loose pieces."""
+    group = pieces(values[0], faces)
     size = np.bincount(group)
     keep = size > least * size.max()
-    if lost is not None:
-        for k in np.flatnonzero((size > 0) & ~keep):
-            piece = values[0][faces[group == k].ravel()]
-            lost.append((piece.min(0), piece.max(0)))
     faces = faces[keep[group]]
     used, faces = np.unique(faces, return_inverse=True)
     return faces.reshape(-1, 3), *(some[used] for some in values)
@@ -542,8 +560,7 @@ class Cloth:
         # The cut can round off a corner. Keep the actual clay on both sides of its line for measuring the rim.
         across = side[faces] > 0
         rim = points[np.unique(faces[across.any(1) & ~across.all(1)])]
-        self.loose, self.scraps = [], []
-        faces, points = largest(*cut(points, faces, side, snap=SNAP), lost=self.loose)
+        faces, points = largest(*cut(points, faces, side, snap=SNAP))
         faces, points = mended(faces, points, least=HOLE * self.thick)
         if not (lines := rims(faces)):
             raise Unreadable("No border was found on this cloth, so there is no seen side to keep.")
@@ -573,7 +590,7 @@ class Cloth:
         rim[np.concatenate(rims(faces))] = True
         self.way = grooves.reach(points, faces, rim, LAYER * self.thick)
         far = self.off(self.tips, points, self.way) - TIP * self.thick
-        faces, points, gone, sharp = mended(*largest(*cut(calmed(points, faces, self.fine, less), faces, far, 1.0 * gone, sharp, snap=SNAP), lost=self.loose), least=HOLE * self.thick)
+        faces, points, gone, sharp = mended(*largest(*cut(calmed(points, faces, self.fine, less), faces, far, 1.0 * gone, sharp, snap=SNAP)), least=HOLE * self.thick)
         lines, rim = rims(faces), np.zeros(len(points), bool)
         if len(lines) != len(self.tips.lines):
             self.narrow(points[min(lines, key=len)].mean(0))
@@ -1213,8 +1230,7 @@ def laid_out(now, faces, out, shown, cloth, side):
         faces, points, faced, hidden = cut(points, faces, off, unit(faced), hidden, snap=SNAP)
         if cloth.deep is not None:
             faces, points, faced, hidden = cut(points, faces, cloth.left(points), faced, hidden, snap=SNAP)
-        cloth.scraps.clear()
-        faces, points, faced, hidden = largest(faces, points, unit(faced), hidden, lost=cloth.scraps)
+        faces, points, faced, hidden = largest(faces, points, unit(faced), hidden)
         loops = [loop for loop in rims(faces) if not cloth.bare(points[loop])]
         number = np.array([cloth.owner(points[loop]) for loop in loops])
         first = len(border.lines)
@@ -1404,11 +1420,11 @@ def report(args, part, cloth, mesh, before, side):
             face = solid.nearest(place[None])[1][0]
             close.append((place, ml.best_side(place, unit(facing(points, faces))[face], corners)[0], names[-1]))
     borders = [f"{np.linalg.norm(np.roll(line, -1, 0) - line, axis=1).sum() * 100:.0f} cm around {ml.where(line.mean(0), {}, side)}" for line in cloth.border.lines]
-    lines = [f"{args.out}: {many(len(faces), 'triangle')} from {many(len(part.faces), 'triangle')} of clay, {len(faces) - before:,} of them in the hems.",
+    lines = [f"{args.out.name}: {many(len(faces), 'triangle')} from {many(len(part.faces), 'triangle')} of clay, {len(faces) - before:,} of them in the hems.",
              f"The cloth is {cloth.thick * 1000:.1f} mm thick, with {many(len(borders), 'border')}: {'; '.join(borders)}.",
              "Off the clay: half within {:.2f} mm, 95% within {:.2f} mm, 99% within {:.2f} mm.".format(*np.percentile(off, [50, 95, 99])) + f" Farthest: {'; '.join(names)}.",
              f"Relief finer than {cloth.fine * 1000:.1f} mm is left out. Off the clay without it: 95% within {np.percentile(calm, 95):.2f} mm."]
-    for low, high in cloth.loose + cloth.scraps:
+    for low, high in missing(part, mesh):
         lines.append(f"Left out a loose piece too small to keep: {(high - low).max() * 1000:.3g} mm across at {ml.where((low + high) / 2, {}, side)}.")
     if cloth.clear < CLEAR:
         lines.append("Both sides of this cloth are in sight. If the mesh shows the wrong one, name a place in front of the other with --seen.")

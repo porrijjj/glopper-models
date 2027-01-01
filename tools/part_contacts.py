@@ -98,6 +98,7 @@ SPREAD = 200     # spots along the model's longest side, on all skin that can li
 LOOSE = 1 / 20   # of the model's longest side: what lies farther under a part's skin, or comes farther out of it, is not looked for
 WORST = 4        # changes on one page
 HOLLOW = 1 / 5   # of the room inside its outline: a closed part that fills less is cloth around something, and the thickest cloth fills an eighth
+THIN = 1 / 20    # of a sheet's width, up to which its thickness still makes it a layer
 VIEWS = [(yaw, elevation) for elevation in (15, -30, 50) for yaw in range(0, 360, 45)]
 
 
@@ -710,12 +711,14 @@ class Over:
 
     @lru_cache(None)
     def hollow(self, n):
-        """Whether a part is cloth around something."""
+        """Whether a part wraps around something or is a thin sheet. A flat sheet fills its hull."""
         solid = self.rest.solids[n]
-        return solid.volume() < HOLLOW * solid.hull().volume()
+        area = solid.surface_area() / 2
+        width = area / np.linalg.norm(self.rest.box[n][1] - self.rest.box[n][0])
+        return solid.volume() < THIN * width * area or solid.volume() < HOLLOW * solid.hull().volume()
 
     def cloth(self, pose, pair):
-        """Whether two parts are cloth, one around the other, that can be followed."""
+        """Whether two parts are layers that can be followed."""
         return all(self.hollow(n) and pose.followed[n] for n in pair)
 
     @lru_cache(None)
@@ -736,16 +739,25 @@ class Over:
         on = on_skin(other, known[2])
         return known, (on, other.share(on, known[2]))
 
-    def together(self, pose, known, n, by, some, places):
+    @lru_cache(None)
+    def pieces(self, n):
+        skin = self.rest.bodies.skin(n)
+        return joined(len(skin.points), np.concatenate([skin.faces[:, :2], skin.faces[:, 1:]]))[skin.faces[:, 0]]
+
+    def together(self, pose, known, other, n, by, some, places):
         """Which of these places on cloth lay near the spots they are in front of now, on the same side. The others came from elsewhere, as an arm that hangs
         beside the hip."""
-        spots, now = self.rest.at(n, *known[:2])[0], pose.bodies.skin(by)
+        spots, ways = self.rest.at(n, known[0][some], known[1][some])
+        now = pose.bodies.skin(by)
         reach = self.reach((min(n, by), max(n, by)))
         on = on_skin(now, places)
-        rest, face = self.rest.bodies.skin(by), known[0][some]
+        rest = self.rest.bodies.skin(by)
         # In a crease a spot can turn over by itself, and then the inner side of the other cloth is in front of it.
-        alike = (rest.way[on] * self.rest.at(n, face, known[1][some])[1]).sum(1) > 0
-        return alike & (np.linalg.norm(rest.at(on, now.share(on, places)) - spots[some], axis=1) <= reach)
+        alike = (rest.way[on] * ways).sum(1) > 0
+        # Allow sliding along a layer. Across either wall the places must still be close at rest, on the same piece as before.
+        off = rest.at(on, now.share(on, places)) - spots
+        piece = self.pieces(by)
+        return alike & (piece[on] == piece[other[0][some]]) & (abs((off * ways).sum(1)) <= reach) & (abs((off * rest.way[on]).sum(1)) <= reach)
 
     def comes_out(self, pose, n, by, least, over=False):
         """Where a part that lies under another at rest is in front of it in a pose: whether it shows, how far, both ends of that, and all such spots. Looked
@@ -774,7 +786,7 @@ class Over:
         if cloth:  # other cloth can lie there too, so the nearest has to be on the other side, and not beside a rim
             out &= ((places - there) * ways[some]).sum(1) * (-1 if over else 1) > STRAIGHT * gap
             if out.any():
-                out[out] = self.together(pose, known, n, by, some[out], places[out])
+                out[out] = self.together(pose, known, other, n, by, some[out], places[out])
         out = np.flatnonzero(out)
         look = out
         if cloth:  # the farthest, and some of all others
@@ -791,6 +803,15 @@ class Over:
         face, share, old = (what[some] for what in known)
         spots = self.rest.at(n, face, share)[0]
         return shows, (gap[most], places[most], there[most], 0, places), (-np.linalg.norm(old[most] - spots[most]), old[most], spots[most], 1, spots)
+
+
+def breakthroughs(pose, pair, out):
+    """Count each separate overlap reached by a spot that came through. Other overlaps may only graze the back."""
+    one, two = (pose.solids[n] for n in pair)
+    pieces = [corners(solid) for solid in (one ^ two).decompose()]
+    spots = np.concatenate([found[1][4] for found, _ in out])
+    face = nearest_face(spots, np.concatenate(pieces))[1]
+    return len(np.unique(np.searchsorted(np.cumsum([len(piece) for piece in pieces]), face, side="right")))
 
 
 def stills(paths):
@@ -905,7 +926,8 @@ def across_poses(args, parts):
                 (shows, found, old), n = max(out, key=lambda one: (one[0][0], one[0][1][0]))
                 which = ["first", "second"][::1 if n == pair[0] else -1]
                 if cloth:
-                    note(-1 if shows else 5, pair, found[0], found, old, through_each_other(now[0][3], shows, found[0]), length(found[0], 2))
+                    count = breakthroughs(pose, pair, out) if now[0][3] > 1 else 1
+                    note(-1 if shows else 5, pair, found[0], found, old, through_each_other(count, shows, found[0]), length(found[0], 2))
                     continue
                 note(1, pair, found[0], found, old, f"{which[0]} comes out through {which[1]}, up to {length(found[0], 2)}", length(found[0], 2))
             elif before and not now:
