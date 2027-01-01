@@ -80,11 +80,11 @@ KEPT = 0.01          # how much of it is left out there
 HEAVY = 5            # how far off a place may lie for a turn of its shade by one radian
 # In degrees.
 BENT = 10            # how far the cloth turns where it is folded
-POOR = 4             # how far the shade of the mesh may turn off a fold in most of it
+POOR = 4             # how far the shade may turn off a fold in three quarters of it
 # The fit to the clay.
 ROUNDS = 4
 STIFF, SLOW = 0.005, 0.2  # how much points move alike, and how much they stay
-SHADE = 0.02         # the same for how they are shaded
+SHADE = 0.12         # keep the fit of the shade at a bend from pulling a flat face beside it
 ALIKE = 0.5          # how much a place on the clay has to face as the mesh does
 FIRST = 3            # times the budget, before sides are closed
 SIDE = 3.5           # without loops: how long a side of a large quad is, for the area that each triangle gets
@@ -94,6 +94,8 @@ THIN = 7             # how many times as long as wide a triangle may get
 TURNS = 600
 SMOOTH = 64          # rounds that take the small steps out of a border
 STARTS = 8           # places from which two rows are joined to see which fits
+CORNER = 0.6         # how far a border turns at a corner, in radians over 1.5 times the thickness
+BEYOND = 4, 0.25     # how far the clay may go on past the border, and how much farther than its line to count
 MITER = 0.7          # how much of the way to the next border the lining may take, as in a corner
 WORST = 3            # places named
 TOLD = 6             # grooves named
@@ -144,8 +146,9 @@ def evenly(points, faces, thick):
     clay = manifold3d.Manifold(manifold3d.Mesh64(points, faces.astype(np.uint64)))
     if clay.status() != manifold3d.Error.NoError or not clay.num_tri():
         raise Unreadable("This clay is not one closed surface.")
-    mesh = clay.simplify(0.01 * thick).refine_to_length(3 * thick).to_mesh64()
-    return mesh.vert_properties[:, :3], rounder(mesh.vert_properties[:, :3], mesh.tri_verts.astype(int), 0.02 * thick)
+    clay = clay.simplify(0.01 * thick)
+    mesh = clay.refine_to_length(3 * thick).to_mesh64()
+    return clay, mesh.vert_properties[:, :3], rounder(mesh.vert_properties[:, :3], mesh.tri_verts.astype(int), 0.02 * thick)
 
 
 def rounder(points, faces, off):
@@ -339,11 +342,16 @@ def unpinched(faces):
         faces = np.delete(faces, np.unique(gone), 0)
 
 
-def largest(faces, *values, least=0.05):
-    """Without small loose pieces."""
+def largest(faces, *values, least=0.002, lost=None):
+    """Without small loose pieces. Keep their bounds for the report."""
     group = joined(len(values[0]), np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]]]))[faces[:, 0]]
     size = np.bincount(group)
-    faces = faces[size[group] > least * size.max()]
+    keep = size > least * size.max()
+    if lost is not None:
+        for k in np.flatnonzero((size > 0) & ~keep):
+            piece = values[0][faces[group == k].ravel()]
+            lost.append((piece.min(0), piece.max(0)))
+    faces = faces[keep[group]]
     used, faces = np.unique(faces, return_inverse=True)
     return faces.reshape(-1, 3), *(some[used] for some in values)
 
@@ -528,10 +536,14 @@ class Cloth:
     def __init__(self, points, faces, fine=None, keep=(), bake=(), front=None):
         self.thick, self.deep, self.least = walls(points, Clay(points, faces), 2000)[2], None, 0
         self.fine = fine or FINE * self.thick
-        points, faces = evenly(points, faces, self.thick)
+        self.clay, points, faces = evenly(points, faces, self.thick)
         self.whole = Clay(points, faces)
         side, self.clear = sided(points, faces, self.whole, front)
-        faces, points = largest(*cut(points, faces, side, snap=SNAP))
+        # The cut can round off a corner. Keep the actual clay on both sides of its line for measuring the rim.
+        across = side[faces] > 0
+        rim = points[np.unique(faces[across.any(1) & ~across.all(1)])]
+        self.loose, self.scraps = [], []
+        faces, points = largest(*cut(points, faces, side, snap=SNAP), lost=self.loose)
         faces, points = mended(faces, points, least=HOLE * self.thick)
         if not (lines := rims(faces)):
             raise Unreadable("No border was found on this cloth, so there is no seen side to keep.")
@@ -547,6 +559,7 @@ class Cloth:
         gone = those([one.area for one in self.grooves], grooves.LIP) & ~those([one.area for one in steps], 0)
         self.taken = Faces(points[faces[gone[faces].any(1)]]) if gone.any() else None
         self.tips = Border.along(points, lines, self.thick, gone)
+        self.front = np.concatenate([points, rim[self.tips.nearest(rim)[1] < FAR_OFF * self.thick]])
         points = grooves.filled(points, faces, gone, solved, summed)
         rows = [one.row for one in steps]
         points, faces, gone = finer(points, faces, those(rows, grooves.EDGE) | (self.tips.nearest(points)[1] < WIDE * self.thick), HOLD * self.thick, gone)
@@ -560,7 +573,7 @@ class Cloth:
         rim[np.concatenate(rims(faces))] = True
         self.way = grooves.reach(points, faces, rim, LAYER * self.thick)
         far = self.off(self.tips, points, self.way) - TIP * self.thick
-        faces, points, gone, sharp = mended(*largest(*cut(calmed(points, faces, self.fine, less), faces, far, 1.0 * gone, sharp, snap=SNAP)), least=HOLE * self.thick)
+        faces, points, gone, sharp = mended(*largest(*cut(calmed(points, faces, self.fine, less), faces, far, 1.0 * gone, sharp, snap=SNAP), lost=self.loose), least=HOLE * self.thick)
         lines, rim = rims(faces), np.zeros(len(points), bool)
         if len(lines) != len(self.tips.lines):
             self.narrow(points[min(lines, key=len)].mean(0))
@@ -807,7 +820,8 @@ def closed(points, faces, out, fixed, longest, count, weigh, heavy, bare=()):
     one, long = unit(b - a), np.linalg.norm(b - a, axis=1)
     at = (a * one).sum(1)[:, None]
     line = np.concatenate([(np.eye(6) - one[:, :, None] * one[:, None]).reshape(-1, 36), at * one - a, (a * a).sum(1)[:, None] - at ** 2], 1) * (long ** 2)[:, None]
-    table += summed(rim.ravel(), np.repeat(line, 2, 0), total)
+    # Cutting across a curved border can put the sheet through its lining.
+    table += 4 * summed(rim.ravel(), np.repeat(line, 2, 0), total)
     open_ = np.zeros(total, bool)
     open_[rim] = True
     thin, never, last = THIN, np.empty(0, int), len(faces)
@@ -861,6 +875,10 @@ def closed(points, faces, out, fixed, longest, count, weigh, heavy, bare=()):
         (way, long), (to, reach) = ((facing(some_, corners), np.linalg.norm(some_[corners] - some_[np.roll(corners, 1, 1)], axis=2).max(1)) for some_ in (points, then))
         size, new = np.linalg.norm(way, axis=1), np.linalg.norm(to, axis=1)
         bad = (unit(way) * unit(to)).sum(1) < 0.7
+        # A long chord across a turn of the border pulls the triangle beside it into the cloth.
+        rim = alone[some[who]] & (open_[corners].sum(1) == 2)
+        turn = (out[corners[rim]] * unit(place[who[rim], 3:])[:, None]).sum(2)
+        bad[rim] |= ((turn < 0.7) & open_[corners[rim]] & (own[corners[rim]] < 0)).any(1)
         bad |= (reach ** 2 > 2 * thin * new) & (reach ** 2 * size > long ** 2 * new)
         bad |= (reach > longest[corners].min(1)) & (reach > 1.0001 * long)
         good &= np.bincount(who[bad], minlength=len(some)) == 0
@@ -917,6 +935,9 @@ def merged(points, faces, short, fixed):
 def evened(points, faces, out, clay, free, rounds=5):
     """Free points slid along the clay to the middle of those around them."""
     ends = edges(faces)
+    # Sliding toward the middle across a sharp turn leaves long triangles over the bend.
+    free = free.copy()
+    free[ends[(out[ends[:, 0]] * out[ends[:, 1]]).sum(1) < 0.95].ravel()] = False
     many_ = np.maximum(np.bincount(ends.ravel(), minlength=len(points)), 1)[:, None]
     points, out = points.copy(), out.copy()
     for _ in range(rounds):
@@ -1019,11 +1040,16 @@ def spaced(line, thick, longest, bend, closed=True):
     long = np.linalg.norm(ahead, axis=1)
     step = max(1, int(1.5 * thick / long.mean()))
     before, after = line - np.roll(line, step, 0), np.roll(line, -step, 0) - line
-    curve = np.linalg.norm(unit(after) - unit(before), axis=1) / np.maximum(np.linalg.norm(after, axis=1), 1e-300)
+    turn = np.linalg.norm(unit(after) - unit(before), axis=1)
+    curve = turn / np.maximum(np.linalg.norm(after, axis=1), 1e-300)
     many_ = ring_mean(np.clip(np.sqrt(curve / 8 / bend), 1 / longest, 1 / thick), 4 * step)
     total = np.r_[0, np.cumsum(many_ * long)]
     count = max(8, int(np.ceil(total[-1])))
     at = np.interp(np.arange(count) * total[-1] / count, total, np.arange(len(total)))
+    # A corner gets a point of its own.
+    for k in np.flatnonzero(turn > CORNER):
+        if turn[k] >= turn[np.arange(k - step, k + step + 1) % len(line)].max():
+            at[abs((at - k + len(line) / 2) % len(line) - len(line) / 2).argmin()] = k
     low = at.astype(int)
     return line[low] + (at - low)[:, None] * ahead[low % len(line)]
 
@@ -1063,6 +1089,15 @@ def hemmed(points, faces, out, hidden, cloth, longest, bend):
         # Each point's own place on the tip, so the two edges of a narrow slit never pass each other.
         tip = cloth.tips.nearest(place)[0] - place
         tip = place + tip - (tip * faced).sum(1)[:, None] * faced
+        # Its line is rounder than the clay, so at a corner the tip goes on to where the clay ends.
+        reach = BEYOND[0] * thick
+        for k in np.flatnonzero(~skip):
+            start = place[k] - faced[k] * wall[k] / 2
+            hits = cloth.clay.ray_cast(tuple(start), tuple(start + reach * to[k]))
+            if hits and np.dot(hits[0].normal, to[k]) > 0:
+                far = hits[0].distance * reach
+                if far > (tip[k] - place[k]) @ to[k] + BEYOND[1] * thick:
+                    tip[k] = place[k] + far * to[k]
         add(tip - faced * wall * 0.22, unit(to + 0.9 * faced))
         add(tip - faced * wall * 0.78, unit(to - 0.9 * faced))
         inner = place - faced * wall
@@ -1156,6 +1191,7 @@ def laid_out(now, faces, out, shown, cloth, side):
     """This mesh on the cloth, cut off a row before the border: points, faces, which way each point faces, which are hidden, which lie on an open edge, and
     the row of a step each is in, or -1."""
     solid, border, thick, far, start = cloth.solid, cloth.border, cloth.thick, cloth.inside(now), faces
+    no_room = "Nothing is left of this cloth between its hems. Cloth narrower than about 6 times its thickness cannot be done here."
     while True:
         faces, points, faced, off, hidden = start, now, out, np.minimum(far, cloth.apart(now)) - WIDE * thick, 1.0 * ~shown
         for _ in range(4):
@@ -1173,11 +1209,12 @@ def laid_out(now, faces, out, shown, cloth, side):
             points, off = np.concatenate([points, middle[miss]]), np.r_[off, there[miss]]
             faced, hidden = (np.concatenate([some, (some[a] + some[b]) / 2]) for some in (faced, hidden))
         if not (off > 0).any():
-            raise Unreadable("Nothing is left of this cloth between its hems. Cloth narrower than about 6 times its thickness cannot be done here.")
+            raise Unreadable(no_room)
         faces, points, faced, hidden = cut(points, faces, off, unit(faced), hidden, snap=SNAP)
         if cloth.deep is not None:
             faces, points, faced, hidden = cut(points, faces, cloth.left(points), faced, hidden, snap=SNAP)
-        faces, points, faced, hidden = largest(faces, points, unit(faced), hidden, least=0.002)
+        cloth.scraps.clear()
+        faces, points, faced, hidden = largest(faces, points, unit(faced), hidden, lost=cloth.scraps)
         loops = [loop for loop in rims(faces) if not cloth.bare(points[loop])]
         number = np.array([cloth.owner(points[loop]) for loop in loops])
         first = len(border.lines)
@@ -1190,13 +1227,15 @@ def laid_out(now, faces, out, shown, cloth, side):
             # A border has one edge, and so has each side of a step. Any other near it is a small gap, and is closed.
             for loop in sorted((loop for loop, n in zip(loops, number) if n == k), key=len)[:-1]:
                 faces, points, faced, hidden = filled(loop, faces, points, faced, hidden)
-        open_ = np.concatenate([grooves.threes(points[np.r_[loop, loop[:1]]]) for loop in rims(faces)])
+        if not (lines := rims(faces)):
+            raise Unreadable(no_room)
+        open_ = np.concatenate([grooves.threes(points[np.r_[loop, loop[:1]]]) for loop in lines])
         for line in border.lines:
             far = np.where(cloth.left(line) < FAR_OFF * thick, 0, np.linalg.norm(Faces(open_).nearest(line)[0] - line, axis=1))
             if far.max() > FAR_OFF * thick:
                 cloth.narrow(line[far.argmax()])
         edge = np.zeros(len(points), bool)
-        edge[np.concatenate(rims(faces))] = True
+        edge[np.concatenate(lines)] = True
         ends = edges(faces)
         long = np.linalg.norm(points[ends[:, 0]] - points[ends[:, 1]], axis=1)
         usual = summed(ends.ravel(), np.repeat(long, 2), len(points)) / np.maximum(np.bincount(ends.ravel(), minlength=len(points)), 1)
@@ -1239,7 +1278,11 @@ def light(budget, points, faces, out, shown, side, cloth):
         rows = one.rows[::max(1, len(one.rows) // 1500)]
         _, _, corner, share = shares(points, faces, sheet.points[rows])
         turn = (unit((share[..., None] * faced[corner]).sum(1)) * sheet.out[rows]).sum(1)
-        one.poor = not one.out and (share * hidden[used][corner]).sum(1).mean() < 0.5 and np.percentile(turn, 10) < np.cos(np.radians(POOR))
+        one.poor = not one.out and (share * hidden[used][corner]).sum(1).mean() < 0.5 and np.percentile(turn, 25) < np.cos(np.radians(POOR))
+        if one.poor:
+            # Keep a rounded edge if 90% of the movement is in one direction. The flat points beside it barely move.
+            high = ((sheet.points[rows] - cloth.plain[rows]) * sheet.out[rows]).sum(1)
+            one.poor = abs(high.sum()) < 0.8 * abs(high).sum()
     points, whole, faced = hemmed(points, faces, faced, hidden[used], *hem[1:])
     return untangled(points, whole, cloth.thick), whole, faced, len(faces), side
 
@@ -1330,27 +1373,43 @@ def cloth_mesh(args):
             one.out = True
         cloth.leave(gone)
     save(args.out, pack({args.name or part.title.split("/")[-1]: (points, faces, faced[faces])}, two_sided=True, **(ml.credit(args) if args.loops else {})), args.clay)
-    lines, close = report(args, part, cloth, read([args.out])[0], points, faces[:before], len(faces), side)
+    mesh = read([args.out])[0]
+    lines, close = report(args, part, cloth, mesh, before, side)
     if args.show:
-        save_sheet(ml.drawn(part, read([args.out])[0], lines, close, side, "Cloth mesh"), args.show)
+        save_sheet(ml.drawn(part, mesh, lines, close, side, "Cloth mesh"), args.show)
         lines.append(f"{args.show}: clay and mesh beside each other.")
     return "\n".join(lines)
 
 
-def report(args, part, cloth, mesh, points, faces, count, side):
-    """What it says, line by line, and the places to draw close. `faces` are those before the hems."""
-    spots = np.einsum("kj,njd->nkd", ml.SPOTS, points[faces])
-    off, calm = (np.linalg.norm(solid.nearest(spots.reshape(-1, 3))[0] - spots.reshape(-1, 3), axis=1).reshape(-1, len(ml.SPOTS)) * 1000
-                 for solid in (Faces(cloth.whole.points[cloth.whole.faces]), cloth.solid))
-    middle, way, close, names = points[faces].mean(1), unit(facing(points, faces)), [], []
-    for row in ml.spots_apart(middle, off.max(1), 1.5 * side, WORST):
-        names.append(f"{off[row].max():.2f} mm at {ml.where(middle[row], {}, side)}")
-        close.append((middle[row], ml.best_side(middle[row], way[row], points[faces])[0], names[-1]))
+def report(args, part, cloth, mesh, before, side):
+    """What it says, line by line, and the places to draw close."""
+    points, faces = mesh.points, mesh.faces
+    corners = points[faces]
+    spots = np.einsum("kj,njd->nkd", ml.SPOTS, corners).reshape(-1, 3)
+    # Only the sheet without fine relief ends before the hems.
+    plain = spots[:before * len(ml.SPOTS)]
+    calm = np.linalg.norm(cloth.solid.nearest(plain)[0] - plain, axis=1) * 1000
+    sample = np.concatenate([spots, points])
+    off = np.linalg.norm(Faces(cloth.whole.points[cloth.whole.faces]).nearest(sample)[0] - sample, axis=1) * 1000
+    # A mesh that cuts across a corner can lie on the clay everywhere. Look back from the seen side too.
+    front = cloth.front[cloth.left(cloth.front) > 0]
+    solid = Faces(corners)
+    far = np.linalg.norm(solid.nearest(front)[0] - front, axis=1) * 1000
+    places, distances = np.concatenate([sample, front]), np.r_[off, far]
+    close, names = [], []
+    for row in ml.spots_apart(places, distances, 1.5 * side, WORST):
+        place = places[row]
+        names.append(f"{distances[row]:.2f} mm at {ml.where(place, {}, side)}")
+        if args.show:
+            face = solid.nearest(place[None])[1][0]
+            close.append((place, ml.best_side(place, unit(facing(points, faces))[face], corners)[0], names[-1]))
     borders = [f"{np.linalg.norm(np.roll(line, -1, 0) - line, axis=1).sum() * 100:.0f} cm around {ml.where(line.mean(0), {}, side)}" for line in cloth.border.lines]
-    lines = [f"{args.out}: {many(count, 'triangle')} from {many(len(part.faces), 'triangle')} of clay, {count - len(faces):,} of them in the hems.",
+    lines = [f"{args.out}: {many(len(faces), 'triangle')} from {many(len(part.faces), 'triangle')} of clay, {len(faces) - before:,} of them in the hems.",
              f"The cloth is {cloth.thick * 1000:.1f} mm thick, with {many(len(borders), 'border')}: {'; '.join(borders)}.",
              "Off the clay: half within {:.2f} mm, 95% within {:.2f} mm, 99% within {:.2f} mm.".format(*np.percentile(off, [50, 95, 99])) + f" Farthest: {'; '.join(names)}.",
              f"Relief finer than {cloth.fine * 1000:.1f} mm is left out. Off the clay without it: 95% within {np.percentile(calm, 95):.2f} mm."]
+    for low, high in cloth.loose + cloth.scraps:
+        lines.append(f"Left out a loose piece too small to keep: {(high - low).max() * 1000:.3g} mm across at {ml.where((low + high) / 2, {}, side)}.")
     if cloth.clear < CLEAR:
         lines.append("Both sides of this cloth are in sight. If the mesh shows the wrong one, name a place in front of the other with --seen.")
     if cloth.deep is not None:

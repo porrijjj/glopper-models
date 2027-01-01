@@ -27,7 +27,7 @@ Keep a `rig-notes.md` beside the model for what these steps decide.
 
 ## Pose it to its limits
 
-10. **Cover the whole range,** not a walk or a standing pose, which hide most faults. Pose each joint to the end of every direction it has, then several joints at once in the ways they really move together, such as an arm that reaches up while the back turns, or a hand that closes around what it holds. Start with the hardest. The movement pictures from Reference help you think of poses and see whether one reads like real movement; they are no list to copy. `glopper tool poses` draws the poses you describe in a small file.
+10. **Cover the whole range,** not a walk or standing pose, which hide most faults. Pose each joint to the end of every direction, then several together as they really move (such as an arm reaching up while the back turns, or a hand closing around what it holds), hardest first. Put a real picture of the same movement beside each extreme pose in `glopper tool poses` (from Reference or found now, using `"picture"`, `"angle"`, and `"crop"` for a small figure in a wide photo) before judging it, and mend the pose if it does not read like the picture. A picture only needs the same joint at that end (two can serve a combined pose; the nearest real animal or person serves an invented creature). Pictures set no limits and are no list to copy.
 11. **Look at the way there too.** A joint can be fine at both ends and jump or collapse halfway. `glopper tool poses --show limits` turns one joint step by step.
 12. **Repair in this order:** the pivot, then the weights, then a helper bone. A shape that corrects one pose comes last, since the game has to switch it on. Then pose again.
 13. **Find what no pose has shown yet.** Go through the ranges joint by joint and add poses for the gaps (`glopper tool poses --show coverage` maps them and suggests poses). Covering everything is no pass mark: every pose still has to look right. What never moves needs no pose.
@@ -65,10 +65,10 @@ Keep the order and the way to write findings from `reviewing.md`. Then add:
 
 1. **The rest pose beside the approved model** in one frame, in clay and with textures (`glopper tool textured-views --earlier`). Has anything moved or lost its material?
 2. **The gaps first.** Hold the ranges against the user's request and the body: is one missing or too small? Then which directions and combinations does no posed model show? Pose those yourself (`glopper tool poses`).
-3. **The posed models beside the rest pose,** from several sides, also from below and behind. Look first where arms and legs meet the body, then at elbows, knees and wrists, then at clothes over skin. Does the body keep its thickness, and does the pose read like real movement?
+3. **The posed models beside a real picture and the rest pose,** from several sides, plus below and behind. Hold each extreme pose beside a real picture of the same movement (from Reference or of your own choice) before judging it—look first where arms and legs meet the body, then at elbows, knees, wrists and clothes over skin. Does it read like the real movement and keep its thickness?
 4. **At least two poses the maker did not show,** one with everything moving at once.
 5. **Hard parts and what rests on something:** turned to the end of their range, do they stay whole, on their pivot and in place?
 6. **Skeleton and note:** plain names, pivots, attachment points, chains, and whether the note tells what the file cannot (`glopper validate NAME` already checked rest shape, one root bone, weights and loose points).
 7. **Every passed-on note by name:** settled, half settled or still there.
 
-Fail when a fault shows anywhere inside the ranges. Never fail a rig for its number of bones, for a pose beyond its ranges, or because the poses differ from the movement pictures. Say whether pivot, weights or a missing helper bone causes the fault, or name the stage it goes back to.
+Fail when a fault shows anywhere inside the ranges, or when an extreme pose does not read like the real movement beside its picture. Never fail a rig for its number of bones, for a pose beyond its ranges, or because the body type or exact pose differs from the picture. Say whether pivot, weights or a missing helper bone causes the fault, or name the stage it goes back to.

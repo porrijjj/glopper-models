@@ -26,7 +26,9 @@ The notes list every part in a small table with its pictures and what is still a
 
 ## Pictures of movement
 
-A model that bends or turns gets a few pictures of its most extreme movements, such as a cat at full stretch. They only give ideas. They do not say how far a joint goes, and it is fine when some joints are not shown.
+A model that bends or turns needs real photos or video frames covering the hardest things its body can do—not just a few. That means the whole body stretched long and folded tight, each big joint near its end, strong expressions if the face moves, and similar clothes or coat where photos exist—or, for a machine, both ends of its travel. The notes say what each photo shows and what nobody found.
+
+The body or design in the photos does not have to match, and the photos never set how far a joint can turn; they are there so later poses can be checked against real movement. One missing small joint is fine, but a clear gap—like no raised arms on a person, or no face movement on a talking character—goes back.
 
 ## How a tidy set of pictures can still fool you
 

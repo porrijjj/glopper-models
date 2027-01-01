@@ -75,7 +75,14 @@ Use your own image tools when your plan includes them; otherwise gather photos, 
    - **Sharp at the size you use it:** cut the detail out, enlarge it and inspect; if it breaks into blurry squares, find a better one.
    - **Plain views first:** standing or resting from side, front and back, plus one without clothes, hair, fur or leaves when available; note moving or turned shots.
 3. **See how real games build it.** Inspect how a shipped game of the same style and camera distance handled that part: studio or artist talks and breakdowns, bare models, the game itself. Note clump, fold or panel scale, where each starts and ends, how they overlap, the air between them, and what is form or only painted. Real photos show how the thing works (such as how a haircut tapers toward the neck). A game never changes the user's request, and its design is never copied.
-4. **Show extreme movement.** For anything that bends or turns, add a few **Study** pictures of its most extreme movements (such as an animal at full stretch and drawn together). They give ideas for poses later, set no limits, and need not show every joint.
+4. **Show extreme movement.** For anything that bends or turns, gather real **Study** pictures (video frames count) that together cover the hardest things its body can do—not just a few. The body type or design may differ; these pictures show how the movement looks and never set joint limits, which come from the user's request.
+   - **Moving face:** a wide yawn or roar, eyes shut tight, and strong expressions (laughing, anger, fear), close enough to read cheeks, lids and neck.
+   - **Whole body, longest and most folded:** stretching, running at full reach and gathered, crouching, twisting. Look at yoga, dance and gymnastics for a person; sprinting, leaping, stretching after sleep and yawning for an animal.
+   - **Every big joint near its end** somewhere in the set, from a side where the shape reads clearly: shoulders with raised arms, hips, spine, neck, hands or paws.
+   - **Worn or hanging parts:** the same movements in similar clothes or coat, where pictures exist.
+   - **Machines:** moving parts at both ends of their travel.
+
+   Good places to look: Wikimedia Commons category pages named after the movement (such as *Women crouching*, *Yawning people* or yoga pose names), iNaturalist for wild animals, and Openverse (a few searches a day without an account).
 5. **Write chosen guesses.** For unseen sides, depths or joins needed for volumes and joins (tiny hidden details can wait), write one chosen shape a modeler can follow. Size it against something visible (such as "nose sticks out half an eye width"), note what mirrors the visible side, and name the supporting **Study** picture. A guess alone suffices only for what is simple or never seen. Chosen sizes must fit each other, the visible outline and, for hidden parts such as a row of teeth, the proportions in their **Study** picture (never size an inner part thicker than what wraps it, or shift heights off the picture).
 
    Easily left open: depth of facial features and back of the head, chest, belly and seat of a body, and widths in unrelated views.
@@ -111,6 +118,7 @@ Remove discarded drafts with `glopper detach`. Turn every picture upright (a pho
   | --- | --- | --- | --- |
   | Boots | `front.png`: front, outside | `boot-back.jpg`, `boot-sole.jpg` | Heel as high as the toe cap |
 
+- For each extreme-movement picture: what it shows (joint or part and direction), so Game mesh and Rigging can match it to a pose, plus any movement you could not find a picture for.
 - Conflicts, leads, each web link's purpose, and lengths naming both endpoints so anyone can measure the same span.
 - For each generated or AI-edited picture: what looked off, what you did, and what it may be used for, part by part (such as face widths, and hair mass only).
 
@@ -129,7 +137,7 @@ Run `glopper show NAME --stage reference` (`start.md`), read the user's request,
 - Are guesses chosen, believable, concrete enough to model from, and consistent with each other, the visible outline and, for hidden parts, their **Study** pictures?
 - Compare every crop, generated or edited view against user originals (crops match, user wins), tracing one-sided features by the subject's own left and right. Inspect hair and neck in an angled original too, since front and side outlines leave the shape between them open.
 - Run section 4 yourself, sizes included, before reading maker findings. Follow several locks, folds or straps from start to end, then locate them in the next view. A missing real comparison or unhandled fault needs changes, however good the whole looks.
-- Does a moving model have extreme-movement pictures? Never fail a set because one joint or pose is unshown.
+- Do a moving model's real extreme-movement pictures cover its main movements, with `notes.md` naming what each shows and what was not found? Send clear gaps back (no face movement on a talking character, no raised arms on a person); one missing small joint is no reason to fail.
 - Do each file's tools and sources (`glopper file PATH`) and `notes.md` match the pictures, roles and camera angles included? Setting a picture aside on purpose is fine unless too little remains.
 
 **Set Needs changes** when any fault (including a wrong role or camera angle) would lead a maker to model the wrong shape or invent one. For each fault, record picture, place, error, effect on the clay, whether `notes.md` covers it, and smallest fix.
