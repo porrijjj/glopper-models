@@ -112,9 +112,15 @@ LOOK = {"base": ("dense", 0.012, 0.75), "body": ("lock", 0.011, 0.88), "fill": (
 SHADED = ("curl", "fill", "hook")  # these start dark, are lightest in the middle, and get darker again at the tip
 AGREE = 0.12               # and at least with every triangle
 LEAST = 0.91               # how much the shading of a card has to face the way the card does, from 0 to 1
-SIDEWAYS = {"curl": 0.8, "wisp": 0.8, "back": 1.1}  # how wide a card of a drawn lock can be where it bends to its side, of the radius of that bend
-BEND = 1.15                # radians a card turns from one piece to the next, about
-ROUND = {"curl": 0.6, "wisp": 0.6, "back": 0.25}  # and those of drawn locks, which are seen up close. What lies behind one is a single wide card, so corners show most there
+# How wide a card can be where it bends to its side, of the radius of that bend. On a wider one the inner edge runs backward, and long before that the
+# strands on it run in zigzags, which shows on drawn locks.
+NO_BACKWARD, NO_ZIGZAGS = 1.5, {"curl": 0.8, "wisp": 0.8, "back": 1.1}
+STRAIGHT = 1e-3            # a card that bends less than this counts as this, so nothing is divided by zero
+NO_NOTCH = 3               # places before and after a bend where a card is already as narrow as in it, or its edge has a notch there
+# Radians a card turns from one piece to the next, about. With more it has corners, which show most on drawn locks, as they are seen up close, and on what
+# lies behind one, which is a single wide card.
+NO_CORNERS, NO_CORNERS_DRAWN = 1.15, {"curl": 0.6, "wisp": 0.6, "back": 0.25}
+NO_WASTE = 0.7             # how much the length of a card counts beside its turns, or straight ones get more pieces than anybody sees
 FEWEST, MOST = 3, 32       # pieces of a card
 EASING = (6, 12, 24, 48)   # how much straighter a lock gets whose card would pass through itself, one after the other until it no longer does
 SHARP = -0.5               # two pieces of a card that turn away from each other more than this lie on each other
@@ -132,6 +138,7 @@ HOLE, THROUGH, UNDER = 9e-6, 2e-5, 3e-5  # square meters of skin, of nothing at 
 THINS, TIPS = 0.012, 0.004  # how near the edge of the hair, or an ear, that is fine, and how near the edge skin between tips is
 BEHIND = 0.015             # how far from where the hair ends on the skin it still shows between the tips of a flat cut
 BESIDE = 0.0015            # around a place under a lifted curl that counts as one with it
+ROOT = 0.01                # how far from visible hair a drawn curl can start on skin. Those of finished characters start within 0.002
 ROOTED = 0.015             # how far the start of a mirrored curl moves, so it is as deep in the hair as the drawn one
 FLAT = 1e-6                # meters. A face lower than this has no area in the file
 THINNEST, HANGING = 0.0011, 0.06  # how thick hair clay has to be, and how much air can lie between it and the skin
@@ -272,11 +279,16 @@ def lay_curl(coat, eyes, one, parts):
     xyz = camera.project(spots, size)
     every = np.hypot(*(pixels[:, None] - xyz[:, :2]).transpose(2, 0, 1)) * meters
     away = ((out * camera.toward(spots)).sum(1) < -0.1) | eyes.hidden(spots[None], pixels, camera, size, parts[-1:])
-    far, clay = np.where(away, np.inf, every), every[:, :len(coat.flow.points)].min(0)
+    count = len(coat.flow.points)
+    far, clay = np.where(away, np.inf, every), every[:, :count].min(0)
     if far.min() > 0.03 * coat.k or np.isinf(far.min(1)).any():
         if clay.min() > 0.03 * coat.k:
             raise Unreadable(f"{one['name']} misses the hair clay by {length(clay.min(), 2)}. Check its pixels or coordinates.")
         raise eyes.unseen(places[0][0], places[0][1], "the hair", spots[clay.argsort()[:200]], parts)
+    if (off := far[0, :count].min()) > max(ROOT * coat.k, far[0].min()):  # on skin. It can run over that, but hair grows out of hair
+        if np.isinf(off) or every[0, :count].min() <= ROOT * coat.k:
+            raise eyes.unseen(places[0][0], places[0][1], "the hair", spots[every[0, :count].argsort()[:200]], parts)
+        raise Unreadable(f"{places[0][0]}: starts {length(off, 2)} off the hair in {places[0][1]}. A curl can run over skin, but must start on the hair.")
     on = far < np.maximum(0.0035 * coat.k, far.min(1, keepdims=True) + 1e-12)
     row = np.where(on, xyz[:, 2], -np.inf).argmax(1)
     deep, wide = xyz[row, 2], 2
@@ -339,13 +351,13 @@ def lay(coat, some, said):
     rng = Luck(some.key, "card")
     k, n, t = coat.k, len(some), np.linspace(0, 1, PLACES)
     along, side, out, bend = frames(some, k)
-    # An edge never runs backward: where a card bends to its side, it can only be so wide. On a wide one, strands would also run in zigzags.
-    most = np.array([SIDEWAYS[layer] if drawn >= 0 else 1.5 for layer, drawn in zip(some.layer, some.drawn)])[:, None] / np.maximum(np.abs((bend * side).sum(2)), 1e-3)
-    most = np.min([np.pad(most, ((0, 0), (3, 3)), mode="edge")[:, i:i + PLACES] for i in range(7)], 0)
+    own_limit = lambda drawn, other: np.array([drawn[layer] if lock >= 0 else other for layer, lock in zip(some.layer, some.drawn)])[:, None]
+    most = own_limit(NO_ZIGZAGS, NO_BACKWARD) / np.maximum(np.abs((bend * side).sum(2)), STRAIGHT)
+    most = np.min([np.pad(most, ((0, 0), (NO_NOTCH, NO_NOTCH)), mode="edge")[:, i:i + PLACES] for i in range(2 * NO_NOTCH + 1)], 0)
     wide = np.minimum(some.wide[:, None] * some.shape, most)
-    turn = np.arccos(np.clip((along[:, 1:] * along[:, :-1]).sum(2), -1, 1))
-    step = np.array([LOOK[layer][1] for layer in some.layer]) * k
-    need = np.pad(np.cumsum(np.diff(gone(some.path), axis=1) / step[:, None] * 0.7 + turn / np.array([ROUND[layer] if drawn >= 0 else BEND for layer, drawn in zip(some.layer, some.drawn)])[:, None], 1), ((0, 0), (1, 0)))
+    turn = np.arccos(np.clip((along[:, 1:] * along[:, :-1]).sum(2), -1, 1)) / own_limit(NO_CORNERS_DRAWN, NO_CORNERS)
+    step = np.diff(gone(some.path), axis=1) / (np.array([LOOK[layer][1] for layer in some.layer])[:, None] * k)
+    need = np.pad(np.cumsum(step * NO_WASTE + turn, 1), ((0, 0), (1, 0)))  # how many pieces it takes up to every place
     pieces = np.clip(np.round(need[:, -1]), FEWEST, MOST).astype(int)
     light = np.array([LOOK[layer][2] for layer in some.layer])
     base = np.where(np.isfinite(some.color), some.color, said["color"])

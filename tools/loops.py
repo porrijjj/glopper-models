@@ -127,8 +127,9 @@ class Net:
 class Clay:
     """Finds the nearest place on clay that faces about the same way, so an upper lip never lands on the lower one."""
 
-    def __init__(self, points, faces):
+    def __init__(self, points, faces, rim=None):
         self.points, self.faces, self.out, self.way, self.sets = points, faces, out_of(points, faces), unit(facing(points, faces)), {}
+        self.rim = rim  # which points lie on an open end. A place beyond that has no clay to go to, so it gets no direction
 
     def nearest(self, places, out):
         """The place for each, and the way the clay faces there."""
@@ -143,7 +144,10 @@ class Clay:
                 face[mine] = rows[near]
         a, b, c = (self.points[self.faces[face, k]] - there for k in range(3))
         share = np.stack([np.linalg.norm(np.cross(p, q), axis=1) for p, q in ((b, c), (c, a), (a, b))], 1) + 1e-300
-        return there, unit((self.out[self.faces[face]] * share[..., None]).sum(1))
+        out = unit((self.out[self.faces[face]] * share[..., None]).sum(1))
+        if self.rim is not None:
+            out[(share * ~self.rim[self.faces[face]]).sum(1) < 1e-3 * share.sum(1)] = 0
+        return there, out
 
 
 class Loops:

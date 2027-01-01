@@ -130,8 +130,8 @@ def cut_planes(parts, axes, yaw, places, low, high):
     return key
 
 
-def cut_picture(parts, camera, at, paint, numbers=False, size=SIZE):
-    """One cut through the parts on a grid, the ends of every opening in it in pixels, which pixels of twice the size are inside each group, and
+def cut_picture(parts, camera, at, paint, numbers=False, size=SIZE, fill=True):
+    """One cut through the parts on a grid, with only its outlines unless `fill`, the ends of every opening in it in pixels, which pixels of twice the size are inside each group, and
     whether each group shows at all. `paint` is for each group."""
     groups = list(dict.fromkeys(p.group for p in parts))
     which = np.array([groups.index(p.group) for p in parts])
@@ -151,10 +151,10 @@ def cut_picture(parts, camera, at, paint, numbers=False, size=SIZE):
     cuts, loose = [pixels(lines) for lines in cuts], pixels(np.concatenate(gaps))
     insides = np.array([filled(np.concatenate([lines, pixels(gap)]), big, big) for lines, gap in zip(cuts, gaps)])
     insides = [insides[which == number].any(0) for number in range(len(groups))]
-    for color, inside in zip(paint, insides):
-        tile.paste(color, mask=Image.fromarray(inside * np.uint8(110)))
-    shared = np.sum(insides, 0) > 1
-    tile.paste(INK, mask=Image.fromarray(shared * np.uint8(150)))
+    if fill:
+        for color, inside in zip(paint, insides):
+            tile.paste(color, mask=Image.fromarray(inside * np.uint8(110)))
+        tile.paste(INK, mask=Image.fromarray((np.sum(insides, 0) > 1) * np.uint8(150)))
     shows = [bool(inside.any()) for inside in insides]  # a part can fill the picture, with its outline outside it
     for number, lines in zip(which, cuts):
         shows[number] |= bool(((lines.max(1) > 0) & (lines.min(1) < big)).all(1).any())

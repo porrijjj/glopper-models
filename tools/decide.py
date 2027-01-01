@@ -14,7 +14,7 @@ import numpy as np
 from compared import outline_compared
 from file_summary import file_summary, looks
 from model import File, Unreadable, bounds, listed, many
-from picture import save_sheet
+from picture import save_sheet, write_file
 from rig import doubts, left_behind
 from surface import surface
 
@@ -291,4 +291,4 @@ if __name__ == "__main__":
         answer = {"results": [FACTS[question["validation"]](question)]}
     except Unreadable as e:
         raise SystemExit(str(e)) from None
-    Path("answer.json").write_text(json.dumps(answer, ensure_ascii=False), "utf-8")
+    write_file(Path("answer.json"), json.dumps(answer, ensure_ascii=False).encode())

@@ -81,14 +81,13 @@ from types import SimpleNamespace
 
 import numpy as np
 from manifold3d import CrossSection, Error, FillRule, JoinType, Manifold, Mesh, OpType
-from PIL.PngImagePlugin import PngInfo
 
 from build_clay import clean, curve, known, numbers, opened, pack, save, skin
 from camera import open_marks, read_point
 from fit_to_marks import read_views
 from hair_mass import COARSE, Eyes, Grid, Skin, beside, blurred, both, finer, misses, nearest, on_mass, outlines, over_picture, place, read_path, rise, twins
 from model import Part, Unreadable, facing, joined, listed, many, named, read, unit
-from picture import VIEWS, Camera, draw, in_rows, length, on_paper, options, page, ruler, start
+from picture import VIEWS, Camera, draw, in_rows, length, on_paper, options, page, ruler, save_sheet, start
 from soft_clay import gap, sides
 from surface import surface
 from traced import even
@@ -2539,15 +2538,8 @@ def clothes_from_body(args):
     save(args.out, pack({name: (part.points, part.faces) for name, (part, *_) in made.items()}), *args.models)
     head = f"{args.out.name}: {listed(made, 12)}. Every one is a closed sheet" + (f", but {many(len(wrong), 'spot')} {'needs' if len(wrong) == 1 else 'need'} a look" if wrong else ", and nothing touches or crosses")
     if args.show:
-        save_picture(args.show, sheet(made, figure, hard, against, head + ".", [*wrong, *notes]))
+        save_sheet(sheet(made, figure, hard, against, head + ".", [*wrong, *notes]), args.show)
     return "\n".join([f"{head}, in {time.perf_counter() - begun:.0f} s.", *wrong, *notes])
-
-
-def save_picture(file, picture):
-    note = PngInfo()
-    note.add_text("views", json.dumps(picture.info.get("views", ()), default=float))
-    file.parent.mkdir(parents=True, exist_ok=True)
-    picture.save(file, pnginfo=note)
 
 
 if __name__ == "__main__":

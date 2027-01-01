@@ -88,7 +88,6 @@ from pathlib import Path
 
 import numpy as np
 from manifold3d import Error, Manifold, Mesh
-from PIL.PngImagePlugin import PngInfo
 
 import traced
 from build_clay import LENGTHS, curve, field, known, numbers, opened, pack, read_shape, save, skin, spans
@@ -96,7 +95,7 @@ from camera import on_sheet, open_marks, picture_names, seen_at
 from fit_to_marks import read_views, tile
 from hair_flow import LONG, TURN, USUAL, Flow, lay
 from model import Part, Unreadable, facing, joined, many, named, read, spread, unit
-from picture import SMOOTH, VIEWS, Camera, draw, in_rows, labels, length, mark, on_paper, options, page, pen_over, ruler, start
+from picture import SMOOTH, VIEWS, Camera, draw, in_rows, labels, length, mark, on_paper, options, page, pen_over, ruler, save_sheet, start
 from reference_overlay import LINE, SPOT, draw_lines, pieces, stacked
 from soft_clay import gap, sides
 from surface import surface
@@ -1315,10 +1314,7 @@ def hair_mass(args):
     head = f"{args.out.name}: {'draft of ' * args.draft}one closed mass" + f" with {many(len(clumps), 'clump')}" * bool(clumps) + f" ({drawn} of them yours)" * bool(laid and drawn) + f"{' and' if clumps else ' with'} {many(len(free), 'free piece')}" * bool(free) \
         + f", {many(len(faces), 'triangle')}, {length(np.median(mass.over), 2)} thick in the middle"
     if args.show:
-        picture, note = sheet(against, skin_, mass, hair, clumps, free, head + ".", notes, args.draft), PngInfo()
-        note.add_text("views", json.dumps(picture.info.get("views", ()), default=float))
-        args.show.parent.mkdir(parents=True, exist_ok=True)
-        picture.save(args.show, pnginfo=note)
+        save_sheet(sheet(against, skin_, mass, hair, clumps, free, head + ".", notes, args.draft), args.show)
     return "\n".join([f"{head}, in {time.perf_counter() - begun:.0f} s.", *notes])
 
 

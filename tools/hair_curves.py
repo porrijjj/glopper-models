@@ -980,7 +980,9 @@ def backed(coat, path, wide, number, color, rng):
         at = np.linspace(first, last, PLACES)[None]
         top, low = picked(path[None], at)[0], picked(foot, at)[0]
         top = top + unit(top - low) * 0.18 * wide  # strands are thin along its side, so that lies in the lock
-        tall = np.linalg.norm(top - low, axis=1) * np.interp(at[0], [first, first + 3, last - 6, last], [0.3, 1, 1, 0.1 if last < PLACES - 1 else 0.3])
+        # Both ends get lower toward the hair, or they would stick out of it. On a short one the two slopes meet instead of crossing.
+        up, down = np.minimum([3, 6], np.array([1, 2]) * (last - first) / 3)
+        tall = np.linalg.norm(top - low, axis=1) * np.interp(at[0], [first, first + up, last - down, last], [0.3, 1, 1, 0.1 if last < PLACES - 1 else 0.3])
         face = flat(np.cross(ways(path[None])[0][np.round(at[0]).astype(int)], unit(top - low)), ways(((top + low) / 2)[None])[0])
         found.append(locks(((top + low) / 2)[None], face, tall.max(), (tall / tall.max())[None], "back", rng.new(), 0.0, color, number))
     return together(found)

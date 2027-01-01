@@ -29,7 +29,7 @@ Keep a `material-notes.md` beside the model for what these steps decide and for 
 9. **Then the marks only this asset has:** scars, letters, patches, spots. Place patterns by where they are on the body, not by where they lie in the map, so they run on across seams.
 10. **Let roughness do its part.** Vary it within each surface for a reason, such as touch, wear or damp. The same roughness everywhere looks like plastic.
 11. **Keep the light out of the color.** No cast shadows, no highlights, and no side that is brighter because a lamp stood there. Soft shade in hollows is fine, and some games add it on purpose. Photos, scans and generated pictures bring their own light: take it out, and look for sides that do not match.
-12. **Look at each map alone, then at the whole in moving light,** and at the closest and usual distances (`glopper tool textured-views` with `--show maps`, `--show lights` and `--distance`, or `--pixels` for a known pixel height). A nearly empty map hides behind a good picture. At the usual distance the parts should still be easy to tell apart.
+12. **Look at each map alone, then at the whole in moving light,** and at the closest and usual distances (`glopper tool textured-views`: `--show maps lights`, then `--distance` or `--pixels` for game size). A nearly empty map hides behind a good picture. At the usual distance the parts should still be easy to tell apart.
 
 ## Techniques
 
@@ -64,10 +64,10 @@ Look at the exported file, never only at the working file. Compare it with the a
 
 ## Review Materials
 
-Keep the order and the way to write findings from `reviewing.md`. `glopper tool textured-views` draws what steps 1 to 7 look at; it names what it leaves out, casts no shadows, and only shows, so the verdict stays yours. Then add:
+Follow `reviewing.md` for order and finding format. `glopper tool textured-views` draws the model for steps 1 to 7 (open references beside it), naming what it skips and casting no shadows; the verdict stays yours. Add:
 
-1. **Beside the reference at the usual distance** first, then the closest (`textured-views --distance`, with `--around` for a close shot, or `--pixels` for a known pixel height). Do color, pattern and surface match without the picture's light?
-2. **In moving light,** from the left, the right, behind and below. Does each surface act like what it is? What looks like plastic, and which shadow stays when the light moves?
+1. **Beside the reference at the usual distance,** then the closest (`textured-views --distance`, with `--around` up close, or `--pixels` for a pixel height; left/right light only). Do color, pattern and surface match without the picture's light?
+2. **In moving light** (`--show lights` without `--distance`: left, right, behind, below). Does each surface act like what it is? What looks like plastic, and which shadow stays when light moves?
 3. **Each map alone.** Light in the color, an empty map and a roughness that never changes show only here.
 4. **The checkerboard:** stretch, jumps in size, mirrored letters. Ask of each whether the notes name it.
 5. **The bare bumps beside the clay copy** in light from both sides, through the bake list by name. If bumps were baked from the clay and the tag `baked` is missing, no bake validation is asked for—have the maker set `baked` before you set Done.

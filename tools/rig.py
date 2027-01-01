@@ -244,6 +244,15 @@ class Rig:
         """The model in a pose."""
         return File(self.file.path, *self.stance(pose))
 
+    def held(self, part, surface):
+        """Which nodes hold each point of a surface, and how much: its joints, or the node of the part itself."""
+        count = self.file.json["accessors"][surface["attributes"]["POSITION"]]["count"]
+        return self.file.held(part.node, surface) or (np.array([part.node]), np.zeros((count, 1), int), 1.0)
+
+    def about(self, turned):
+        """What to say about it beside its poses."""
+        return []
+
     def states(self, joint, places):
         """The three numbers of a joint for each matrix in `places`, where they put its node."""
         frame, rest = self.frame(joint), only_turned(placement(self.nodes[joint.node])[:3, :3])

@@ -20,9 +20,11 @@ Details:
   - --cover takes models hiding clay for good (hair, clothes) in the same place; mesh goes coarse under them and may drop
     bend rows there (everything else stays round and keeps bend rows at joints like wrists and necks, even where straight).
   - --cut names --cover parts (e.g. eyes) behind which mesh is removed; stops if nothing or all clay lies behind them.
-  - --dense / --light take a base-person or --marks name, or X,Y,Z, plus radius in meters (repeatable; lids, lips, nostrils,
-    nose wings and nails are dense enough already). --light stops at its radius, keeps bend rows (only --cover drops them),
-    and reports thinned visible clay (triangles, error). --cut, --dense and --light affect one side: name both for both.
+  - --dense / --light take a base-person or --marks name, or X,Y,Z, plus radius in meters (repeatable; lids, lips,
+    nostrils, nose wings and nails are dense enough already). --light stops at its radius, keeps bend rows (only --cover
+    drops them), and reports what it saved and thinned visible clay (triangles, error). The rest stays as it is without
+    --light, so the mesh ends up below --triangles; raise that to use the saved triangles elsewhere. --cut, --dense and
+    --light affect one side: name both for both.
 
 Output: error on the open surface (median, 95%, 99.9%) and its 4 worst places; a separate "Deep inside" line (when any exist,
 visible from under 20% of directions) gives 95% error and the worst deep spot with its visible share (named, not drawn if
@@ -229,6 +231,12 @@ def along(line, count):
 
 # What can be seen
 
+def around(points, step):
+    """A box with room for covers that hang well off these points, like wide hair or a coat, and how far apart dots in it lie, in pixels of a look."""
+    room = np.linalg.norm(np.ptp(points, 0))
+    return points.min(0) - room / 2, points.max(0) + room / 2, step * room / PIXELS
+
+
 def dots(parts, low, high, step):
     """Places spread evenly over these parts, so close that nothing shows between them. Only those near the box from `low` to `high`."""
     found = []
@@ -276,10 +284,11 @@ def sight(points, out, *things):
 class Choice:
     """For every quad at every level: how far the clay lies off it, and which others it shares a side with. Both sides of a mesh with a `twin` for each
     point are cut alike, but for what was asked for in one place: `dense`, `light` and which quads are `gone`. `bend` says for each of the first quads
-    how far off it would lie in a bend, for the square of its length. `plain` is as `off`, but without `light`."""
+    how far off it would lie in a bend, for the square of its length. `light` says for every point whether the mesh may be coarser there, or is None."""
 
     def __init__(self, loops, now, out, twin, weight, floor, dense, light, gone, bend):
-        self.now, self.out, self.levels, self.gone, self.off, self.plain, self.beside = now, out, loops.levels, [gone], [], [], []
+        self.now, self.out, self.levels, self.gone, self.off, self.beside = now, out, loops.levels, [gone], [], []
+        self.lighter, self.within = [], []  # for `light`: how far off each quad counts as, and which quads lie in there with all that they can be cut into
         finest = self.levels[-1].quads
         under = np.arange(len(finest))
         above = []
@@ -297,11 +306,17 @@ class Choice:
             if twin is not None:
                 off = np.maximum(off, off[same(quads, twin[:level.count])])
             off = np.maximum(off, here)
-            for some, by in ((self.off, np.sort(light[quads], 1)[:, 1]), (self.plain, 1)):
-                far = off * by if k else np.maximum(off * by, bend * size ** 2)
+
+            def evened(far):
+                far = far if k else np.maximum(far, bend * size ** 2)
                 for _ in range(2):  # so that no quad stands out from those around it
                     far = (far + level.mean_of(quads.ravel(), np.repeat(far, 4)[:, None], level.count)[quads, 0].mean(1)) / 2
-                some.append(far)
+                return far
+            self.off.append(evened(off))
+            if light is not None:
+                within = np.bincount(above[k], ~light[finest].all(1), len(quads)) == 0
+                self.within.append(within)
+                self.lighter.append(evened(np.where(within, UNDER, 1) * off))
             side = level.middle[level.real] - level.count
             order = np.argsort(side, kind="stable")
             order = order[~level.rim[side[order]]]
@@ -309,9 +324,15 @@ class Choice:
             self.beside.append((level.above[order[1:][both]], level.above[order[:-1][both]]))
             self.gone.append(self.gone[-1][level.above])
 
-    def cut(self, most, off=None):
+    def cut(self, most):
         """Which quads of each level are cut into smaller ones, so that none lies farther off than this. Neighbors differ by one level at most."""
-        cut = [far > most for far in off or self.off]
+        return self.evenly([far > most for far in self.off])
+
+    def lightened(self, most, cut):
+        """The same with fewer cuts where `light` lets the mesh be coarser. All other quads stay as they are in `cut`."""
+        return self.evenly([some & (~within | (far > most)) for some, within, far in zip(cut, self.within, self.lighter)])
+
+    def evenly(self, cut):
         for _ in range(8):
             for k in range(len(cut) - 1, -1, -1):
                 (a, b), above = self.beside[k], self.levels[k - 1].above if k else None
@@ -473,8 +494,8 @@ def mesh_from_loops(args):
         raise Unreadable(f"All of this clay lies hidden behind {listed([part.title for part in cut_by])}, so --cut would leave nothing. Nothing was saved; change --cut or leave it out.")
     end, some = open_ends(loops, len(now)), now[:len(weight)]
     lighter = asked_for(args.light, every)
-    dense, light = TIMES * zones(asked_for(args.dense, every), some), np.where(zones(lighter, some) == 1, UNDER, 1)
-    choice = Choice(loops, now, out, twin, weight, floor, dense, light, gone, bend)
+    dense = TIMES * zones(asked_for(args.dense, every), some)
+    choice = Choice(loops, now, out, twin, weight, floor, dense, zones(lighter, now) == 1 if lighter else None, gone, bend)
     low, high, cut = 1e-5 * side, 2 * side, None
     for _ in range(18):
         most = (low * high) ** 0.5
@@ -486,15 +507,15 @@ def mesh_from_loops(args):
     if cut is None:
         raise Unreadable(f"These loops need at least {choice.count(choice.cut(np.inf)):,} triangles.")
     faces = choice.faces(cut)
-    if lighter:  # how many triangles each of those places would have without it
-        plain = choice.faces(choice.cut(high, choice.plain))
-        plain = now[plain].mean(1)[shown[plain].any(1) & ~end[plain].all(1)]
+    without = len(faces)
+    if lighter:  # the mesh as it is without it, but for these places. What that saves is not spent elsewhere
+        plain, faces = now[faces].mean(1)[shown[faces].any(1) & ~end[faces].all(1)], choice.faces(choice.lightened(high, cut))
         lighter = [(" ".join(given).strip(), one, (zones([one], plain) == 1).sum()) for given, one in zip(args.light, lighter)]
     used, faces = np.unique(faces, return_inverse=True)
     faces, mesh, out, shown = faces.reshape(-1, 3), now[used], out[used], shown[used]
     mesh, crossed, still, far = uncrossed(mesh, faces, [much * side for much in MOST_MOVED])
     data = pack({args.name or clay_part.title.split("/")[-1]: (mesh, faces, out[faces])}, **credit(args))
-    lines, picture = report(args, clay_part, clay, what, off, off_loops, lighter, places, mesh, faces, out, shown, crossed, still, far, side, end[used])
+    lines, picture = report(args, clay_part, clay, what, off, off_loops, without, lighter, places, mesh, faces, out, shown, crossed, still, far, side, end[used])
     # Nothing is written before all of it has worked.
     save(args.out, data, args.clay)
     if args.show:
@@ -508,18 +529,17 @@ def counted(loops, now, out, places, covers, cut_by, side):
     away. Then for all points: whether each can be seen. Then for the first quads: how far off each would lie in a bend, for the square of its length."""
     level, count = loops.levels[2], loops.levels[2].count
     some, facing_out = now[:count], out[:count]
-    room = np.linalg.norm(np.ptp(some, 0))
-    around = some.min(0) - 0.2 * room, some.max(0) + 0.2 * room, 0.6 * room / PIXELS
-    own = dots([Part("own", some, triangles(level.quads))], *around)
+    box = around(some, 0.6)
+    own = dots([Part("own", some, triangles(level.quads))], *box)
     alone = sight(some, facing_out, own)
     weight, gone, shown = np.where(alone == 0, INSIDE, 1.0), np.zeros(len(loops.levels[0].quads), bool), alone > 0
     if covers:
-        left = sight(some, facing_out, own, dots(covers, *around))
+        left = sight(some, facing_out, own, dots(covers, *box))
         left = left / np.maximum(alone, 1e-9)
         weight = np.where(alone == 0, INSIDE, np.interp(left, [0, 0.05, 0.3], [UNDER, 0.15, 1]))
         shown &= left > BARELY
         for part in cut_by:
-            away = behind(part, some, facing_out, own, dots([part], *around), loops, side)
+            away = behind(part, some, facing_out, own, dots([part], *box), loops, side)
             if not away.any():
                 raise Unreadable(f"Nothing of this clay lies hidden behind {part.title}. Is it in the same place as this clay? Else leave it out of --cut.")
             gone |= away
@@ -662,7 +682,7 @@ def where(place, places, side):
     return f"{said} ({near[1]})" if near[0] < 2 * side else said
 
 
-def report(args, clay_part, clay, what, off, off_loops, lighter, places, mesh, faces, out, shown, crossed, still, moved, side, end):
+def report(args, clay_part, clay, what, off, off_loops, without, lighter, places, mesh, faces, out, shown, crossed, still, moved, side, end):
     """What it says, line by line, and the picture if one is wanted: how far the mesh lies off the clay where it can be seen, and where most."""
     spots = np.einsum("kj,njd->nkd", SPOTS, mesh[faces])
     ends = end[faces].all(1)
@@ -703,10 +723,12 @@ def report(args, clay_part, clay, what, off, off_loops, lighter, places, mesh, f
     near = seen & (((middle[:, None] - nails) ** 2).sum(2) < (DENSE["nail"][0] * side) ** 2).any(1)
     if near.any():
         lines.append(f"At the nails 95% lies within {np.percentile(far[near], 95):.3f} mm. A nail edge that is not clearly deeper than that is lost here: bake it, or give the nails loops of their own.")
-    for name, one, without in lighter:
+    if len(faces) < without:
+        lines.append(f"--light saved {many(without - len(faces), 'triangle')}: without it, this mesh has {without:,}. The rest is the same.")
+    for name, one, plain in lighter:
         near = seen & (zones([one], middle) == 1)
-        if near.sum() < 0.9 * without:
-            lines.append(f"--light {name} thins visible clay: {near.sum():,} triangles instead of {without:,}, up to {far[near].max(initial=0):.2f} mm off.")
+        if near.sum() < 0.9 * plain:
+            lines.append(f"--light {name} thins visible clay: {near.sum():,} triangles instead of {plain:,}, up to {far[near].max(initial=0):.2f} mm off.")
     for names, there in ((off, "this clay"), (off_loops, "the loops")):
         if names:
             lines.append(f"Marks left out, as they do not lie on {there}: {listed(names)}.")
@@ -720,7 +742,7 @@ def report(args, clay_part, clay, what, off, off_loops, lighter, places, mesh, f
     return lines, drawn(clay_part, Part("mesh", mesh, faces, normals=out[faces]), lines, close, side) if args.show else None
 
 
-def drawn(clay, mesh, lines, worst, side):
+def drawn(clay, mesh, lines, worst, side, title="Mesh from loops"):
     """Clay, mesh and its triangles beside each other, whole from three sides and close where the mesh lies farthest off, with a ring around
     the place."""
     low, high = mesh.points.min(0), mesh.points.max(0)
@@ -733,7 +755,7 @@ def drawn(clay, mesh, lines, worst, side):
     for picture in pictures[-3 * len(worst):] if worst else []:
         mark(picture, np.array([size]) / 2)
     rows = [[(pictures[3 * n], f"{name}: clay"), (pictures[3 * n + 1], "mesh"), (pictures[3 * n + 2], "its triangles")] for n, (_, name) in enumerate(views)]
-    return page("Mesh from loops", lines, rows)
+    return page(title, lines, rows)
 
 
 if __name__ == "__main__":

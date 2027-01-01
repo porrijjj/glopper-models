@@ -74,7 +74,7 @@ from manifold3d import CrossSection, FillRule, JoinType, Manifold, Mesh, Mesh64
 
 from creases import normals_to_write
 from model import Part, Unreadable, known_parts
-from picture import length, one_file, options, start
+from picture import length, one_file, options, start, write_file
 from surface import surface
 
 EVERY = {"at": [0, 0, 0], "turn": [0, 0, 0], "mirror": False, "cut": False}
@@ -538,10 +538,11 @@ def build(shapes, grain):
                      "Where two shapes only just touch, make them clearly overlap or leave a small gap.")
 
 
-def pack(parts, **about):
-    """The bytes of a GLB with one node for each part. A part can bring the way to shade every corner of its faces. `about` says more about the file."""
+def pack(parts, two_sided=False, **about):
+    """The bytes of a GLB with one node for each part. A part can bring the way to shade every corner of its faces. `about` says more about the file.
+    Cloth of one layer is `two_sided`."""
     doc = {"asset": {"version": "2.0", **about}, "scene": 0, "scenes": [{"nodes": list(range(len(parts)))}],
-           "nodes": [{"name": name, "mesh": i} for i, name in enumerate(parts)], "meshes": [], "materials": [CLAY], "accessors": [], "bufferViews": []}
+           "nodes": [{"name": name, "mesh": i} for i, name in enumerate(parts)], "meshes": [], "materials": [CLAY | {"doubleSided": True} if two_sided else CLAY], "accessors": [], "bufferViews": []}
     data = b""
     for name, (points, faces, *shading) in parts.items():
         made, more = primitive(doc, len(data), points, faces, shading[0] if shading else normals_to_write(points, faces))
@@ -583,11 +584,7 @@ def save(out, data, *read):
     for path in read:
         if one_file(path, out):
             raise Unreadable(f"Cannot overwrite {out.name}: it is an input file. Choose a different output path.")
-    try:
-        out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_bytes(data)
-    except OSError as e:
-        raise Unreadable(f"Could not save {out.name}: {e.strerror}.") from None
+    write_file(out, data)
 
 
 def build_clay(source, out, only=()):

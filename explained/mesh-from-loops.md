@@ -16,7 +16,7 @@ The closer the starting loops match your clay, the tighter they land—in order 
 
 - **Hidden under hair or clothes:** pass covering parts (such as hair or garments) in the same position as the clay so the mesh goes coarse underneath them. Anything not covered counts as visible and stays round, so a bald head needs no cover.
 - **Cut away behind eyes:** name parts of the cover, such as eyes, to remove the hidden mesh behind them (the tool stops if nothing—or all of the clay—sits behind them). Name both sides to cut behind both.
-- **Finer or lighter spots:** eyelids, lips, nostrils, nose wings and nails stay dense automatically on base people, and you can name any base-person spot, mark name or position to keep dense or allow lighter (one side at a time; name both sides for both).
+- **Finer or lighter spots:** eyelids, lips, nostrils, nose wings and nails stay dense automatically on base people, and you can name any base-person spot, mark name or position to keep dense or thin out (one side at a time; name both sides for both). Thinning a spot changes only that spot, leaves everything else as it was, and reports how many triangles it saved.
 
 ## What it tells you and what to check
 

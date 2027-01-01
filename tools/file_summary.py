@@ -165,7 +165,10 @@ def faults(found, near):
 
     Spots less than about `near` apart are one fault.
     """
-    ends = np.concatenate([v.reshape(len(v), -1, 3)[:, [0, -1]] for v in found.values()])
+    # A line has two ends, and a triangle three sides with two each.
+    found = {what: v.reshape(len(v), -1, 3) for what, v in found.items()}
+    found = {what: np.stack([v, np.roll(v, -1, 1)], 2).reshape(-1, 2, 3) if v.shape[1] == 3 else v[:, [0, -1]] for what, v in found.items()}
+    ends = np.concatenate(list(found.values()))
     # Rounded to a third of that, so a crowd of points is only a few.
     places, place = np.unique(np.pad(np.round(ends.reshape(-1, 3) / near * 3), ((0, 0), (0, 1))), axis=0, return_inverse=True)
     close = [np.stack(pair, 1) for pair in overlapping(places - [1.5, 1.5, 1.5, 0], places + [1.5, 1.5, 1.5, 0])]
@@ -324,8 +327,9 @@ def file_summary(args, parts):
     for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
         rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, LOOK))
     if shine:
-        worst = sorted((corners for thin in shine.values() for corners in thin), key=lambda one: -np.ptp(one, 0).max())[:RINGED]
-        rings += [(*spot, SHINES) for spot in faults({THIN: np.array(worst)}, (high - low).max() / 50)]
+        worst = np.concatenate(list(shine.values()))
+        worst = worst[np.argsort(-np.linalg.norm(worst - np.roll(worst, 1, 1), axis=2).max(1), kind="stable")[:RINGED]]
+        rings += [(*spot, SHINES) for spot in faults({THIN: worst}, (high - low).max() / 50)]
     tiles = []
     for camera in cameras:
         tile = on_paper(draw(parts, camera, size))
