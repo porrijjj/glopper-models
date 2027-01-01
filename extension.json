@@ -41,7 +41,7 @@
       "id": "reference",
       "name": "Reference",
       "goal": "Gather the reference images that show what the user asked for and govern the asset's shape, with well-separated sides and close views of every distinct part from all the sides the camera sees. Any source works, including photos, drawings, existing models or generated images, plus web links for mood, footage or further looking.",
-      "done": "The set shows what the user asked for; the user's words and pictures outrank everything made or found. The chosen Reference set matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction and study images are saved files (links are for mood, footage or further looking), every image records its tools and sources, and every generated or edited view was compared with real pictures and holds up. Each distinct part the camera comes close to has pictures of its sides and close detail (with real things standing in where the design's own pictures leave gaps), and anything still open is written down as a chosen guess. A model that moves has a few pictures of extreme movement, which set no limits.",
+      "done": "The set shows what the user asked for; the user's words and pictures outrank everything made or found. The chosen Reference set matches the saved construction images that govern the whole asset's proportions. Designed subjects commit to one design across views (with any minor conflict settled in notes while remaining views still cover every requested feature); unrelated views of a natural subject are grouped by individual of similar age and frame with leading images noted per feature; single views record hidden sides and depth as chosen guesses concrete enough to model from. Construction and study images are saved files (links are for mood, footage or further looking), every image records its tools and sources, and every generated or edited view was compared with real pictures and holds up. Each distinct part the camera comes close to has pictures of its sides and close detail (with real things standing in where the design's own pictures leave gaps), and anything still open is written down as a chosen guess. A model that moves has real pictures (or video frames) covering its main extreme movements, with notes saying what each shows and what was not found; these pictures set no limits.",
       "holds": "several",
       "links": true
     },
@@ -204,7 +204,7 @@
     {
       "id": "references-agree",
       "name": "References fit and agree",
-      "proves": "The reference set shows what the user asked for, matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), and traced for one-sided features by the subject's own left and right. Every side the player sees close is shown by the design's own pictures or by a clear picture of a matching real thing, including the inside of what opens there and any invented construction.",
+      "proves": "The reference set shows what the user asked for, matches the construction images and fits the subject: one design or subject agrees across views in proportions and joins after any noted overrides, unrelated views of a natural subject come from comparable individuals with leading images noted per feature, and any unseen sides or depths (especially in single views) are written as chosen, believable guesses concrete enough to model from. Any crop, generated view or edited view is compared against user-supplied originals (which always win), and traced for one-sided features by the subject's own left and right. Every side the player sees close is shown by the design's own pictures or by a clear picture of a matching real thing, including the inside of what opens there and any invented construction. A model that moves has real pictures of its extreme movements without clear gaps, with notes saying what each shows.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["reference"],
       "on": ["whole", "part"],
@@ -400,7 +400,7 @@
     {
       "id": "bends-and-moves",
       "name": "Bends and moves",
-      "proves": "Every joint reaches the end of its stated range in each direction, alone and combined, in the maker's poses and those the reviewer adds for gaps. In Game mesh, this proves the mesh itself can bend and turn—enough points, right loop flow, and nothing colliding or uncovering a hole under a good bend; flaws caused only by temporary bending (weights, joint order, missing corrections) pass with a Rigging note. In Rigging, every pose must hold on the real skeleton without pinching, folding through itself, jamming, cutting into a neighbor or uncovering a hole. If nothing bends or turns, the result says so.",
+      "proves": "Every joint reaches the end of its stated range in each direction, alone and combined, in the maker's poses and those the reviewer adds for gaps, with each extreme pose checked beside a real picture of the same movement before bends or layers are judged. In Game mesh, once each pose reads like its picture, this proves the mesh itself can bend and turn—enough points, right loop flow, and nothing colliding or uncovering a hole under a good bend; small flaws caused only by temporary bending (weights, joint order, missing corrections) pass with a Rigging note. In Rigging, every pose reads like the real movement and holds on the real skeleton without pinching, folding through itself, jamming, cutting into a neighbor or uncovering a hole. If nothing bends or turns, the result says so.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "on": ["whole", "part"],
@@ -706,7 +706,7 @@
     {
       "id": "poses",
       "name": "Poses",
-      "use": "Bends a rigged model into poses you describe in a small file and draws them at one scale, with close-ups where the surface stretches, gets thin or passes through itself. It also turns single joints all the way to their limits over the rest pose, maps which directions no pose or clip has shown yet, suggests poses for the gaps, and saves every pose as a plain model other tools can open. Use it while binding a model to its skeleton, to show a rig for review, or with a throwaway skeleton to see whether a game mesh bends well; it only shows, leaving the verdict to the reviewer.",
+      "use": "Bends a rigged model—or an unrigged game mesh using placed joints, optionally with its clay copy below—into poses from a small file at one scale (using wide frames for long models), with close-ups where the surface stretches, gets thin or passes through itself. It places a real reference picture beside each pose (cropped around a small figure when needed) and reminds you which poses lack one. It also turns single joints to their limits over the rest pose, maps uncovered directions, suggests poses for gaps, and saves each pose as a plain model other tools can open. Use it to test a game mesh, build weights or review a rig; it only shows, leaving the verdict to the reviewer.",
       "types": ["skeletal-mesh"],
       "stages": ["mesh", "rig"],
       "args": "MODEL.glb --poses poses.json --out poses.png",
@@ -714,6 +714,7 @@
         { "path": "explained/poses.md", "name": "How it works" },
         { "path": "explained/poses-sheet.png", "name": "Two poses with close-ups" },
         { "path": "explained/poses-wrong-joint.png", "name": "A patch on the wrong joint" },
+        { "path": "explained/poses-guessed-and-looked-up.png", "name": "A squat guessed and looked up" },
         { "path": "explained/poses-limits.png", "name": "One joint to its limits" },
         { "path": "explained/poses-coverage.png", "name": "What the poses have shown so far" }
       ],

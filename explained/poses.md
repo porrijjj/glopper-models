@@ -18,7 +18,9 @@ Some mistakes can't be seen at all until something moves. Here a patch of skin o
 
 ![The same lizard raises one arm, and a patch of its hip is pulled out along with it.](poses-wrong-joint.png)
 
-A photo or drawing can stand beside a pose, to see whether it reads like the real movement. It is an extra. A pose without one is just as good.
+Guessing a big pose from memory is easy to get wrong—a guessed squat sits upright as if on a chair, and raised arms pull the side of the body out if the shoulder stays down. So every big pose stands beside a real photo of the same movement before anyone judges how the skin or clothes hold up. Wide photos can be trimmed around a small figure, long models on four legs get wide frames to match their photo, and the tool reminds you whenever a pose is missing one.
+
+![On the left, a squat bent from a guess sits upright as if on a chair; on the right, the same body after looking at real photos crouches low with its back rounded over the knees and its heels under the hips.](poses-guessed-and-looked-up.png)
 
 ## All the way to the limit
 

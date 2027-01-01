@@ -74,7 +74,7 @@ from PIL import Image
 
 from cross_sections import COLORS, SIZE, cut_picture
 from file_summary import CROSSING, placed
-from layers import Layers, Opening, Skin, cross, meet, openings, through
+from layers import LOOKS, STRAIGHT, TIMES, Layers, Opening, Skin, cross, meet, openings, through
 from model import Unreadable, bounds, facing, file_names, joined, listed, many, read, unit
 from nearest import Faces, nearest_face
 from picture import PAPER, TROUBLE, Camera, closeness, command, draw, in_rows, length, mark, on_paper, page, run, step, will_save
@@ -97,6 +97,7 @@ SHOWS = 0.1      # of an end, from which on it counts as showing
 SPREAD = 200     # spots along the model's longest side, on all skin that can lie over another part
 LOOSE = 1 / 20   # of the model's longest side: what lies farther under a part's skin, or comes farther out of it, is not looked for
 WORST = 4        # changes on one page
+HOLLOW = 1 / 5   # of the room inside its outline: a closed part that fills less is cloth around something, and the thickest cloth fills an eighth
 VIEWS = [(yaw, elevation) for elevation in (15, -30, 50) for yaw in range(0, 360, 45)]
 
 
@@ -468,6 +469,10 @@ def closed_up(part):
     return replace(part, points=points, faces=np.concatenate([faces, lids]), normals=None, two_sided=None) if lid < skin / 2 else None
 
 
+def through_each_other(count, shows, far):
+    return f"one layer comes through the other in {many(count, 'place')}{'' if shows else ', out of sight'}, up to {length(far, 2)}"
+
+
 class Bodies:
     """Parts as solids and as skins, by number, and which two of them have to be compared by their skins."""
 
@@ -508,8 +513,13 @@ class Bodies:
             if through(ends, other, self.within(by)):
                 return True
             free = [end for end in ends if self.within(by)(end.rim).mean() < 0.5]
+            if len(free) < 2:
+                continue
             some = other.corners[other.real][:, 0]
-            if len(free) > 1 and self.within(n)(some[::len(some) // SPOTS + 1]).all() and not len(cross(skin, other)[0]):
+            some = some[::len(some) // SPOTS + 1]
+            some = some[~self.within(n)(some)]
+            exact = EXACT * np.abs([skin.low, skin.high]).max()  # what ends at the very height of an opening lies in the tube as well
+            if (not len(some) or np.min([end.lid.nearest(some)[1] for end in ends], 0).max() <= exact) and not len(cross(skin, other)[0]):
                 return True
         return False
 
@@ -618,6 +628,31 @@ def hidden_ends(rest, exact, least):
                 yield n, max(within, key=lambda m: within[m].sum()), spots, face, share
 
 
+def on_skin(skin, places):
+    """The face each of these places on a skin is on. What it takes to look is not kept, as it is large for fine clay."""
+    return skin.real[nearest_face(places, skin.corners[skin.real])[1]]
+
+
+def front(faces, spots, ways, hits):
+    """The nearest place to each spot on the faces that face about the same way as it does. Cloth that came out whole has its back nearer, and that says only
+    how thick it is. `hits` are places on those faces right in front of the spots."""
+    places, face = faces.nearest(spots)
+    back = (faces.way[face] * ways).sum(1) < 0
+    look = np.round(ways / np.abs(ways).max(1)[:, None])
+    for way in np.unique(look[back], axis=0):
+        some = np.flatnonzero(back & (look == way).all(1))
+        far = np.linalg.norm(hits[some] - spots[some], axis=1).max()
+        low, high = spots[some].min(0) - far, spots[some].max(0) + far
+        corners = faces.corners[faces.way @ way > 0]
+        corners = corners[((corners.max(1) >= low) & (corners.min(1) <= high)).all(1)]
+        places[some] = hits[some]
+        if len(corners):
+            there = nearest(spots[some], corners)
+            nearer = np.linalg.norm(there - spots[some], axis=1) < np.linalg.norm(hits[some] - spots[some], axis=1)
+            places[some[nearer]] = there[nearer]
+    return places
+
+
 def in_sight(pose, spots, ways, exact):
     """Which of these spots on the skin can be seen from around the model."""
     out = spots + ways * exact
@@ -638,55 +673,124 @@ class Over:
         self.rest, self.whole, self.exact, self.near = rest, whole, exact, LOOSE * whole
 
     @lru_cache(None)
-    def spots(self, n):
-        """Spots spread evenly over a part: the face each is on and where on it."""
+    def spots(self, n, fewer=False):
+        """Spots spread evenly over a part: the face each is on and where on it. `fewer` leaves out most small faces instead of looking at each, as fine clay
+        has a million."""
         part = self.rest.closed(n)
         area = np.linalg.norm(facing(part.points, part.faces), axis=1) / 2
         count = np.where(area > 0, np.ceil(area * (SPREAD / self.whole) ** 2), 0).astype(int)
         face = np.repeat(np.arange(len(count)), count)
         step = np.arange(len(face)) - np.repeat(np.cumsum(count) - count, count) + 0.5
+        if fewer:
+            upto = np.cumsum(area) * (SPREAD / self.whole) ** 2
+            step = np.arange(int(upto[-1])) + 0.5
+            face = np.searchsorted(upto, step)
         u, v = np.sqrt(step * 0.7548776662 % 1), step * 0.5698402910 % 1
         return face, np.stack([1 - u, u * (1 - v), u * v], 1)
 
-    def skin(self, solid, spots, ways, outward):
-        """Which spots have skin of a solid right in front of them, or right behind them, that faces the same way, and where it is."""
-        way = ways if outward else -ways
+    def skin(self, solid, spots, ways, outward, far, whole=False):
+        """Which spots have skin of a solid in front of them up to this far off, or behind them, that faces the same way, and where it is. With
+        `whole`, its back can be nearer, as of cloth that came out whole."""
+        way, far = ways if outward else -ways, np.broadcast_to(far, len(spots))
         box = np.reshape(solid.bounding_box(), (2, 3))
         sides = np.sort((box[:, None] - spots) / np.where(way, way, 1e-300), 0)  # where each way goes into the box and out again
         found = []
-        for k in np.flatnonzero((np.maximum(sides[0].max(1), 0) <= sides[1].min(1)) & (sides[0].max(1) < self.near)):
-            hit = solid.ray_cast(tuple(spots[k] + self.exact * way[k]), tuple(spots[k] + self.near * way[k]))
-            if hit and np.dot(hit[0].normal, ways[k]) > 0.5:
-                found.append((k, hit[0].position))
+        for k in np.flatnonzero((np.maximum(sides[0].max(1), 0) <= sides[1].min(1)) & (sides[0].max(1) < far)):
+            hit = solid.ray_cast(tuple(spots[k] + self.exact * way[k]), tuple(spots[k] + far[k] * way[k]))
+            if same := [one for one in hit[:None if whole else 1] if np.dot(one.normal, ways[k]) > 0.5]:
+                found.append((k, same[0].position))
         return [np.array(some) for some in zip(*found)] if found else None
 
     @lru_cache(None)
-    def under(self, n, by):
-        """The spots of a part that have another right under them at rest: the face each is on, where on it, and where the other is."""
-        face, share = self.spots(n)
-        found = self.skin(self.rest.solids[by], *self.rest.at(n, face, share), False)
+    def under(self, n, by, over=False, cloth=False):
+        """The spots of a part that have another right under them at rest, or right `over` them: the face each is on, where on it, and where the other is."""
+        face, share = self.spots(n, cloth)
+        found = self.skin(self.rest.solids[by], *self.rest.at(n, face, share), over, self.near, over)
         return found and (face[found[0]], share[found[0]], found[1])
 
-    def comes_out(self, pose, n, by, least):
-        """Where a part that lies under another at rest is in front of it in a pose, and in sight: how far, both ends of that, and all such spots."""
+    @lru_cache(None)
+    def hollow(self, n):
+        """Whether a part is cloth around something."""
+        solid = self.rest.solids[n]
+        return solid.volume() < HOLLOW * solid.hull().volume()
+
+    def cloth(self, pose, pair):
+        """Whether two parts are cloth, one around the other, that can be followed."""
+        return all(self.hollow(n) and pose.followed[n] for n in pair)
+
+    @lru_cache(None)
+    def reach(self, pair):
+        """How far apart two places on cloth can be at rest and still count as together, as `Layers` has it: across an armpit they do not."""
+        gaps = [np.median(np.linalg.norm(known[2] - self.rest.at(n, *known[:2])[0], axis=1)) for n, by in (pair, pair[::-1]) if (known := self.under(n, by, cloth=True))]
+        return min(max(TIMES * min(gaps, default=0), NEAR * self.whole), self.near)
+
+    @lru_cache(None)
+    def beside(self, n, by, over):
+        """The spots of cloth that lie together with other cloth at rest, as in `under`, and the face of the other at each and where on it. None without any."""
+        if not (known := self.under(n, by, over, True)):
+            return None
+        near = np.linalg.norm(known[2] - self.rest.at(n, *known[:2])[0], axis=1) <= self.reach((min(n, by), max(n, by)))
+        if not near.any():
+            return None
+        other, known = self.rest.bodies.skin(by), tuple(what[near] for what in known)
+        on = on_skin(other, known[2])
+        return known, (on, other.share(on, known[2]))
+
+    def together(self, pose, known, n, by, some, places):
+        """Which of these places on cloth lay near the spots they are in front of now, on the same side. The others came from elsewhere, as an arm that hangs
+        beside the hip."""
+        spots, now = self.rest.at(n, *known[:2])[0], pose.bodies.skin(by)
+        reach = self.reach((min(n, by), max(n, by)))
+        on = on_skin(now, places)
+        rest, face = self.rest.bodies.skin(by), known[0][some]
+        # In a crease a spot can turn over by itself, and then the inner side of the other cloth is in front of it.
+        alike = (rest.way[on] * self.rest.at(n, face, known[1][some])[1]).sum(1) > 0
+        return alike & (np.linalg.norm(rest.at(on, now.share(on, places)) - spots[some], axis=1) <= reach)
+
+    def comes_out(self, pose, n, by, least, over=False):
+        """Where a part that lies under another at rest is in front of it in a pose: whether it shows, how far, both ends of that, and all such spots. Looked
+        for from the spots of the one on top, and for cloth also from those of the one that comes out, which is then the first. What nobody can see counts
+        only for cloth."""
         if any(np.maximum(some.box[n][0] - some.box[by][1], some.box[by][0] - some.box[n][1]).max() > self.near for some in (self.rest, pose)):
             return None
-        if not (known := self.under(n, by)):
+        cloth = self.cloth(pose, (n, by))
+        if not (found := self.beside(n, by, over) if cloth else (self.under(n, by), None)) or not found[0]:
             return None
+        known, other = found
         there, ways = pose.at(n, *known[:2])
-        if not (found := self.skin(pose.solids[by], there, ways, True)):
+        turned, far = slice(None), self.near
+        if cloth:  # what lay under the spot is over it now, or the other way around
+            off = pose.bodies.skin(by).at(*other) - there
+            turned = np.flatnonzero((off * ways).sum(1) * (-1 if over else 1) > 0)
+            far = self.near + 2 * np.linalg.norm(off[turned], axis=1)
+        if not (found := self.skin(pose.solids[by], there[turned], ways[turned], not over, far, cloth)):
             return None
-        some, there = found[0], there[found[0]]
-        places = nearest(there, faces_of(pose.solids[by]))
+        some = np.arange(len(there))[turned][found[0]]
+        there = there[some]
+        faces = faces_of(pose.solids[by])
+        places = front(faces, there, ways[some], found[1]) if cloth else nearest(there, faces)
         gap = np.linalg.norm(places - there, axis=1)
-        seen = gap > least
-        seen[seen] = in_sight(pose, places[seen], unit(places - there)[seen], self.exact)
-        if not seen.any():
+        out = gap > least
+        if cloth:  # other cloth can lie there too, so the nearest has to be on the other side, and not beside a rim
+            out &= ((places - there) * ways[some]).sum(1) * (-1 if over else 1) > STRAIGHT * gap
+            if out.any():
+                out[out] = self.together(pose, known, n, by, some[out], places[out])
+        out = np.flatnonzero(out)
+        look = out
+        if cloth:  # the farthest, and some of all others
+            look = out[np.argsort(-gap[out], kind="stable")]
+            look = np.r_[look[:LOOKS], look[LOOKS::max(len(look) // LOOKS, 1)]]
+        seen = look[in_sight(pose, (there if over else places)[look], unit(there - places if over else places - there)[look], self.exact)] if len(look) else look
+        shows = bool(len(seen))
+        if not (shows or cloth and len(out)):
             return None
+        most = max(seen if shows else out, key=lambda n: gap[n])
+        seen = out if cloth else seen
+        most = np.flatnonzero(seen == most)[0]
         some, places, there, gap = some[seen], places[seen], there[seen], gap[seen]
-        most, face, share, old = gap.argmax(), *(what[some] for what in known)
+        face, share, old = (what[some] for what in known)
         spots = self.rest.at(n, face, share)[0]
-        return (gap[most], places[most], there[most], 0, places), (-np.linalg.norm(old[most] - spots[most]), old[most], spots[most], 1, spots)
+        return shows, (gap[most], places[most], there[most], 0, places), (-np.linalg.norm(old[most] - spots[most]), old[most], spots[most], 1, spots)
 
 
 def stills(paths):
@@ -705,14 +809,16 @@ def across_poses(args, parts):
     if args.near is not None:
         raise Unreadable("--near does not work with --posed. All changes are listed, however far apart the parts are.")
 
-    def numbered(parts):
+    def numbered(parts, start=1):
         count = Counter()
         for p in parts:
-            count[p.path[1:]] += 1
-            yield (p.path[1:], count[p.path[1:]]), p
+            count[p.path[start:]] += 1
+            yield (p.path[start:], count[p.path[start:]]), p
     if len(parts) < 2:
         raise Unreadable("--posed compares parts with each other, and this model has only one.")
-    known, whole = {key: n for n, (key, _) in enumerate(numbered(parts))}, np.ptp(bounds(parts), 0).max()
+    # Names without the file each is in. Stills of several files together are one file, where each of those is a group of its name, or of its clay's.
+    levels = [(1, 1), (0, 1), (1, 2)][:1 if len({p.path[0] for p in parts}) == 1 else 3]
+    whole = np.ptp(bounds(parts), 0).max()
     least, exact, names, place = CHANGE * whole, 4 * EXACT * np.abs(bounds(parts)).max(), [p.title for p in parts], placed(parts)
     rest, poses, about, changes = Pose("at rest", enumerate(parts)), [], [], {}
     lost_track = {}
@@ -730,7 +836,9 @@ def across_poses(args, parts):
     hidden = list(hidden_ends(rest, exact, NEAR / 4 * whole))
     posed = list(stills(args.posed))
     for file, name in zip(posed, file_names(posed)):
-        found = dict(numbered(read([file], args.only)))
+        posed_parts = read([file], args.only)
+        fits = [({key: n for n, (key, _) in enumerate(numbered(parts, a))}, dict(numbered(posed_parts, b))) for a, b in levels]
+        known, found = max(fits, key=lambda fit: len(fit[0].keys() & fit[1].keys()))
         pose = Pose(name, ((known[key], p) for key, p in found.items() if key in known), rest, least / 100)
         if missing := [names[n] for key, n in known.items() if key not in found]:
             about.append(f"Not in {name}: {listed(missing)}.")
@@ -778,7 +886,7 @@ def across_poses(args, parts):
                 if layer:
                     shows, far, here, there, old, under, spots, count = layer
                     note(-1 if shows else 5, pair, far, (far, here, there, 0, spots), (-np.linalg.norm(old - under), old, under, 1, old[None]),
-                         f"one layer comes through the other in {many(count, 'place')}{'' if shows else ', out of sight'}, up to {length(far, 2)}", length(far, 2))
+                         through_each_other(count, shows, far), length(far, 2))
                 elif meets and meets[0] > least:
                     wide, spot, old, _, count, spots = meets
                     note(6, pair, wide, (wide, spot, spot, 0, spots), (0, old, old, 0, old[None]), f"meet in {many(count, 'place')}, over {length(wide, 2)}", length(wide, 2))
@@ -788,10 +896,17 @@ def across_poses(args, parts):
                 continue
             before, now = rest.between(pair, least), pose.between(pair, least)
             sunk = now and now[1] > 1 - 1e-6 > (before[1] if before else 0)
-            out = [(found, by) for n, by in (pair, pair[::-1]) if not sunk and pose.followed[n] and (found := over.comes_out(pose, n, by, least))]
+            cloth = over.cloth(pose, pair)  # and nothing comes through cloth without crossing it
+            tries = [(n, by) for n, by in (pair, pair[::-1]) if not sunk and pose.followed[n] and (not cloth or now and now[0][0] < 0)]
+            out = [(found, by) for n, by in tries if (found := over.comes_out(pose, n, by, least))]
+            if out and cloth:
+                out += [(found, by) for n, by in tries if (found := over.comes_out(pose, n, by, least, True))]
             if out:
-                (found, old), n = max(out, key=lambda one: one[0][0][0])
+                (shows, found, old), n = max(out, key=lambda one: (one[0][0], one[0][1][0]))
                 which = ["first", "second"][::1 if n == pair[0] else -1]
+                if cloth:
+                    note(-1 if shows else 5, pair, found[0], found, old, through_each_other(now[0][3], shows, found[0]), length(found[0], 2))
+                    continue
                 note(1, pair, found[0], found, old, f"{which[0]} comes out through {which[1]}, up to {length(found[0], 2)}", length(found[0], 2))
             elif before and not now:
                 one, two = (pose.solids[n] for n in pair)

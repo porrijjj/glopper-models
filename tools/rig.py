@@ -97,6 +97,7 @@ class Pose:
     clip: str = None
     time: float = 0
     picture: str = None
+    crop: tuple = None                          # the piece of the picture to show: left, top, right and bottom, in its pixels
     angle: tuple = None
 
 
