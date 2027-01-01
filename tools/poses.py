@@ -1,7 +1,8 @@
-"""Put a rigged model in extreme poses, show how far each joint goes, and map which directions no pose has shown yet.
+"""Put a model in extreme poses (rigged or not), show how far each joint goes, and map which directions no pose has shown yet.
 
 glopper tool poses --list MODEL.glb
 glopper tool poses MODEL.glb --poses poses.json --out poses.png [--stills FOLDER]
+glopper tool poses PART1.glb PART2.glb --poses poses.json --clay CLAY1.glb CLAY2.glb --out poses.png [--stills FOLDER]
 glopper tool poses MODEL.glb --poses poses.json --show limits --joints forearm_l --out limits.png
 glopper tool poses MODEL.glb --poses poses.json --show coverage --suggest 4 --out coverage.png [--stills FOLDER]
 
@@ -23,11 +24,32 @@ The poses file says how far each joint can turn, and holds the poses:
 A turn says where the far end of a joint goes, in degrees from rest: up, down, front, back, left or right, all as the model
 itself sees them. Name two to go in between. On an angled joint, each word maps to the nearest of its four ways in limits,
 poses and suggestions alike. "twist" turns a joint around its own line, clockwise looking from the joint toward its far end.
-Every turn rides along with what the joint hangs on. --list prints all joints with the words that fit.
+Every turn rides along with what the joint hangs on. --list prints all joints of a rigged model with the words that fit.
+
+Models without a skeleton (Game mesh test only; Rigging builds the real skeleton):
+  Pass one or several GLBs that belong together; all layers follow the same bend. Place joints in "joints" with "at" and
+  "to" in meters, and "on" for the joint it hangs on ("to" can be left out when exactly one joint hangs on it):
+
+    {"joints": {
+       "hips": {"at": [0, 0.95, 0], "to": [0, 0.85, 0]},
+       "chest": {"at": [0, 1.15, 0], "to": [0, 1.45, 0], "on": "hips"},
+       "collar_l": {"at": [0.03, 1.40, 0.04], "on": "chest", "up": 20},
+       "upper_arm_l": {"at": [0.16, 1.40, -0.02], "to": [0.43, 1.18, -0.03], "on": "collar_l", "up": 100}},
+     "stiff": ["Belt buckle"]}
+
+  Turns, limits, "moves" and "shapes" work as with a skeleton. "stiff": ["Part"] keeps a part's shape and lets it ride where
+  it lies; "stiff": {"Lid": "lid", "Chest": "box"} makes a part follow a named joint whole (needed for hinges and machines).
+  Give every large part a joint, even one that never turns (hips under a skirt, head); the tool names any large part left out.
+  On a person, add a collarbone joint between chest and upper arm even if it never turns (start ~3 cm beside the middle, near
+  the breastbone; with arms up, raise it ~12° and the upper arm that much less). Give an animal's leg every joint it has, hock
+  included. Check the printed thickness around each joint—a wrong number means the joint is misplaced.
+  --clay CLAY.glb ... draws the clay below each pose in the same bend (2 poses per page instead of 4; clay stills go to
+  FOLDER/clay; placed joints only). What both show (such as a crease under a raised arm) comes from the bend; what only the
+  mesh shows is a mesh fault. 13 poses take about 1 minute, or about 4 with fine clay.
 
 joints  How far each one can go, as its maker decides from the anatomy or design. What you leave out is 0. "cannot" names
         a direction inside that range where the body is in the way. "along" is the line a joint turns around or points
-        along, for one where the file alone gives a poor answer, such as a wheel or a hinge.
+        along, for one where a rigged file alone gives a poor answer, such as a wheel or a hinge.
 poses   Joint turns, a clip and time in seconds, or both (named joints override the clip). "moves" slides a joint, in
         meters. "picture" puts a picture beside the pose, to see whether it reads like the real movement, and "angle" is
         the yaw and elevation to see the pose from. A pose needs neither.
@@ -41,8 +63,9 @@ poses   Joint turns, a clip and time in seconds, or both (named joints override 
             farther it turned. Clips count with all their moments. Then poses that would fill the gaps, several joints at
             once, because a shoulder and a spine fail together. It maps what was looked at, not how good it looks.
 
---stills saves each pose as a plain model with its textures, which every other tool can read. It replaces only stills that it
-saved itself and nobody changed since; otherwise it stops without saving, so name another folder.
+--stills saves each pose as a plain model with its textures, keeping points and triangles in the same order so every other
+tool can read it. It replaces only stills that it saved itself and nobody changed since; otherwise it stops without saving,
+so name another folder.
 """
 import hold_back  # noqa: F401, before NumPy
 
@@ -57,6 +80,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
+from bend import PlacedRig
 from build_clay import save
 from model import Part, Unreadable, facing, listed, many, named, unit
 from picture import INK, LIGHT, PAPER, QUIET, TROUBLE, Camera, closeness, command, draw, draw_all, font, frame, in_rows, legend, length, mark, on_paper, page, pen_over, run, saved_as, seen, upright, will_save
@@ -150,10 +174,37 @@ def turned(joint, where, given):
     return state
 
 
-def open_poses(path, model):
+def placed_joints(given):
+    """Where the file puts joints for models without a skeleton: for each its place, its far end and the joint it hangs on, or None."""
+    found = {}
+    for name, some in given.items():
+        if "at" not in some:
+            raise Unreadable(f"{name} has no place. Say where it is with \"at\", as for the other joints.")
+        if "along" in some:
+            raise Unreadable(f"{name} has both a place and \"along\". Say where its far end is with \"to\" instead.")
+        if (on := some.get("on")) is not None and on not in given:
+            raise Unreadable(f"{name} hangs on {on}, which is not among the joints. Joints: {listed(given)}.")
+        found[name] = [number(f"at in {name}", some["at"], 3), None, on]
+    for name, some in given.items():
+        above, on = [name], found[name][2]
+        while on is not None:
+            if on in above:
+                raise Unreadable(f"{listed(above)} hang on each other in a circle. One joint has to hang on nothing.")
+            above.append(on)
+            on = found[on][2]
+        ends = [at for at, _, on in found.values() if on == name]
+        if "to" not in some and len(ends) != 1:
+            raise Unreadable(f"Say where the far end of {name} is with \"to\". {'Nothing hangs' if not ends else 'Several joints hang'} on it, so that is not clear.")
+        found[name][1] = number(f"to in {name}", some["to"], 3) if "to" in some else ends[0]
+        if np.allclose(found[name][0], found[name][1]):
+            raise Unreadable(f"The far end of {name} is at the joint itself.")
+    return found
+
+
+def open_poses(path, models):
     """The rig, the poses and the ranges."""
     if path is None:
-        return Rig(model), [], {}
+        return Rig(models[0]), [], {}
     try:
         given = json.loads(path.read_text("utf-8-sig"))
         if isinstance(given, dict):
@@ -162,12 +213,22 @@ def open_poses(path, model):
         raise Unreadable(f"Could not read {path.name}: {e.strerror}.") from None
     except ValueError as e:
         raise Unreadable(f"{path.name} is not valid JSON: {e}.") from None
-    pairs(path.name, given, "joints", "poses")
-    limits = {name: pairs(name, some, *WAYS, "twist", "along", "cannot") for name, some in pairs("joints", given.get("joints", {})).items()}
+    pairs(path.name, given, "joints", "poses", "stiff")
+    limits = {name: pairs(name, some, *WAYS, "twist", "along", "cannot", "at", "to", "on") for name, some in pairs("joints", given.get("joints", {})).items()}
     lines = {name: number(f"along in {name}", some["along"], 3) for name, some in limits.items() if "along" in some}
     if odd := [name for name, way in lines.items() if not way.any()]:
         raise Unreadable(f"along in {odd[0]} must be a non-zero direction, such as [1, 0, 0].")
-    rig, ranges, poses = Rig(model, lines), {}, []
+    if any("at" in some for some in limits.values()):
+        stiff = given.get("stiff", {})
+        stiff = {str(word): None for word in stiff} if isinstance(stiff, list) else pairs("stiff", stiff)
+        rig = PlacedRig(models, placed_joints(limits), stiff)
+    elif odd := [word for word in ("to", "on") if any(word in some for some in limits.values())] + ["stiff"] * ("stiff" in given):
+        raise Unreadable(f"{path.name} has {listed(odd)}, which only works for joints with a place. Say where they are with \"at\".")
+    elif len(models) > 1:
+        raise Unreadable("Several models can only be bent together by joints that the poses file places. Say where each joint is with \"at\".")
+    else:
+        rig = Rig(models[0], lines)
+    ranges, poses = {}, []
     for name, some in limits.items():
         joint, out = rig.joint(name), np.zeros(4)
         for side, (word, much) in by_side(joint, name, some).items():
@@ -220,7 +281,7 @@ class Skin:
         self.chief, soft = [], []
         for part in parts:
             for surface, _ in part.surfaces:
-                nodes, joints, much = rig.file.held(part.node, surface) or (np.array([part.node]), np.zeros((len(rig.file._values(surface["attributes"]["POSITION"])), 1), int), 1.0)
+                nodes, joints, much = rig.held(part, surface)
                 much = np.broadcast_to(much, joints.shape)
                 most = much.argmax(1)[:, None]
                 self.chief.append(nodes[np.take_along_axis(joints, most, 1)[:, 0]])
@@ -377,8 +438,13 @@ def reference(folder, pose, tall):
     return ImageOps.contain(picture, (2 * tall, tall))
 
 
-def pose_sheets(args, skin, poses):
-    """All poses in one picture, then a few on every page with close-ups."""
+def each_page(args):
+    """How many poses go on one page. With the clay below each, half as many."""
+    return EACH // 2 if args.clay else EACH
+
+
+def pose_sheets(args, skin, poses, clay=None):
+    """All poses in one picture, then a few on every page with close-ups, each with the clay in the same pose below it."""
     files = [skin.rig.posed(pose) for pose in poses]
     parts = [skin.shown(file) for file in files]
     views = [[pose.angle, (pose.angle[0] + 180, pose.angle[1])] if pose.angle else VIEWS for pose in poses]
@@ -397,14 +463,20 @@ def pose_sheets(args, skin, poses):
         row += [(rung(tile.copy(), c, parts[n], spots[n]), f"{pose.name}{f' ({said})' if said and not k else ''}  {c.label}") for k, (tile, c) in enumerate(zip(whole[n], cameras[n]))]
         mine = [(tile, spot, c) for tile, (m, spot, c) in zip(close, near) if m == n]
         row += [(tile, (f"{k}. {spot.said}", LOOK)) for k, (tile, spot, c) in enumerate(mine, 1)]
-        rows.append(row)
+        rows.append([row])
+        if clay:
+            wet = clay.posed(pose).parts
+            below = draw_all([(wet, c, side, [(LIGHT, None)]) for c in (*cameras[n], *(c for m, _, c in near if m == n))])
+            rows[-1].append([(on_paper(one[0]), "the clay" if k < 2 else f"{k - 1}. the clay") for k, one in enumerate(below)])
         words.append(f"{pose.name}: " + ("; ".join(f"{spot.said}, near {' '.join(f'{x:.3f}' for x in spot.place)}" for spot in spots[n]) or "nothing stands out") + "." if pose.name != "rest" else "")
     notes = [f"One scale. Each frame is {length(tall)} tall, a close-up {length(6 * skin.wide)}. Blue rings are places to look at, dashed where something hides them. Look at the rest of each pose too. Red is the inside of the surface.", *((doubt, TROUBLE) for doubt in doubts(skin.rig.file))]
-    if len(poses) <= EACH:
-        return [page("Poses", notes, rows)], words
+    if clay:
+        notes.insert(1, "Below each pose is the clay in the same bend. What both show comes from the bend. What only the mesh shows comes from the mesh.")
+    if len(poses) <= each_page(args):
+        return [page("Poses", notes, sum(rows, []))], words
     small = [(tile.resize((SMALL, SMALL), Image.Resampling.LANCZOS), pose.name) for pose, (tile, _) in zip(poses, whole)]
-    pages = in_rows(rows, EACH)
-    return [page("Poses", [f"One scale. Each frame is {length(tall)} tall."], in_rows(small, 5)), *(page(f"Poses, page {k} of {len(pages)}", notes, some) for k, some in enumerate(pages, 1))], words
+    pages = in_rows(rows, each_page(args))
+    return [page("Poses", [f"One scale. Each frame is {length(tall)} tall."], in_rows(small, 5)), *(page(f"Poses, page {k} of {len(pages)}", notes, sum(some, [])) for k, some in enumerate(pages, 1))], words
 
 
 def limit_sheet(skin, span):
@@ -714,7 +786,7 @@ def outputs(args, poses, ranges, more):
         return "".join(c if c.isalnum() or c in keeps else "-" for c in name)
     names, pages = [pose.name for pose in poses], []
     if "poses" in args.show:
-        pages += [("the poses", ""), *((f"page {k} of the poses", f"-{k}") for k in range(1, len(in_rows(names, EACH)) + 1) if len(names) > EACH)]
+        pages += [("the poses", ""), *((f"page {k} of the poses", f"-{k}") for k in range(1, len(in_rows(names, each_page(args))) + 1) if len(names) > each_page(args))]
     if "limits" in args.show:
         pages += [(f"the limits of {name}", f"-{plain(name, '_-')}") for name in ranges]
     if "coverage" in args.show:
@@ -722,7 +794,9 @@ def outputs(args, poses, ranges, more):
     if len(pages) == 1:
         pages = [(pages[0][0], "")]
     stills = {name: args.stills / f"{plain(name, ' _-')}.glb" for name in [*names, *(f"suggestion {letter}" for letter in more)]} if args.stills else {}
-    read, taken = [args.models[0], *filter(None, [args.poses]), *(args.poses.parent / pose.picture for pose in poses if pose.picture)], {}
+    if args.clay:
+        stills |= {f"{name} of the clay": path.parent / "clay" / path.name for name, path in stills.items()}
+    read, taken = [*args.models, *args.clay, *filter(None, [args.poses]), *(args.poses.parent / pose.picture for pose in poses if pose.picture)], {}
     for what, path, option in [*((what, args.out.with_stem(args.out.stem + page), "--out") for what, page in pages), *[("the suggestions", suggestions(args), "--out")] * bool(more),
                                *((name, path, "--stills") for name, path in stills.items())]:
         if any(path.exists() and other.exists() and path.samefile(other) for other in read):
@@ -738,9 +812,12 @@ def outputs(args, poses, ranges, more):
 
 
 def poses(args, parts):
-    if len(args.models) > 1:
-        raise Unreadable("Give one rigged model at a time.")
-    rig, all_poses, ranges = open_poses(args.poses, args.models[0])
+    if len(args.models) > 1 and not args.poses:
+        raise Unreadable("Give one rigged model at a time, or a poses file that places joints for all of these.")
+    rig, all_poses, ranges = open_poses(args.poses, args.models)
+    if args.clay and not isinstance(rig, PlacedRig):
+        raise Unreadable("--clay only works with joints placed in the poses file. Give each joint a place with \"at\".")
+    clay = PlacedRig(args.clay, *rig.placed, like=rig) if args.clay else None
     if args.pose:
         known = [pose.name for pose in all_poses]
         if odd := [name for name in args.pose if name not in known]:
@@ -759,7 +836,7 @@ def poses(args, parts):
     pages, stills = outputs(args, [*rest, *all_poses], ranges, more)
     skin, sheets, texts, words, extra = Skin(rig, args.only), [], [], [], []
     if "poses" in args.show:
-        made, said = pose_sheets(args, skin, [*rest, *all_poses])
+        made, said = pose_sheets(args, skin, [*rest, *all_poses], clay)
         sheets += made
         words += said
     for name in ranges if "limits" in args.show else ():
@@ -775,9 +852,11 @@ def poses(args, parts):
             words.append(f"The suggestions are in {suggestions(args).name}. Copy what you want to keep into the poses file.")
     if args.stills:
         for pose in [*rest, *all_poses, *extra]:
-            save(stills[pose.name], as_ours(still(rig.posed(pose), "glopper tool poses, 00000000")))
-        words.append(f"{args.stills}: {many(len(rest) + len(all_poses) + len(extra), 'still')}.")
-    return [*zip(pages, sheets, strict=True), *texts], "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *filter(None, words)]), True
+            for name, one in ((pose.name, rig), (f"{pose.name} of the clay", clay)):
+                if one:
+                    save(stills[name], as_ours(still(one.posed(pose), "glopper tool poses, 00000000")))
+        words.append(f"{args.stills}: {many(len(rest) + len(all_poses) + len(extra), 'still')}{', plus clay stills in clay/' if clay else ''}.")
+    return [*zip(pages, sheets, strict=True), *texts], "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *rig.about({*ranges, *(name for pose in all_poses for name in pose.turns)}), *filter(None, words)]), True
 
 
 class List(argparse.Action):
@@ -797,6 +876,7 @@ if __name__ == "__main__":
     ap = command(__doc__)
     ap.add_argument("--list", action=List, type=Path, metavar="MODEL.glb", help="print the joints, clips and shapes that can be named, and stop")
     ap.add_argument("--poses", type=Path, metavar="POSES.json", help="the file with the ranges and the poses. Without it, only the rest pose is drawn")
+    ap.add_argument("--clay", type=Path, nargs="+", default=[], metavar="CLAY.glb", help="the clay of these parts (placed joints only), drawn below each pose in the same bend (2 poses per page) and saved in FOLDER/clay with --stills")
     ap.add_argument("--show", nargs="+", choices=("poses", "limits", "coverage"), default=["poses"], metavar="WHAT", help="poses (default), limits or coverage. Naming several writes one picture each")
     ap.add_argument("--joints", nargs="+", default=[], metavar="JOINT", help="only these joints, for limits and coverage")
     ap.add_argument("--pose", nargs="+", default=[], metavar="NAME", help="only these poses from the file")

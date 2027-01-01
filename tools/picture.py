@@ -530,7 +530,7 @@ def enlarged(picture, times):
     if times == 1:
         return picture
     large = picture.resize((picture.width * times, picture.height * times), Image.Resampling.NEAREST)
-    large.info["views"] = [(x, y, w * times, h * times, (left, top, zoom * times), *shows) for x, y, w, h, (left, top, zoom), *shows in picture.info["views"]]
+    large.info["views"] = [(x * times, y * times, w * times, h * times, (left, top, zoom * times), *shows) for x, y, w, h, (left, top, zoom), *shows in picture.info["views"]]
     return large
 
 
@@ -756,9 +756,26 @@ def length(meters, digits=3):
     return f"{whole}.{rest.rstrip('0')}".rstrip(".") + f" {unit}"
 
 
+class Added(argparse.Action):
+    """For an option with a list: given twice, the lists add up. The first one replaces the default."""
+
+    def __call__(self, ap, args, values, option=None):
+        before = getattr(args, self.dest)
+        setattr(args, self.dest, [*(() if before is self.default else before), *values])
+
+
+class Options(argparse.ArgumentParser):
+    """Every option that takes a list is an `Added`, or the last one would drop the others without a word."""
+
+    def add_argument(self, *names, **more):
+        if more.get("nargs") == "+" and names[0].startswith("-"):
+            more.setdefault("action", Added)
+        return super().add_argument(*names, **more)
+
+
 def options(doc):
     """A tool's help and its options. Its name is what people type to run it, as the help shows it."""
-    return argparse.ArgumentParser(re.search(r"^glopper tool [\w-]+", doc, re.M)[0], description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
+    return Options(re.search(r"^glopper tool [\w-]+", doc, re.M)[0], description=doc, formatter_class=argparse.RawDescriptionHelpFormatter)
 
 
 def command(doc, models="+"):
@@ -796,38 +813,78 @@ def close(parts, around):
 
 def start(tool, ap, saves=("out", "show")):
     """Run a tool on its options and print what it says. A problem with a file ends in one plain sentence. `saves` has the options that name a file it
-    writes. None of those can be a file it reads, and a run that fails leaves all of them as they were."""
+    writes. None of those can be a file it reads. A tool that also checks something gives what it says and whether all is fine, and faults it found are
+    no failed run: its files stay."""
     for stream in (sys.stdout, sys.stderr):  # Windows cannot pipe every name otherwise
         stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         args = ap.parse_args()
-        wanted = {name: path for name in saves if isinstance(path := getattr(args, name, None), Path)}
-        spare(args, saves, wanted)
-        with all_or_none(wanted.values()):
+        spare(args, saves, {name: path for name in saves if isinstance(path := getattr(args, name, None), Path)})
+        with all_or_none():
             said = tool(args)
-        print(said)
     except Unreadable as e:
         raise SystemExit(str(e)) from None
+    said, fine = said if isinstance(said, tuple) else (said, None)
+    print(said)
+    if fine is not None:
+        raise SystemExit(0 if fine else 1)
+
+
+BEFORE, FOLDERS = {}, []  # what every file that this run saved or removed held before, None if there was none, and the folders it made
 
 
 @contextmanager
-def all_or_none(files):
-    """What is saved in here stays only if all goes well. Else each of these files is as it was before, or gone if there was none."""
-    def held(file):
-        try:
-            return file.read_bytes() if file.is_file() else None
-        except OSError as e:
-            raise Unreadable(f"Could not save {file.name}: {e.strerror}.") from None
-    before = {file: held(file) for file in files}
+def all_or_none():
+    """What is saved or removed in here stays so only if it gets to its end. However else it ends, every file is as it was before."""
+    BEFORE.clear()
+    FOLDERS.clear()
     try:
         yield
-    except SystemExit:  # it is done, and says so with its exit code
-        raise
     except BaseException:
-        for file, data in before.items():
-            if held(file) != data:
-                file.write_bytes(data) if data is not None else file.unlink()
+        lost = []
+        for file, data in BEFORE.items():
+            try:
+                if data is None:
+                    file.unlink(missing_ok=True)
+                elif not file.is_file() or file.read_bytes() != data:
+                    file.write_bytes(data)
+            except OSError:
+                lost.append(file.name)
+        for folder in reversed(FOLDERS):
+            try:
+                folder.rmdir()
+            except OSError:  # something else is in it by now
+                pass
+        if lost:
+            print(f"Could not restore {listed(lost)} as {'it was' if len(lost) == 1 else 'they were'} before this run. Check {'it' if len(lost) == 1 else 'them'} before going on.", file=sys.stderr)
         raise
+    finally:
+        BEFORE.clear()
+        FOLDERS.clear()
+
+
+def remember(file):
+    """For `all_or_none`, before a file is changed."""
+    if (file := file.absolute()) not in BEFORE:
+        BEFORE[file] = file.read_bytes() if file.is_file() else None
+
+
+def write_file(file, data):
+    """Save a file. All tools save every file here and nowhere else, so that none can stay behind from a run that fails."""
+    try:
+        remember(file)
+        for folder in [*file.absolute().parents][::-1]:
+            if not folder.exists():
+                folder.mkdir()
+                FOLDERS.append(folder)
+        file.write_bytes(data)
+    except OSError as e:
+        raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
+
+
+def remove_file(file):
+    remember(file)
+    file.unlink()
 
 
 def spare(args, saves, wanted):
@@ -892,11 +949,7 @@ def save_sheet(sheet, file, made=()):
     else:
         piece = NOTED + made
         data = data[:START] + (len(piece) - 4).to_bytes(4, "big") + piece + zlib.crc32(piece).to_bytes(4, "big") + data[START:]
-    try:
-        file.parent.mkdir(parents=True, exist_ok=True)
-        file.write_bytes(data)
-    except OSError as e:
-        raise Unreadable(f"Could not save {file.name}: {e.strerror or e}.") from None
+    write_file(file, data)
 
 
 def made_by(file):
@@ -986,11 +1039,10 @@ def run(tool, ap, moves=False):
             save_sheet(sheet, file, {"tool": ap.prog, "out": args.out.name, "from": now})
         for file in old:
             try:
-                file.unlink()
+                remove_file(file)
             except OSError as e:
-                raise Unreadable(f"Could not remove {file.name} from an earlier run: {e.strerror or e}. Delete it, as it no longer fits this clay.") from None
+                raise Unreadable(f"Could not remove {file.name} from an earlier run: {e.strerror or e}. Nothing was saved. Delete it (it is out of date) and run again.") from None
         if old:
             words += f"\nRemoved {listed(file.name for file in old)} from an earlier run (input files changed)."
-        print("\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]))
-        raise SystemExit(0 if fine else 1)
+        return "\n".join([words, *([] if moves or getattr(args, "posed", None) else at_rest(parts))]), fine
     start(drawn, ap)

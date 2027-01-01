@@ -97,6 +97,7 @@ If strokes fail (miss or break the clay), one run names all of them with what to
 """
 import hold_back  # noqa: F401, before NumPy
 
+import io
 import json
 import time
 from itertools import groupby, pairwise
@@ -112,7 +113,7 @@ from folds import fold, within_reach
 from join_parts import tidied
 from hair_mass import nearest
 from model import File, Part, Unreadable, facing, listed, named, unit
-from picture import VIEWS, Camera, angle, draw, mark, on_paper, options, page, ruler, start
+from picture import VIEWS, Camera, angle, draw, mark, on_paper, options, page, ruler, start, write_file
 from reference_overlay import SPOT
 from soft_clay import Clay, along, beside, between, blended, cast, gap, lifted, onto, sides, turned
 from surface import surface
@@ -971,11 +972,9 @@ def brush_clay(model, source, out, picture=None):
     save(out, tidied(file.json, file.bytes), model)
     if picture:
         sheet = page("Strokes", ["Other parts are faint, even where they are in front. The green ring marks the clay each stroke reaches. When a stroke moves clay, the third frame shows the same spot from the side."], rows)
-        try:
-            picture.parent.mkdir(parents=True, exist_ok=True)
-            sheet.save(picture)
-        except OSError as e:
-            raise Unreadable(f"Could not save {picture.name}: {e.strerror or e}.") from None
+        held = io.BytesIO()
+        sheet.save(held, "PNG")
+        write_file(picture, held.getvalue())
     count = sum(map(len, wanted.values()))
     return "\n".join([f"{out}: {count} {'stroke' if count == 1 else 'strokes'}, made in {time.perf_counter() - start:.1f} s.", *said])
 

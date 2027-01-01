@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 from build_clay import opened
 from camera import find_camera, open_marks, places_of, read_pair, read_point
 from model import Unreadable, bounds, listed, on_face, unit
-from picture import TROUBLE, Camera, in_rows, page, save_sheet, seen, upright
+from picture import TROUBLE, Camera, in_rows, page, save_sheet, seen, upright, write_file
 from traced import even
 
 ACROSS = 600      # pixels, the square view the outline is taken from
@@ -240,7 +240,7 @@ def read_marks(name, path, attached, pictures, here):
     for key in ("model", "base"):
         if isinstance(marks.get(key), str):
             marks[key] = sheet(marks[key])
-    here.write_text(json.dumps(moved_to(marks, sheet)), "utf-8")
+    write_file(here, json.dumps(moved_to(marks, sheet)).encode())
     return open_marks(here, twice=True)
 
 

@@ -1,6 +1,6 @@
-A rigged model is a puppet. Hanging still, every puppet looks fine. This tool pulls the strings: it bends the model into poses, shows where the skin suffers, and keeps a map of what has been pulled so far.
+A moving model is like a puppet: standing still, every puppet looks fine. This tool pulls the strings—on a rigged model or on an unrigged game mesh using test joints placed in the poses file—to bend it into poses, show where the skin suffers, and map what has been tried so far.
 
-It needs a small file next to the model. In it, the maker writes how far each joint can go and which poses to make. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front". An angled joint has its own four directions, and each word means the nearest one in both limits and poses.
+It reads a small file next to the model where the maker writes how far each joint can go and which poses to make (and, before Rigging, where the test joints sit and which parts stay stiff). Several parts can be bent together so layers move alike, and the clay copy can be drawn right below each pose in the same bend: what both show comes from the bend, and what only the mesh shows is a fault of the mesh. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front". An angled joint has its own four directions, and each word means the nearest one in both limits and poses.
 
 ## The poses
 
@@ -57,3 +57,4 @@ To find a knee that comes out through its trousers, give the model and its saved
 - The map shows each joint by itself, with its twist apart. Two joints together only come up in the suggestions.
 - A suggested pose can push a hand through the head. Name the places a body can't reach, or leave that pose out.
 - Left and right each need their own limits in the file.
+- Placed joints only test a game mesh before Rigging; they do not build the real skeleton.

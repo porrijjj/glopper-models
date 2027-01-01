@@ -637,6 +637,19 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/mesh_from_loops.py"]
     },
     {
+      "id": "cloth-mesh",
+      "name": "Cloth mesh",
+      "use": "Turns refined closed cloth clay into a light single-layer game mesh within your triangle budget: the seen side, a rounded rim on every border and a short lining (two-sided in the game; coarse or cut away under covering layers). Leaves fine seams, slits and low narrow folds out whole for the bake and names them (overridable per place), while giving long sharp steps even rows. Use it in Game mesh for shirts, trousers, skirts, wraps, blankets and flags, passing the body under fitted garments for clean loops; cannot do strips narrower than about 6 times their thickness.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["mesh"],
+      "args": "CLAY.glb --part Shirt --loops BODY.glb --triangles 12000 --out ShirtMesh.glb --show shirt.png",
+      "files": [
+        { "path": "explained/cloth-mesh.md", "name": "How it works" },
+        { "path": "explained/cloth-mesh.png", "name": "Thinned automatically and Cloth mesh" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/cloth_mesh.py"]
+    },
+    {
       "id": "clay-brush",
       "name": "Clay brush",
       "use": "Pushes, pulls, swells, sinks or smooths local spots, lays blended cloth folds and stitched seams or hems, and presses sharp creases or ridges along a path on plain clay while leaving the rest untouched. Use it to fix local faults or sculpt cloth folds, hems, seams, eyelid lines, wrinkles and sharp ridges without reshaping the whole model; for wrong proportions or crisp hard-surface panels, use Clay from shapes.",
@@ -676,9 +689,9 @@
     {
       "id": "textured-views",
       "name": "Textured views",
-      "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard with stretch and sharpness as colors, bare bumps on gray clay, and cut-out edges on light and dark. It also puts other versions beside it, large or at their true size in pixels, and lists the maps and how sharp they are. Use it to inspect a layout before baking, look at finished maps, find bumps the wrong way round or light painted into the color, and compare a lighter level with the one before; it only shows, leaving the verdict to the reviewer.",
+      "use": "Draws the model with its textures: in light from four sides, each map alone, a checkerboard for stretch and sharpness, bare bumps on gray clay, and cut-out edges (such as hair cards) on light and dark. It also puts other versions beside it, large, at a given pixel height, or from a player's distance in meters (--distance), and lists the maps and their sharpness. Use it to inspect rough hair strands at game distance, check a layout before baking, review finished maps, spot bumps the wrong way round or painted-in light, and compare lighter levels; it only shows, leaving the verdict to the reviewer.",
       "types": ["static-mesh", "skeletal-mesh"],
-      "stages": ["surface", "rig", "lod"],
+      "stages": ["mesh", "surface", "rig", "lod"],
       "args": "MODEL.glb --out views.png",
       "files": [
         { "path": "explained/textured-views.md", "name": "How it works" },
@@ -783,7 +796,7 @@
     {
       "id": "part-contacts",
       "name": "Part contacts",
-      "use": "Finds pairs of parts that overlap, touch or almost touch, and shows the spots most worth a look first, up close and sliced open: flat open ends stopping just short of another part, then parts touching nothing, then what is unlike the rest between every two parts. Use it to compare contacts and gaps against the reference (or pass one part alone to inspect separate shapes inside it); it only measures, leaving the verdict to the reviewer. With --posed, it compares the model with poses of it and shows what changed: hidden ends that show, parts that come out through others, contacts that are lost and overlaps that are new or deeper. For clay poking through cloth or cloth standing off all around, inspect Turnaround sheet with per-part colors and Cross sections.",
+      "use": "Finds parts that overlap, touch or almost touch, showing the spots most worth a look first, up close and sliced open: open ends stopping short, parts touching nothing, then contacts unlike the rest (open or broken parts, up to 200, are compared by their surfaces). Use it to check contacts and gaps against the reference (or pass one part alone to check shapes inside it); it only measures, leaving the verdict to the reviewer. With --posed (files or a folder), it shows what changed from rest, starting with one layer coming through another (such as a shirt through a coat), then hidden ends showing, parts coming out, lost contacts, deeper overlaps and cloth or limbs meeting. For clay bulging through cloth or cloth standing off all around at rest, inspect Turnaround sheet with per-part colors and Cross sections.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine", "mesh", "rig", "lod"],
       "args": "MODEL.glb --out contacts.png",

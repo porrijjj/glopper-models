@@ -5,7 +5,7 @@ Think of holding a magnifying glass up to the tightest spot where two parts meet
 ## Reading each pair on the page
 
 - **Two views per pair:** every contact shows the two parts isolated up close, then sliced straight down on a uniform square grid.
-- **Colors and overlap:** the first named part is blue, the second is orange, and dark shading marks where clay overlaps.
+- **Colors and overlap:** the first named part is blue, the second is orange; dark shading marks solid overlap, while pairs compared as surfaces show outlines only.
 - **Red rings:** circle the narrowest gap, deepest overlap or open end so your eye lands right on the tightest spot.
 - **Every important page is drawn:** a short summary at the top shows how many pairs are close, which parts meet most, and which pages hold the rest. Spots worth a look come first, up to eight large pairs per page, and every page with those spots is drawn automatically.
 - **The ordinary rest is listed:** the remaining pairs fit smaller, 24 to a page. By default they are not drawn, only listed, and the output says how many pages were not drawn and how to draw them. When more than eight remain, the printed list groups them by part (one line for each two parts, with how many there are, the smallest and largest gap or depth, and how many meet each shape), and a text file beside the picture (`contacts-pairs.txt`) lists every pair on its own line.
@@ -22,19 +22,22 @@ Think of holding a magnifying glass up to the tightest spot where two parts meet
 
 ## What changes when the model moves
 
-A contact that is right at rest can break in a pose. Save each pose as a still model with the same part names, and give all of them to the tool at once. It compares each one with the model at rest and lists only what changed, each pair once, with the pose where it is worst:
+A contact that is right at rest can break in a pose. Give the tool the pose files—or a folder of them (it skips the rest model by itself)—and pass the whole model, or at least the parts that close openings like cuffs and waist, since visibility depends on the parts passed. It compares each pose with the rest model and lists only what changed, each pair once in its worst pose (showing a visible spot before a deeper hidden one):
 
-1. **Hidden ends that show:** an end that sits inside other parts at rest and can be seen in a pose, like the top of a leg that comes out from under a coat.
-2. **Parts that come out through others:** what lies under a part at rest is in front of it in a pose, like a shin that bulges through the front of a boot. How deep the two overlap can stay the same, so the depth alone would not show it.
-3. **Lost contacts:** parts that touch or overlap at rest and stand apart in a pose, like a button that floats off a folded coat.
-4. **Parts that vanish inside another:** like a button that sinks into the coat.
-5. **Overlaps that are new or deeper:** elbows, knees and loose cloth do this on purpose, so these come last.
+1. **A layer comes through another:** a garment or skin underneath pokes through the layer above, like a shirt through a coat, and how far.
+2. **Hidden ends that show:** an end covered at rest that shows in a pose, like a leg top from under a coat.
+3. **Parts that come out through others:** what lay under a solid part at rest sits in front in a pose, like a shin through a boot, even when overlap depth stays the same.
+4. **Lost contacts:** touching or overlapping at rest, apart in a pose, like a floating button.
+5. **Parts that vanish inside another:** like a button sinking into a coat.
+6. **Overlaps that are new or deeper:** bends and loose cloth often do this on purpose.
+7. **A layer comes through another out of sight.**
+8. **Cloth or limbs that only meet:** like a hand resting on a hip, to look at.
 
 ![A leg end that shows below a coat, a shin that comes out through a boot, a button that floats off the coat and one that sinks into it, each drawn and cut open at rest and in the pose.](contacts-poses.png)
 
-Each one is drawn at rest and in its worst pose, from the same side and cut at the same place. Parts that move together are left out, and so is any change smaller than a thousandth of the model. The tool gives no verdict: a sleeve should slide into a coat, and a button should not.
+Each change is drawn at rest and in its worst pose, from the same side and cut at the same place, and parts already crossing at rest are named with place and depth. Parts moving together and changes under a thousandth of the model are skipped. The tool gives no verdict: a sleeve should slide into a coat, and a button should not.
 
-For the first two, the pose must keep the same triangles. The order of its points does not matter, and if the triangles differ, the page says so. Small openings are closed with a flat lid for measuring, while an open sheet, like a cape with one layer, cannot be measured. A rounded end that comes out is not found, so look at each pose from low angles too.
+Layer checks, hidden ends and parts coming out need the same triangles as at rest (point order does not matter; if triangles differ, the page says so). Small openings get a flat lid for solid measuring; open or broken parts (up to 200), parts passing through an opening (an arm through a cuff) and parts inside an open-ended tube are compared as surfaces instead, with outline-only cuts. An arm hanging very near a skirt at rest counts as a layer, and a rounded end that comes out is not found, so look at poses from low angles too.
 
 ## Good for hidden gaps and subtle collisions
 
@@ -48,4 +51,4 @@ To inspect separate layers inside one part, such as two wraps of a scarf, run th
 - **One spot per pair:** the tool shows only one spot for each pair: the deepest overlap if they overlap anywhere, or the narrowest gap if they do not. A collar pushed sideways can sink in on one side and float loose on the other, and only the sunken side appears.
 - **Not every loose end is found:** seeing no open ends on page one does not mean all contacts are right. Clay that shows as a separate patch on the other side of cloth does come first, while clay that only bulges through (still joined at the side) counts as an ordinary overlap; a rounded tip that stops short, a wide flat end that leaves only a thin slit, or cloth standing off the body all around will not appear first. Inspect the clay from all sides, and use the turnaround sheet's per-part color view to spot clay poking through.
 - **What the order and depth miss:** the order cannot spot a shape sitting in the wrong place (such as a misplaced rivet), so skim the rest too for any that sit wrong, or that float, sink or vanish inside while others like them do not. Even skimming contacts cannot spot a shape slid along a plain, even surface (such as a rivet four centimeters off its row, which looks the same as its neighbors because each picture shows only the two parts that meet) or small shifts among shapes that naturally differ (such as one of forty locks moved by a centimeter): inspect rows and small shifts on a turnaround sheet beside the reference, or read the printed places. In a thin plate, overlap depth stops at half the thickness, since it is measured to the nearest surface.
-- **Broken parts stay unmeasured:** if a part has an open or broken surface, the page names it in red and skips measuring it until the surface is sealed.
+- **Open or broken parts:** up to 200 are compared by their surfaces only (with outline-only cuts) and named on the page; beyond 200 they stay unmeasured until sealed.

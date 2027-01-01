@@ -24,6 +24,6 @@ A rock or a wall has nothing that moves. Then the result simply says that nothin
 
 A small bend hides what a full one shows, so bend as far as the asset really will. Pictures of extreme movement give ideas for poses; they set no limits and are no list to copy.
 
-A pose with no skin crossing or parts touching can still hide sharp corners along the outside of a bend, such as the back of a bent wrist—look at the outline from the side. To tell whether a flaw comes from the mesh or the temporary bend, bend the dense clay copy the exact same way (by position, since it has far more points) and set both side by side. If the clay stays round where the light mesh shows corners, the mesh needs more points there; if both show the same flaw, it belongs to the bend and becomes a note for Rigging.
+A pose with no skin crossing or parts touching can still hide sharp corners along the outside of a bend, such as the back of a bent wrist—look at the outline from the side. To tell whether a flaw comes from the mesh or the test bend, Poses can bend the dense clay copy the exact same way right below each pose. If the clay stays round where the light mesh shows corners, the mesh needs more points there; if both show the same flaw, it belongs to the bend and becomes a note for Rigging.
 
-In Game mesh only the quick skeleton or script is thrown away, not the saved poses: any flaw the existing points could fix is a Rigging note, however large. In Rigging, every pose must look right on the real skeleton.
+In Game mesh, only the placed test joints are thrown away, not the saved poses: any flaw the existing points could fix is a Rigging note, however large. In Rigging, every pose must look right on the real skeleton.
