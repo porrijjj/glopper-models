@@ -17,7 +17,7 @@ Covers close-up faces, eyes and mouths on people, animals and creatures across R
 
 ## Blockout
 
-Shape primary shown features from masses. Animals and creatures follow their references; for a realistic human head:
+Shape primary shown features from masses. For a realistic human head:
 
 - **Cheeks:** turn from high point into hollow.
 - **Jaw:** real back edge, never an oval with a nose.
@@ -30,9 +30,14 @@ Shape primary shown features from masses. Animals and creatures follow their ref
 
 For a realistic adult person, `glopper tool base-person` gives a neutral base; fit whole so the neck stays joined, reshape all surfaces, and keep no unshown traits.
 
+For a close animal or creature face:
+
+- **Head-only outline:** before shaping, trace crown, forehead, eye dip, bridge, nose, lip and chin on the straightest side photos (two if available) apart from the body's marks, placed by eye, nose tip and chin. Run `glopper tool reference-overlay` each round and after moving a part (moving eyes can sink the bridge), reading its mm close-up—whole-body outlines pass a 10 mm low bridge.
+- **One connected surface:** build forehead, eye sockets, cheeks and bridge as one surface—setting forward depth at several heights from midline to side—then add lids and nose; separate pieces look flat and human. Wrap lids onto the eyeball along the photo's opening, with no ring or dark gap.
+
 Use `glopper tool fit-to-marks` and `glopper tool reference-overlay` with 15–20 face points (within 2 mm) and solid form lines—eye socket, slant, nose bridge—never eyebrows, hair or color.
 
-**Check:** Inspect the bare head each round before hair or clothes from front, side, below, turned and above, never only the picture's angle. Check age, sex or character, resting expression and lid daylight; watch brow ridge and eye slant for a scowl. Slice nostrils, ears, mouths and muzzles lengthwise with `glopper tool cross-sections`, as dark shading never proves depth. Never fail clay for missing eyebrows or color.
+**Check:** Inspect the bare head each round before hair or clothes from front, side, below, turned and above, never only the picture's angle, plus any animal or creature head outline. Check age, sex or character, resting expression and lid daylight; watch brow ridge and eye slant for a scowl. Slice nostrils, ears, mouths and muzzles lengthwise with `glopper tool cross-sections`, as dark shading never proves depth. Never fail clay for missing eyebrows or color.
 
 ## Refinement
 
