@@ -18,6 +18,11 @@ LOOKS = 32    # spots that are looked at from all around
 ALIKE = 4     # times the smaller piece, up to which a piece that is cut off on the other part can be what comes through
 
 
+def cached_method(method):
+    """Keep the answers on the object. A shared method cache would hold every pose and all its geometry."""
+    return cached_property(lambda self: lru_cache(None)(method.__get__(self)))
+
+
 class Skin:
     """The faces of a part, in the order of the file."""
 
@@ -46,7 +51,7 @@ class Skin:
         places, face = self.found.nearest(points)
         return places, np.linalg.norm(places - points, axis=1), self.real[face]
 
-    @lru_cache(None)
+    @cached_method
     def seen_along(self, look):
         """The way across, up and toward somebody who looks from there, all faces as seen that way, and the box around each."""
         across = unit(np.cross(look, np.eye(3)[np.abs(look).argmin()])[None])[0]

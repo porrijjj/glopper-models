@@ -44,7 +44,7 @@ All seven hold from round 1 to the last stage. `glopper tool turnaround-sheet --
 
 1. Confirm camera distance, Body, tags and parts in `glopper show`, since tags pick validations (for cards, see [Hair and fur: clay](hair-clay.md)). Revising an existing model? Read [Changing an existing model](changing-a-model.md) first.
 2. Register parts via [Models in parts: clay](parts-clay.md) and shape bare volume first, before clothes ([Cloth: clay](cloth-clay.md)), hair, fur or leaves.
-3. Start from simple shapes or a licensed base (`--file-info` for source and license). Reshape the whole surface with finished features instead of copying only depth or outline, keeping no unshown traits—for faces, bodies, hands or animals, read [Faces: clay](faces-clay.md) and [Bodies and hands: clay](bodies-clay.md).
+3. Start from simple shapes or a base licensed to modify and ship (`--file-info` for source and license). Reshape the whole surface with finished features instead of copying only depth or outline, keeping no unshown traits—for faces, bodies, hands or animals, read [Faces: clay](faces-clay.md) and [Bodies and hands: clay](bodies-clay.md).
 
 ## Shaping workflow
 

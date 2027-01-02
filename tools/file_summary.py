@@ -16,10 +16,16 @@ other parts are worn over this one (such as a coat over a shirt), pass those par
 are left out. Check each listed spot up close with glopper tool turnaround-sheet and its --around values. Soft pinches
 can go unmarked, so still inspect patch borders by eye.
 
-Pink rings mark up to 20 visible spots where clay has no mesh (farthest from nearest mesh first, skipping shallow relief
-and hair cards), also places to look at—not faults by themselves. Compare side by side with glopper tool turnaround-sheet
---earlier CLAY.glb and the listed --around and --angle values; very small pieces, missing flat faces and pieces seen
-only at a slant can go unmarked, so still inspect from the side, from below and into gaps between layers.
+Pink rings mark up to 20 visible spots where clay has no mesh, at any distance (estimated; farthest first, skipping shallow
+relief), also places to look at—not faults by themselves; most hair cards get no ring (flat cards lie near the clay and face
+the same way), though a lock standing out with no card can get one. At least two visible sides must meet at a clear angle
+(60–120 degrees), so very thin pieces showing only front and back, tiny pieces, missing flat faces and slanted views can go
+unmarked; still inspect from the side, from below and into gaps between layers.
+
+When sharp turns, missing clay or visible thin triangles are marked, a row of up to three close-ups (two if narrow with
+--clay) appears below the four views at 35 cm scale, enlarged 3x—clay beside mesh with --clay, side-lit for turns and thin
+triangles, normal light for missing clay (no openings; soft scratches can stay faint and wide gaps may show only in part).
+Check the rest of the listed spots with glopper tool turnaround-sheet (--earlier CLAY.glb for missing clay).
 
 A skeleton, clips and shapes are named wherever the file has them. Red lines flag points with no joint, weights that do not
 add up, or a model saved in another pose than its skeleton was fitted in. With --stage rig, red lines also flag a missing
@@ -41,7 +47,8 @@ import numpy as np
 
 from model import Unreadable, bounds, facing, joined, listed, on_face, read, spread, unit
 from nearest import TOGETHER, Faces
-from picture import INK, QUIET, TROUBLE, Camera, closeness, columns, command, draw, frame, length, mark, on_paper, page, run
+from picture import (INK, LENS, LIGHT, QUIET, SCREEN, TROUBLE, Camera, closeness, columns, command, draw,
+                     draw_each, enlarged, frame, length, mark, on_paper, page, run)
 from rig import doubts, left_behind, rigged
 from surface import overlapping, surface
 from textured_views import material_said
@@ -152,7 +159,8 @@ def turn(a, b):
 
 
 def shining(part, size):
-    """The corners of the thin triangles on this part that show as a scratch, the longest first. `size` is that of the whole model.
+    """The corners of each thin triangle that can show as a scratch and the direction its neighbors face,
+    longest first. `size` is that of the whole model.
 
     It compares how the file shades both sides of every long edge. Along a bevel, a hem or a step the light turns from one side to the other, or both halves
     of a square share it. A scratch turns away from what lies on both of its sides.
@@ -164,7 +172,7 @@ def shining(part, size):
     double = np.linalg.norm(facing(points, faces), axis=1)
     thin = (double > 0) & (long * long > THIN * double) & (long > SHORT * size)
     if not thin.any():
-        return np.empty((0, 3, 3))
+        return []
     near = np.zeros(len(points), bool)
     near[faces[thin]] = True
     rows = np.flatnonzero(near[faces].sum(1) > 1)  # all that can share a side with one
@@ -182,8 +190,9 @@ def shining(part, size):
     second, past = (unit((ways * share[..., None]).sum(1)) for ways in (along, beside))
 
     away = turn(along[one, first], beside[one, first]) + turn(second, past) - turn(beside[one, first], past)
-    found = thin[(away > TURNED) & shared[one, first] & (2 * share.sum(1) > sides.max(1))]
-    return corners[rows[found[np.argsort(-long[rows[found]], kind="stable")]]]
+    found = np.flatnonzero((away > TURNED) & shared[one, first] & (2 * share.sum(1) > sides.max(1)))
+    order = found[np.argsort(-long[rows[thin[found]]], kind="stable")]
+    return list(zip(corners[rows[thin[order]]], unit(beside[order, first[order]] + past[order])))
 
 
 def together(ends, near):
@@ -298,13 +307,18 @@ def in_sight(parts, middle, way, size):
     from camera import seen_at
 
     center, seen = tuple(middle.mean(0)), np.zeros(len(middle), int)
+    view = np.zeros_like(way)
     for n in np.arange(SIGHTS) + 0.5:
         camera = Camera(n * 137.508, np.degrees(np.arcsin(1 - 2 * n / SIGHTS)), center, size)
-        i = np.flatnonzero((way @ camera.axes()[:, 2] > 0.55) & (seen < 2))
+        direction = camera.axes()[:, 2]
+        i = np.flatnonzero((way @ direction > 0.55) & (seen < 2))
         if len(i):
             front = seen_at(parts, camera, (1, 1), camera.project(middle[i], (1, 1))[:, :2])
-            seen[i] += np.linalg.norm(front - middle[i], axis=1) < 1e-6 * size
-    return seen >= 2
+            hit = i[np.linalg.norm(front - middle[i], axis=1) < 1e-6 * size]
+            seen[hit] += 1
+            better = (way[hit] * (direction - view[hit])).sum(1) > 0
+            view[hit[better]] = direction
+    return seen >= 2, view
 
 
 def on_clay(parts, surface):
@@ -392,7 +406,7 @@ def missing_clay(parts, clay, reference, sizes, compared):
     gap = np.linalg.norm(spots - near, axis=1)
     across = unit(spots - near)
     # Look for clay standing across the nearest mesh face, away from an open rim.
-    some = (gap > SHORT * size) & (gap < 0.05 * size)
+    some = (size > 0) & (gap > SHORT * size)
     some &= ((across * mesh.way[face]).sum(1) > 0.95) & (np.abs((across * out).sum(1)) < 0.5)
     rows = np.flatnonzero(some)
     for surface in (mesh, reference):
@@ -406,11 +420,12 @@ def missing_clay(parts, clay, reference, sizes, compared):
         groups = together(np.repeat(spots[here, None], 2, 1), 0.02 * np.median(size[here]))
         for group in np.unique(groups):
             i = here[groups == group]
-            # Require a patch visible from several sides, not a single stray point.
-            if len(i) < 4 or (out[i] @ out[i].T).min() > 0.5:
+            # Two sides must meet at a substantial angle. Opposite normals alone
+            # can be the front and back of a sheet trimmed short in the mesh.
+            if len(i) < 4 or np.abs(out[i] @ out[i].T).min() > 0.5:
                 continue
             best = i[gap[i].argmax()]
-            places.append((clay[part].title, gap[best], spots[i], out[best]))
+            places.append((clay[part].title, gap[best], spots[i], out[best], spots[best]))
     return sorted(places, key=lambda place: -place[1])
 
 
@@ -421,20 +436,25 @@ def new_creases(parts, clay, size, compared, surface):
         return []
     names, edges, turns, reach, out = map(np.array, zip(*found))
     way = smooth_clay(clay, edges, reach, out, turns, surface)
-    seen = in_sight(parts, edges.mean(1), way, size)
+    seen, view = in_sight(parts, edges.mean(1), way, size)
     places = []
     for name in np.unique(names[seen]):
         rows = np.flatnonzero((names == name) & seen)
         group = together(edges[rows], 2 * SHORT * size)
         for k in np.unique(group):
             some = rows[group == k]
-            places.append((name, turns[some].max(), edges[some]))
+            best = some[turns[some].argmax()]
+            edge = edges[best]
+            side = np.cross(view[best], edge[1] - edge[0])
+            if side @ way[best] < 0:
+                side = -side  # light the clay across the edge, from its exposed side
+            places.append((name, turns[best], edges[some], (edge.mean(0), view[best], side, CREASE)))
     return sorted(places, key=lambda place: -place[1])
 
 
 def already_ringed(creases):
     """Test for thin triangles with a side already marked as a crease."""
-    marked = {(name, frozenset(map(tuple, edge))) for name, _, edges in creases for edge in edges}
+    marked = {(name, frozenset(map(tuple, edge))) for name, _, edges, _ in creases for edge in edges}
 
     def marked_side(name, triangle):
         corners = list(map(tuple, triangle))
@@ -541,6 +561,51 @@ def by_group(parts, checked):
     return sum(sorted(found, key=urgent), [])
 
 
+def thin_views(parts, triangles, beside):
+    """Look between the face and its neighbors. Straight on, a scratch at a rim can
+    lie right on the outline. Leave out views hidden behind another surface."""
+    a, b, c = triangles.transpose(1, 0, 2)
+    normal = unit(np.cross(b - a, c - a))
+    middle = triangles.mean(1)
+    surface = Faces(np.concatenate([p.points[p.faces] for p in parts]))
+    start = middle + normal * (1e-7 * np.ptp(bounds(parts), 0).max())
+    other = np.array([Camera(i * 137.508, np.degrees(np.arcsin(1 - 2 * i / 120))).axes()[:, 2]
+                      for i in np.arange(120) + 0.5])
+    for i, aim in enumerate(unit(normal + beside)):
+        ways = np.vstack([aim, normal[i], other])
+        ways = ways[ways @ normal[i] > 0]
+        clear = ways[clear_view(surface, np.broadcast_to(start[i], ways.shape), ways)]
+        if len(clear):
+            yield middle[i], clear[(clear @ aim).argmax()], beside[i] - normal[i], SHINES
+
+
+def close_ups(parts, clay, creases, absent, thin, across):
+    """One row. Start with the worst visible example of each kind, then take
+    another of each in turn. Keep the same scale and light in each pair."""
+    turns = [view for _, _, _, view in creases]
+    gaps = [(spot, view, None, ABSENT) for _, _, _, view, spot in absent[:RINGED]]
+    groups = [turns, gaps, thin]
+    count = 2 if clay and across < 1080 else 3
+    chosen = [group[i] for i in range(RINGED) for group in groups if i < len(group)][:count]
+    if not chosen:
+        return []
+    # Use the screen density at 35 cm, enlarging whole pixels just as in turnaround-sheet.
+    pixels = min(96, (max(across, 700) // (len(chosen) * (2 if clay else 1)) - 14) // 3)
+    size = (pixels, pixels)
+    height = 2 * 0.35 * np.tan(np.radians(LENS / 2)) * pixels / SCREEN[1]
+    row, place = [], placed(parts)
+    for point, view, side, color in chosen:
+        yaw, up = np.degrees([np.arctan2(view[0], view[2]), np.arcsin(np.clip(view[1], -1, 1))])
+        camera = Camera(yaw, up, tuple(point), height)
+        light = LIGHT if side is None else np.r_[unit((side @ camera.axes())[:2]), 0.4]
+        for model, caption in ((clay, "Clay"), (parts, f"Mesh  {place(point)}")):
+            if model:
+                here = [p.within(camera, size) for p in model]
+                picture, = draw_each(here, camera, size, [(light, None)], hollows=color == CREASE)
+                row.append((on_paper(enlarged(picture, 3)), (caption, color)))
+    return [row]
+
+
 def file_summary(args, parts):
     stage = args and args.stage or CLAY[-1]
     clay = getattr(args, "clay", None)
@@ -548,7 +613,7 @@ def file_summary(args, parts):
         raise Unreadable("--clay needs --stage mesh.")
     cameras, size = frame(parts, VIEWS, 420)
     low, high = bounds(parts)
-    creases, absent = [], []
+    approved, creases, absent = [], [], []
     if clay:
         approved = read(clay)
         reference = Faces(np.concatenate([p.points[p.faces] for p in approved]))
@@ -568,9 +633,9 @@ def file_summary(args, parts):
         place = placed([p])
         wrong = ", ".join(f"{many(len(v), k)} near {place(v[0].reshape(-1, 3).mean(0))}" for k, v in found.items())
         thin = shining(p, (high - low).max()) if stage == "mesh" else ()
-        if marked and len(thin):
-            thin = thin[[not marked(p.title, t) for t in thin]]
-        checked.append((len(np.unique(shape)), around, wrong and f"{wrong}.", len(thin) and scratches(thin, place)))
+        if marked and thin:
+            thin = [(t, side) for t, side in thin if not marked(p.title, t)]
+        checked.append((len(np.unique(shape)), around, wrong and f"{wrong}.", len(thin) and scratches([t for t, _ in thin], place)))
         shine |= {p.title: thin} if len(thin) else {}
         holes += around
         is_open += [p.title] if around else []
@@ -636,7 +701,7 @@ def file_summary(args, parts):
             note = f"{total:,} sharp turns where the clay is smooth (sharpest {RINGED} listed; not faults by themselves)."
         facts.append((f"{note} Check each up close with glopper tool turnaround-sheet and its --around values.", CREASE))
         place = placed(parts)
-        for name, angle, edges in creases:
+        for name, angle, edges, _ in creases:
             points = edges.reshape(-1, 3)
             center = (points.min(0) + points.max(0)) / 2
             height = 6 * np.linalg.norm(points - center, axis=1).max()
@@ -649,19 +714,26 @@ def file_summary(args, parts):
         if len(absent) > RINGED:
             note = f"{len(absent):,} places of visible clay with no mesh there (farthest {RINGED} listed; not faults by themselves)."
         facts.append((f"{note} Compare side by side with glopper tool turnaround-sheet --earlier CLAY.glb and the --around and --angle values below.", ABSENT))
-        for name, distance, points, direction in absent[:RINGED]:
+        for name, distance, points, direction, _ in absent[:RINGED]:
             center = (points.min(0) + points.max(0)) / 2
             height = 6 * np.linalg.norm(points - center, axis=1).max()
             yaw, up = np.degrees([np.arctan2(direction[0], direction[2]), np.arcsin(np.clip(direction[1], -1, 1))])
             omissions.append((f"{name}, clay {length(distance)} from nearest mesh. --around {place(center)} {height:.3g} --angle {yaw:.1f} {up:.1f}", ABSENT))
     for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
         rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, LOOK))
+    thin = []
     if shine:
-        worst = np.concatenate(list(shine.values()))
-        worst = worst[np.argsort(-np.linalg.norm(worst - np.roll(worst, 1, 1), axis=2).max(1), kind="stable")[:RINGED]]
+        triangles, beside = map(np.array, zip(*(item for group in shine.values() for item in group)))
+        order = np.argsort(-np.linalg.norm(triangles - np.roll(triangles, 1, 1), axis=2).max(1), kind="stable")[:RINGED]
+        worst = triangles[order]
+        for view in thin_views(parts, worst, beside[order]):
+            if all(np.linalg.norm(view[0] - point) > (high - low).max() / 50 for point, *_ in thin):
+                thin.append(view)
+                if len(thin) == 3:
+                    break
         rings += [(*spot, SHINES) for spot in faults({THIN: worst}, (high - low).max() / 50)]
     # A missing piece often lies in an opening. Draw it over the opening's ring.
-    rings += [(np.repeat(points, 3, 0), 0.6, ABSENT) for _, _, points, _ in absent[:RINGED]]
+    rings += [(np.repeat(points, 3, 0), 0.6, ABSENT) for _, _, points, *_ in absent[:RINGED]]
     tiles = []
     for camera in cameras:
         tile = on_paper(draw(parts, camera, size))
@@ -685,7 +757,10 @@ def file_summary(args, parts):
         facts.append(f"{' '.join(what)} A dashed ring means it is partly or fully hidden.")
     across = sum(tile.width + 14 for tile, _ in tiles) - 14
     lists = [(checks, "Sharp turns")] * bool(checks) + [(omissions, "Missing from mesh")] * bool(omissions) + [(about, "Materials")] * bool(about) + [(lines, f"Parts. {more}")]
-    rows = [tiles, *([(columns(some, across), title)] for some, title in lists)]
+    details = close_ups(parts, approved, creases, absent, thin, across)
+    if details:
+        facts.append("Close-ups center on selected spots at 35 cm scale, enlarged 3 times (side-lit for turns and thin triangles, normal light for missing clay).")
+    rows = [tiles, *details, *([(columns(some, across), title)] for some, title in lists)]
     return page("File summary", facts, rows), words, not (spots or plain or missing or broken)
 
 

@@ -2,7 +2,7 @@
   "format": 6,
   "id": "models",
   "name": "Models",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "about": "Make, revise or review 3D game assets in stages, with visual validations. Use when gathering references, shaping a Blockout or Refinement in plain clay, building a Game mesh, giving it Materials, Rigging or LODs, or reviewing a 3D model.",
   "needs": [{ "id": "glopper", "version": "0.3.0" }, { "id": "assets", "version": "0.0.0" }],
   "guides": [

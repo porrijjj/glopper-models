@@ -2,7 +2,7 @@
 
 3D game assets go through stages with independent reviews and visual evidence.
 
-**Current coverage:** **Reference**, **Blockout**, **Refinement**, **Game mesh**, **Materials**, **Rigging** and the optional **LODs**. Models does not make animations; tell the user if asked for one.
+**Stage guides** (open only the one for your stage and job; all except Blockout and Refinement cover making and review): [Reference](references.md), Blockout ([make](making.md) / [review](reviewing.md)), Refinement ([make](refining.md) / [review](reviewing.md)), [Game mesh](game-mesh.md), [Materials](materials.md), [Rigging](rigging.md) and optional [LODs](lods.md). No animations—tell the user if asked.
 
 ## Work on a stage
 

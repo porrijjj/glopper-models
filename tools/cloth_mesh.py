@@ -347,7 +347,7 @@ def pieces(points, faces):
     return joined(len(points), np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]]]))[faces[:, 0]]
 
 
-def missing(part, mesh):
+def missing(part, mesh, cloth):
     """Bounds of pieces of the original clay with no piece in the export. A cut can split off scraps anywhere in between."""
     points, faces = part.welded
     group = pieces(points, faces)
@@ -356,12 +356,18 @@ def missing(part, mesh):
         p, f = mesh.welded
         island = pieces(p, f)
         # Each piece votes as a whole, so a hem near another piece cannot speak for it.
-        near = group[Faces(points[faces]).nearest(p[f].mean(1))[1]]
+        clay = Faces(points[faces])
+        near = group[clay.nearest(p[f].mean(1))[1]]
         for k in np.unique(island):
             left.discard(np.bincount(near[island == k]).argmax())
+        cut = set()
+        if left and cloth.deep is not None:
+            # Only a piece still present on the sheet could have been removed by the cut.
+            on = group[clay.nearest(cloth.sheet.points)[1]]
+            cut = set(on) - set(on[cloth.deep <= cloth.least])
         for k in sorted(left):
             piece = points[faces[group == k].ravel()]
-            yield piece.min(0), piece.max(0)
+            yield piece.min(0), piece.max(0), k in cut
 
 
 def largest(faces, *values, least=0.002):
@@ -1424,8 +1430,9 @@ def report(args, part, cloth, mesh, before, side):
              f"The cloth is {cloth.thick * 1000:.1f} mm thick, with {many(len(borders), 'border')}: {'; '.join(borders)}.",
              "Off the clay: half within {:.2f} mm, 95% within {:.2f} mm, 99% within {:.2f} mm.".format(*np.percentile(off, [50, 95, 99])) + f" Farthest: {'; '.join(names)}.",
              f"Relief finer than {cloth.fine * 1000:.1f} mm is left out. Off the clay without it: 95% within {np.percentile(calm, 95):.2f} mm."]
-    for low, high in missing(part, mesh):
-        lines.append(f"Left out a loose piece too small to keep: {(high - low).max() * 1000:.3g} mm across at {ml.where((low + high) / 2, {}, side)}.")
+    for low, high, cut in missing(part, mesh, cloth):
+        why = "removed by --cut under --cover" if cut else "too small to keep"
+        lines.append(f"Left out a loose piece {why}: {(high - low).max() * 1000:.3g} mm across at {ml.where((low + high) / 2, {}, side)}.")
     if cloth.clear < CLEAR:
         lines.append("Both sides of this cloth are in sight. If the mesh shows the wrong one, name a place in front of the other with --seen.")
     if cloth.deep is not None:
