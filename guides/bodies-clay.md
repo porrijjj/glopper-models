@@ -7,8 +7,9 @@ Covers bodies, limbs, hands, paws and feet on people, animals and creatures acro
 - **Study views:** gather plain standing or resting views from front, side and back, plus bare views without clothes or fur. Cover missing hand or paw sides (back, palm, side).
 - **Unrelated views (animals):** group similar age and frame. Name big proportion leads first—head size, body length, limbs or fins, torso depth, widths, tail—then smaller features.
 - **Chosen guesses:** chest, belly, seat and animal widths under Unrelated views are easily left open; write them in `notes.md`.
+- **Hands, paws and feet:** write in `notes.md` how much of the whole length of the hand, paw or foot the free part of the longest finger or toe takes, with the photo it was read from.
 
-**Check:** Confirm bare body views and missing hand or paw sides are covered, and that chest, belly, seat and animal width guesses are written in `notes.md`.
+**Check:** Confirm bare body views and missing hand or paw sides are covered, and that the finger or toe share and any chest, belly, seat and animal width guesses are written in `notes.md`.
 
 ## Blockout
 

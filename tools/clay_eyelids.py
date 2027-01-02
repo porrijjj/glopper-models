@@ -1,6 +1,12 @@
-"""Fit rounded lids and a separate eyeball to a plain clay face. Start with a smooth face or replace an old opening.
+"""Give a plain clay head lids with a thin rounded edge that touch a separate eyeball all around, both corners included.
 
 glopper tool clay-eyelids MODEL.glb --marks EYES.json --out NEW.glb
+
+Use this on a close animal or creature face once the shape of the head is right and before fur or other details.
+Start from the smooth head without cutting an opening first (cutting a hole and setting an eyeball behind it leaves
+a wall or a dark pit at the corners when the head turns). It can also replace an old cut and its eyeball. Do not use
+it on a head from glopper tool base-person: those lids already have a fold that this tool would flatten; adjust them
+with glopper tool fit-to-marks --only instead.
 
 Use the part names from glopper tool file-summary. For example, in EYES.json:
 
@@ -13,20 +19,25 @@ Use the part names from glopper tool file-summary. For example, in EYES.json:
        "lines": {"upper": [[49, 34], [76, 28], [106, 33]],
                  "lower": [[50, 62], [82, 68], [112, 59]]}}]}]}
 
-Use meters for the eyeball's center and radius. Mark where each corner should appear on the clay with [x, y, z]
-or [across, down, "turn.png"] on a turnaround sheet. Choose a photo looking straight into the eye. Count pixels
-from its top left. Mark both corners and trace each lid from inner to outer, leaving the corners out of the lines.
-Give one picture per eye. Only its marks are read. The photo can show either side.
+Give the middle ("center") and "radius" of the eyeball in meters, and mark both corners on the clay as [x, y, z] or
+[across, down, "turn.png"] on a turnaround sheet. Trace the opening in a picture that looks straight into the eye:
+count pixels from its top left, mark both corners, and trace "upper" and "lower" from inner to outer without repeating
+the corners in the lines. Give one picture per eye; only its marks are read, and the photo can show either side.
 
-The trace turns and scales to meet the two marks as seen along the gaze. The lids meet the ball at that depth.
-By default "up" is [0, 1, 0] and "gaze" points out, square to the line between the corners, towards +Z.
-Give either direction as [x, y, z] on the eye for a tilted head or a side-facing eye. The opening must fit on
-the front of the ball. Looking from its middle, every ray across the picture must meet the rim just once.
+The traced opening turns and scales to meet the two corner marks as seen along the gaze, and both lids meet the eyeball
+at that depth. By default "up" is [0, 1, 0] and "gaze" points out, square to the line between the corners, towards +Z;
+give either as [x, y, z] for a tilted head or a side-facing eye. The opening must fit on the front of the eyeball;
+looking from the center of the eyeball along the gaze, the gaze must land inside the opening and every ray out from it
+must meet the rim just once.
 
-"name" names the new eyeball or the old one to replace. With "mirror": true give "other" for the eye across x = 0.
-For different eyes, list each one separately. The head needs one clear patch of skin around each opening.
-Check the corners from both sides and above with glopper tool turnaround-sheet. Earlier marks on changed parts
-may need placing again.
+"name" names the new eyeball or an existing eyeball part to replace. With "mirror": true give "other" for the eye
+across x = 0; for different eyes, list each one separately. The head needs one clear patch of skin around each opening.
+
+When a corner lies deep under the skin around it (more than 22% of the eyeball's radius), the tool prints its estimated
+depth. A deep corner shows as a dark hollow: move the eyeball forward a little (moving it too far can bulge the lower
+lid) or bring that corner's mark towards the middle of the eye. A pointed or pinched corner comes from the trace: put a
+trace point close beside the corner. Check the result with glopper tool turnaround-sheet from the front, turned 35 and
+60 degrees, from above and from below. Earlier marks on the changed head may need placing again.
 """
 import hold_back  # noqa: F401, before NumPy
 
@@ -497,7 +508,7 @@ def clay_eyelids(model, marks, out):
         line = f"{name}: {'replaced' if old else 'added'} the eyeball and fitted both lids along {count} edges."
         deep = [f"{key} corner {value * 1000:.1f} mm" for key, value in zip(("inner", "outer"), depth) if value > .22 * radius]
         if deep:
-            line += f" Estimated depth under nearby skin ({', '.join(deep)}). Move the ball forward or narrow the opening."
+            line += f" Estimated depth under nearby skin ({', '.join(deep)}). Move the eyeball forward a little or bring a deep corner's mark towards the middle of the eye."
         said.append(line)
     check_result(head, clay, eyes)
     if head.normals is None:

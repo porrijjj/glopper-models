@@ -675,7 +675,7 @@
     {
       "id": "clay-eyelids",
       "name": "Clay eyelids",
-      "use": "Fit rounded lids and a separate eyeball to plain clay. Mark both corners on the face and trace the opening in a picture. Start with smooth clay or replace an old eye.",
+      "use": "Gives a plain clay head lids with a thin rounded edge that touch a separate eyeball all around, both corners included, taking the shape of the opening from a picture that looks straight into the eye. Use it on a close animal or creature face once the shape of the head is right and before fur or other details—start from the smooth head without cutting an opening first, or replace an old cut and its eyeball. Do not use it on a head from Base person, whose lids already have a fold that this tool would flatten; adjust those with Fit to marks (--only).",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "args": "MODEL.glb --marks EYES.json --out NEW.glb",

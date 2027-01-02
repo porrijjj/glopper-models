@@ -61,7 +61,7 @@ All seven hold from round 1 to the last stage. `glopper tool turnaround-sheet --
 
 Compare likeness parts at their own size from front, side, turned and above beside the clearest picture, with final step-2 overlays (or side-by-side sheets and spans under **Unrelated views**). Check contacts with `part-contacts` and all parts together with `turnaround-sheet --colors` so no inner color shows through, checking joints and openings close up from three-quarter front and back (high and low) and outlines from straight sides.
 
-**Never ask for a review while a miss is visible.** Name both endpoints for any size in your note:
+Before asking for a review, take every size in `notes.md` that was read from a photo, measure it on the finished clay, fix the ones that are off first, and write both numbers in the review note. **Never ask for a review while a miss is visible.** Name both endpoints for any size in your note:
 
 - **Single part:** attach the part, run `glopper validate NAME --part PART`, record remaining results and ask for review.
 - **Whole asset:** join parts via [Models in parts: clay](parts-clay.md), attach without `--part` plus step-2 marks and named files (`--supporting`), run `glopper validate NAME`, record remaining results and ask for review.
