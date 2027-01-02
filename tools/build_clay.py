@@ -28,6 +28,12 @@ its own file. Each shape has a name and one of these:
             and z, however the limb bends, so moving a row never tilts it. The ends stick out by half a
             ball. A row that fits inside the ball before or after it changes nothing.
   ball      size, or [wide, tall, deep].
+  points    One smooth surface through [x, y, z] points all around [0, 0, 0], in any order. From there
+            every ray must meet the surface just once. For "half": true, give only x >= 0. The points
+            reflect across x = 0 before fitting, then the whole shape turns and moves. "smooth": true
+            softens bumps from uneven measurements. A miss over one grain stops the build unless
+            smoothing is on. Misses are measured from the center before joins and cuts, counting
+            points from 1.
   box       size, or [wide, tall, deep]. "round" is the radius of its edges.
   outline   Three or more points in order around a flat shape, centered across "thick". "facing" says how
             it was traced: "front" (default) for [x, y], "left" for [z, y] or "top" for [x, z]. "round"
@@ -45,7 +51,7 @@ Any shape can also have:
             other.
   cut       true removes the shape from everything above it in the part.
 
-Limbs and balls are soft, and so is a box with "blend" above 0. Soft shapes melt into the soft shapes above
+Limbs, balls and shapes from points are soft, and so is a box with "blend" above 0. They melt into soft shapes above
 them. Everything else is hard, with exact flat faces and crisp joins. Soft shapes have two more numbers:
 
   blend     How wide the melted join is. Leave it out for a crease; below about 3 grains the join looks
@@ -79,7 +85,8 @@ from surface import surface
 
 EVERY = {"at": [0, 0, 0], "turn": [0, 0, 0], "mirror": False, "cut": False}
 KINDS = {"limb": {"blend": 0, "square": 0}, "ball": {"blend": 0, "square": 0}, "box": {"blend": 0, "round": 0},
-         "outline": {"thick": None, "facing": "front", "round": 0}, "lathe": {"sides": 48}}
+         "outline": {"thick": None, "facing": "front", "round": 0}, "lathe": {"sides": 48},
+         "points": {"blend": 0, "half": False, "smooth": False}}
 LENGTHS = {"points", "at", "blend", "round", "thick"}
 FACING = {"front": np.eye(3), "left": np.eye(3)[[2, 1, 0]], "top": np.eye(3)[[0, 2, 1]]}  # columns: across, up and through the picture
 CLAY = {"name": "Clay", "pbrMetallicRoughness": {"baseColorFactor": [0.6, 0.6, 0.6, 1], "metallicFactor": 0, "roughnessFactor": 0.9}}
@@ -170,6 +177,10 @@ def read_shape(part, place, given, grain):
     s = {**EVERY, **KINDS[kind], **given, "kind": kind, "part": part, "where": where}
     if kind in ("ball", "box"):
         points = sizes = np.ones((1, 3)) * numbers(f"{where}: the {kind}", raw, 1, 3, above=0)
+    elif kind == "points":
+        if not isinstance(raw, list) or len(raw) < 3:
+            raise Unreadable(f"{where}: give a list of points around [0, 0, 0].")
+        points = [numbers(f"{where}: point {i}", r, 3) for i, r in enumerate(raw, 1)]
     else:
         row, least, counts = ("row", 2, (4, 6)) if kind == "limb" else ("point", 3, (2,))
         if not isinstance(raw, list) or len(raw) < least:
@@ -192,10 +203,20 @@ def read_shape(part, place, given, grain):
             raise Unreadable(f'{where}: "{key}" must be {"a whole number" if key == "sides" else " or ".join(map(json.dumps, can))}.')
     if kind == "lathe" and s["points"][:, 0].min() < 0:
         raise Unreadable(f"{where}: point {s['points'][:, 0].argmin() + 1} has a negative distance from the axis. The first number must be 0 or more.")
-    s["soft"] = kind in ("limb", "ball") or s.get("blend", 0) > 0
+    s["soft"] = kind in ("limb", "ball", "points") or s.get("blend", 0) > 0
     if s["soft"] and grain is None:
         raise Unreadable(f'{where} is soft, so {part} needs a "grain". Start near 1/150 of the model\'s longest side.')
-    if s["soft"] and sizes.min() < THIN * grain * (1 - 1e-9):
+    if kind == "points":
+        s["notes"] = []  # shared with the copy used to make a cut
+        for key in ("half", "smooth"):
+            if type(s[key]) is not bool:
+                raise Unreadable(f'{where}: "{key}" must be true or false.')
+        if s["half"] and s["points"][:, 0].min() < 0:
+            raise Unreadable(f'{where}: point {s["points"][:, 0].argmin() + 1} needs x at least 0 with "half".')
+        radius = np.linalg.norm(s["points"], axis=1)
+        if radius.min() < THIN * grain / 2 * (1 - 1e-9):
+            raise Unreadable(f"{where}: point {radius.argmin() + 1} is too near [0, 0, 0]. Leave at least {THIN * grain / 2:g} from the center.")
+    elif s["soft"] and sizes.min() < THIN * grain * (1 - 1e-9):
         row = f" at row {sizes.min(1).argmin() + 1}" if kind == "limb" else ""
         raise Unreadable(f"{where} is {sizes.min():g} thick{row} and would break up. With grain {grain:g} it needs {THIN * grain:g}. "
                          f"Make it thicker or lower the grain to {np.floor(sizes.min() / THIN * 1e6) / 1e6:g}.")
@@ -260,6 +281,91 @@ def stretch(row, step, power):
     return far
 
 
+def radii(s, grain):
+    """Fit the distance from the origin as a cubic function of direction, sampled about a grain apart on a sphere."""
+    points, where = s["points"], s["where"]
+    index = np.arange(len(points)) + 1
+    if s["half"]:
+        side = points[:, 0] > 0
+        points = np.vstack([points, points[side] * [-1, 1, 1]])
+        index = np.r_[index, index[side]]
+    radius = np.linalg.norm(points, axis=1)
+    ways = points / radius[:, None]
+    # One row and column per point in the fit. Bound the work before allocating that square.
+    if len(ways) > 4096:
+        raise Unreadable(f"{where}: use at most 4096 points counting both halves. Keep the ones where the surface bends.")
+    distance = np.maximum(2 - 2 * (ways @ ways.T), 0)
+    same = np.triu(distance < 1e-14, 1)
+    if same.any():
+        i, j = np.unravel_index(same.argmax(), same.shape)
+        a, b = index[i], index[j]
+        raise Unreadable(f"{where}: points {a} and {b} are in the same direction from [0, 0, 0]. Move one or use a second shape.")
+    # All directions must surround the center. Otherwise one side would be entirely a guess.
+    hull = Manifold.hull_points(ways).to_mesh64()
+    a, b, c = hull.vert_properties[hull.tri_verts].transpose(1, 0, 2)
+    if not len(a) or ((np.cross(b - a, c - a) * a).sum(1) <= 0).any():
+        raise Unreadable(f"{where}: the points must surround [0, 0, 0]. Add points on the other side or move the center inside.")
+
+    # Cubic radial basis functions |u - v|^3 plus a constant and a linear term. The last four rows keep
+    # a sphere or an overall slope exact even with smoothing. Small diagonal weights steady close measurements.
+    linear = np.column_stack([np.ones(len(ways)), ways])
+    matrix = np.block([[distance ** 1.5, linear], [linear.T, np.zeros((4, 4))]])
+    matrix[np.diag_indices(len(ways))] += 0.002 if s["smooth"] else 0.0001
+    weights = np.linalg.solve(matrix, np.r_[radius, np.zeros(4)])
+    steps = int(np.clip(np.ceil(np.pi * radius.max() / grain), 48, 360))
+    down, around = np.meshgrid(np.linspace(0, np.pi, steps + 1), np.linspace(-np.pi, np.pi, 2 * steps + 1), indexing="ij")
+    unit = np.stack([np.sin(down) * np.sin(around), np.cos(down), np.sin(down) * np.cos(around)], -1).reshape(-1, 3)
+    table = np.empty(len(unit))
+    for rows in np.array_split(np.arange(len(unit)), len(unit) * len(ways) // 500_000 + 1):
+        gap = np.maximum(2 - 2 * (unit[rows] @ ways.T), 0)
+        table[rows] = (gap * np.sqrt(gap)) @ weights[:-4] + weights[-4] + unit[rows] @ weights[-3:]
+    if table.min() < THIN * grain / 2 * (1 - 1e-9):
+        near = index[np.argmax(ways @ unit[table.argmin()])]
+        raise Unreadable(f"{where}: the surface comes too close to the center near point {near}. Check it and add points around it.")
+    shell = unit * table[:, None]
+    return shell.min(0) - grain, shell.max(0) + grain, table.reshape(down.shape).astype("f4")
+
+
+def through(s, grain):
+    """Look up the radius between four directions. Check against the source before any joins or cuts."""
+    low, high, table = radii(s, grain)
+    steps = len(table) - 1
+
+    def radial(x, y, z):
+        across = np.sqrt(x * x + z * z)
+        down = np.arctan2(across, y) * (steps / np.pi)
+        around = np.arctan2(x, z) * (steps / np.pi) + steps
+        i, j = np.minimum(down.astype("i4"), steps - 1), np.minimum(around.astype("i4"), 2 * steps - 1)
+        a, b = down - i.astype("f4"), around - j.astype("f4")
+        first = table[i, j] * (1 - b) + table[i, j + 1] * b
+        last = table[i + 1, j] * (1 - b) + table[i + 1, j + 1] * b
+        return np.sqrt(across * across + y * y) - (first * (1 - a) + last * a)
+
+    def far(*point):
+        # Work a slab at a time so the intermediate angles and indices stay small on fine grids.
+        grid = np.broadcast_arrays(*point)
+        result = np.empty(grid[0].shape, "f4")
+        if not result.size:
+            return result
+        step = max(1, 500_000 // result[0].size)
+        for i in range(0, len(result), step):
+            result[i:i + step] = radial(*(x[i:i + step] for x in grid))
+        # Distance along a ray overstates the depth at a slant. Measure square to the surface for blends.
+        if min(result.shape) > 1:
+            slope = sum(np.gradient(result, grain, axis=k) ** 2 for k in range(3))
+            result /= np.sqrt(np.maximum(slope, 1))
+        return result
+
+    off = np.abs(radial(*s["points"].T))
+    if (off > grain).any():
+        misses = ", ".join(f"point {i + 1} by {length(off[i])}" for i in np.flatnonzero(off > grain))
+        note = f'{s["where"]}: measured from the center before joins and cuts, the surface misses {misses}.'
+        if not s["smooth"]:
+            raise Unreadable(note + " Check for points nearly in the same direction or use a second shape.")
+        s["notes"].append(note)
+    return low, high, far
+
+
 def spans(s, grain):
     """The boxes that hold a soft shape, each with a function for how far points are from the clay in it."""
     turn, at, power = turned(s["turn"]).astype("f4"), s["at"].astype("f4"), float(2 / (1 - 0.75 * s.get("square", 0)))
@@ -271,6 +377,8 @@ def spans(s, grain):
     if s["kind"] == "limb":
         rows = (curve(s["points"], grain) * [1, 1, 1, 0.5, 0.5, 0.5]).astype("f4")
         found = [(np.minimum(a[:3] - a[3:], b[:3] - b[3:]), np.maximum(a[:3] + a[3:], b[:3] + b[3:]), stretch(a, b - a, power)) for a, b in pairwise(rows)]
+    elif s["kind"] == "points":
+        found = [through(s, grain)]
     else:
         found = [(-half, half, rounded if s["kind"] == "box" else lambda *point: oval(point, half, power))]
     for low, high, far in found:
@@ -592,12 +700,14 @@ def build_clay(source, out, only=()):
     start = time.perf_counter()
     if out.suffix.lower() != ".glb":
         raise Unreadable("Name the model something.glb.")
-    parts = {name: build(shapes, grain) for name, (grain, shapes) in load(source, only).items()}
+    given = load(source, only)
+    parts = {name: build(shapes, grain) for name, (grain, shapes) in given.items()}
     save(out, pack(parts))
     points = np.concatenate([points for points, _ in parts.values()])
     wide, tall, deep = map(length, np.ptp(points, 0).tolist())
     counts = ", ".join(f"{name} {len(faces):,}" for name, (_, faces) in parts.items())
-    return f"{out}: {wide} wide, {tall} tall, {deep} deep, made in {time.perf_counter() - start:.1f} s.\nTriangles: {counts}."
+    notes = "".join("\n" + note for _, shapes in given.values() for s in shapes for note in s.get("notes", []))
+    return f"{out}: {wide} wide, {tall} tall, {deep} deep, made in {time.perf_counter() - start:.1f} s.\nTriangles: {counts}.{notes}"
 
 
 if __name__ == "__main__":
