@@ -32,7 +32,11 @@ class NotHere(Unreadable):
 def open_marks(path, twice=False, bare=False):
     """What the marks file says. `twice` allows a picture that shows the subject from several sides, with marks for each. `bare` allows a file without
     pictures, for places on a model alone."""
-    marks = opened(path)
+    return checked_marks(path, opened(path), twice, bare)
+
+
+def checked_marks(path, marks, twice=False, bare=False):
+    """Check the whole file, or just the pictures passed in by the outline check."""
     if bare := bare and isinstance(marks, dict) and "pictures" not in marks:
         if not isinstance(marks.setdefault("points", {}), dict):
             raise Unreadable(f'"points" and "lines" in {path.name} must map each name to [x, y, z] or a list of [x, y, z] places.')
@@ -63,7 +67,7 @@ def open_marks(path, twice=False, bare=False):
             raise Unreadable(f'"directions" of {name} needs a list of lines for each direction, and two pixels for each line.')
         known(f'"directions" of {name}', ways, WAYS)
         stretches = given.get("unseen", [])
-        if not isinstance(stretches, list) or not all(isinstance(one, dict) and set(one) == {"from", "to", "why"} and {one["from"], one["to"]} <= set(given["points"]) and isinstance(one["why"], str) and one["why"].strip() for one in stretches):
+        if not isinstance(stretches, list) or not all(isinstance(one, dict) and set(one) == {"from", "to", "why"} and all(isinstance(one[k], str) and one[k] in given["points"] for k in ("from", "to")) and isinstance(one["why"], str) and one["why"].strip() for one in stretches):
             raise Unreadable(f'"unseen" of {name} must list stretches with "from" and "to" (two of its points) and a non-empty "why", such as [{{"from": "hip", "to": "knee", "why": "behind the coat"}}].')
         if file in files and not twice:
             raise Unreadable(TWICE.format(path.name, name))
