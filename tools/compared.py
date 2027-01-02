@@ -327,7 +327,7 @@ def read_picture(parts, path, marks, given):
         colors = np.asarray(picture.convert("RGB"), float)
     lines, own = lines_of(given, colors, alpha, path)
     if not lines:
-        return None, []
+        return None, [f"{name} has no outline to compare."]
     if len(given["points"]) < FEWEST:
         raise Unreadable(f"{name} needs {FEWEST} or more named points (including tips) to lay its outline on the model; add more points.")
     points, pixels, straight, _ = read_pair(path, marks, given, parts, colors.shape[1])
@@ -345,7 +345,7 @@ def read_picture(parts, path, marks, given):
         camera = find_camera(parts, points, pixels, straight, colors.shape[1::-1], (None,) * 4)["camera"]
         yaw, elevation = camera.yaw, camera.elevation
     if abs(elevation) > 45:
-        return None, []
+        return None, [f"{name} looks too far up or down to compare the outline."]
 
     def turned(at):
         return at * (-1, 1) + (colors.shape[1], 0) if given.get("mirror") else at
@@ -361,17 +361,20 @@ def read_picture(parts, path, marks, given):
 
 def read_pictures(parts, files):
     """Every picture that can be used, and what is wrong with the others."""
-    found, wrong = [], []
+    found, wrong, clean = [], [], {}
     for name, path, marks in files:
         for given in marks["pictures"]:
             try:
                 picture, faults = read_picture(parts, path, marks, given)
             except Unreadable as e:
                 picture, faults = None, [str(e)]
-            wrong += faults
+            wrong.extend((path, given["file"], fault) for fault in faults)
             if picture:
                 found.append(picture)
-    return found, wrong
+                if not faults:
+                    clean[given["file"]] = path
+    # Another round may have supplied a good trace for the same picture.
+    return found, [fault for path, file, fault in wrong if clean.get(file, path) == path]
 
 
 # The answer
@@ -440,7 +443,7 @@ def one_side(parts, side, pictures, rest=None):
     if lone.any():
         excused |= lone
         shown = list(dict.fromkeys(picture.name for picture, _ in used))
-        said.append((lone.mean(), side, f"left untraced in {listed(shown, 4)}", rest, shown))
+        said.append((lone.mean(), side, f"in {listed(shown, 4)}", rest, shown))
     open_ = ~(fine | excused)
     gaps = sorted(((starts[k] + a, many, k) for k, loop in enumerate(loops) for a, many in stretches(~open_[starts[k]:starts[k + 1]])), key=lambda gap: -gap[1])
     long = [gap for gap in gaps if gap[1] > LONGEST * len(places)] or (gaps[:3] if open_.sum() > ALL * len(places) else [])
@@ -485,13 +488,12 @@ def to_judge(said):
     files = list(dict.fromkeys(name for *_, names in said for name in names))
     sides = [SIDES[side] for _, side, *_, names in said if not names]
     return " ".join([*[f"Open {listed(files, 6)} and judge whether {'that is' if len(said) == 1 else 'each reason is'} true."] * bool(files),
-                     *(f"Check that no approved picture shows {side}." for side in sides)])
+                     *(f"Check the approved pictures for a view from {side}." for side in sides)])
 
 
 def outline_compared(parts, asked):
     files, unseen, unread = marks_files(asked)
     pictures, faults = read_pictures(parts, files)
-    faults += unread
     wrong, said, rows, used, open_sides = [], [], [], [], 0
     for side, words in SIDES.items():
         some = [picture for picture in pictures if picture.side == side]
@@ -509,15 +511,16 @@ def outline_compared(parts, asked):
         else:
             wrong.append(f'The outline from {words} was not compared with any picture. Mark and trace an approved picture from {words}, or explain why under "unseen".')
     if open_sides == 2 and rows:
-        wrong.append('Both sides are partly or wholly unseen. Compare at least one side whole (front/back or a side).')
+        wrong.append("Only one side can have a reason for the whole side. Compare at least one side with no more than a fifth left out.")
     if not rows and not wrong:
         wrong.append("No outline was compared with any picture. Mark and trace at least one approved front-or-back or side picture.")
     if rows:
-        save_sheet(page("Outline compared with the pictures", ["Blue: traced lines laid on the model. Red: not compared. Gray: marked unseen."], rows), Path("outline.png"))
+        save_sheet(page("Outline compared with the pictures", ["Blue: traced lines laid on the model. Red: gaps without a reason. Gray: gaps with a reason."], rows), Path("outline.png"))
     said.sort(key=lambda one: -one[0])
     hidden, pair = [told(said)] if said else [], listed(list(dict.fromkeys(used)), 6)
     if wrong:
-        finding = [*faults, *wrong, *hidden]
+        finding = [*faults, *unread, *wrong, *hidden]
     else:
         finding = [*hidden, to_judge(said), f"The rest was compared with {pair}."] if said else [f"The whole outline was compared with {pair}."]
+        finding += faults
     return {"outcome": "fail" if wrong else "pass", "finding": " ".join(finding), **({"evidence": ["outline.png"]} if rows else {})}

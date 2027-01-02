@@ -2,7 +2,7 @@ A tailor who measures only the shoulders cannot say that the whole coat fits. It
 
 ## What the tool checks
 
-It takes the outline of the attached model from the front or back and from a side, then lays the outlines traced on the approved reference pictures over it using the points marked on both. Every gap without a traced line of its own is drawn in red on the saved sheet, and long gaps are named in the finding.
+It takes the outline of the attached model from the front or back and from a side, then lays the outlines traced on the approved reference pictures over it using the points marked on both. The sheet shows gaps without a reason in red and gaps with a reason in gray. The finding names long gaps.
 
 Several pictures from nearby angles count together, including from the opposite side. A different pose—or another individual of the same kind—is no fault, because the traced lines are bent to the marked points first.
 
@@ -16,12 +16,12 @@ Attach the marks file from Reference overlay as supporting material, along with 
 
 ## What no picture shows
 
-Compare at least one side whole. If no picture shows the other side straight on, trace what you can and give one reason for the whole side. It covers every gap on that side, even between marked points. The tool still compares the lines you trace.
+Compare at least one side with no more than a fifth left out. Only one side can have a reason for the whole side. If no picture shows it straight on, trace what you can. The reason covers gaps even between marked points.
 
 - For the front or back, put `"unseen": {"front": "All front and back views are at an angle."}` beside `"pictures"`. Use `"side"` for a side view. This also works when no picture shows that side at all.
-- For individual stretches up to a fifth of one side, put `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` inside the picture.
+- For a hidden stretch, put `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` inside the picture. All such stretches on a side together may cover up to 20% of its outline.
 
-The finding gives the share left out, the maker's reason and which pictures to check. Unseen stretches appear in gray on the sheet. A wholly unseen side is omitted.
+The finding gives the share left out, the maker's reason and which pictures to check. The sheet omits a side with no usable outline.
 
 ## What the reviewer judges
 
