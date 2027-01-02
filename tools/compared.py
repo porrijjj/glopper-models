@@ -389,7 +389,7 @@ def placed(parts, picture, camera):
 
 def one_side(parts, side, pictures, rest=None):
     """What is left out on one side of the model, in words, which pictures do not fit, what was not compared for a reason of the maker (see `told`), the
-    pictures it was compared with, a drawing of it, and whether it needed `rest`: why no picture shows what lies beyond the marked area of these."""
+    pictures it was compared with, a drawing of it, and whether it needed the maker's reason for the whole side."""
     wrong, faults, laid, names, spots, near = [], [], [], [], [], []
     views, tried = {}, sorted(pictures, key=lambda one: -one.length)
     for picture in tried:
@@ -405,7 +405,7 @@ def one_side(parts, side, pictures, rest=None):
     main = (near or tried)[0]
     camera, solid, loops = views[main.yaw, main.elevation]
     places = np.concatenate(loops)
-    size, used, marked = np.linalg.norm(np.ptp(places, 0)), [], np.zeros(len(places), bool)
+    size, used = np.linalg.norm(np.ptp(places, 0)), []
     for picture in near:
         if apart(picture, main) > NEARBY:
             continue
@@ -415,8 +415,6 @@ def one_side(parts, side, pictures, rest=None):
         used.append((picture, len(names)))
         names += picture.points
         spots += [*onto]
-        area = np.concatenate([onto, *laid[-len(picture.lines):]])
-        marked |= ((places > area.min(0) - BESIDE * size) & (places < area.max(0) + BESIDE * size)).all(1)
     fine = beside(loops, laid, BESIDE * size) if laid else np.zeros(len(places), bool)
     said, excused, starts = [], np.zeros(len(places), bool), np.cumsum([0, *(len(loop) for loop in loops)])
     for picture, first in used:
@@ -438,11 +436,11 @@ def one_side(parts, side, pictures, rest=None):
     beyond = "" if rest else f'; if no picture shows the rest of this side, explain why under "unseen": {{"{side}": "..."}} beside "pictures"'
     if (excused & ~fine).mean() > EXCUSED:
         wrong.append(f"{(excused & ~fine).mean():.0%} of the outline from {SIDES[side]} is marked unseen (limit {EXCUSED:.0%}). Add an approved picture that shows more of it and trace its outline{beyond}.")
-    lone = ~(marked | fine | excused) if rest and laid else np.zeros(len(places), bool)
+    lone = ~(fine | excused) if rest and laid else np.zeros(len(places), bool)
     if lone.any():
         excused |= lone
         shown = list(dict.fromkeys(picture.name for picture, _ in used))
-        said.append((lone.mean(), side, f"beyond what is marked in {listed(shown, 4)}", rest, shown))
+        said.append((lone.mean(), side, f"gaps in {listed(shown, 4)}", rest, shown))
     open_ = ~(fine | excused)
     gaps = sorted(((starts[k] + a, many, k) for k, loop in enumerate(loops) for a, many in stretches(~open_[starts[k]:starts[k + 1]])), key=lambda gap: -gap[1])
     long = [gap for gap in gaps if gap[1] > LONGEST * len(places)] or (gaps[:3] if open_.sum() > ALL * len(places) else [])

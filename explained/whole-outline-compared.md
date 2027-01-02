@@ -16,10 +16,12 @@ Attach the marks file from Reference overlay as supporting material, along with 
 
 ## What no picture shows
 
-If part of the outline (up to a fifth of one side) or one side is missing from the pictures, say so in the marks file with the reason. If a side picture shows only one part (such as a head), that part is compared and the same side-level reason covers everything beyond the marked area; any gap inside the marked area still fails, and at least one side must be compared whole. Because the tool sees only marks and cannot judge whether a reason is true, the finding opens with anything left out—how much of which side, the reason, and which picture to open. On the sheet, unseen stretches appear in gray and a wholly unseen side is omitted.
+Compare at least one side whole. If no picture shows the other side straight on, trace what you can and give one reason for the whole side. It covers every gap on that side, even between marked points. The tool still compares the lines you trace.
 
-- A stretch: `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` in the picture.
-- A whole side, or the rest of a side beyond a partial picture: `"unseen": {"side": "only the head is shown from the side"}` beside `"pictures"`.
+- For the front or back, put `"unseen": {"front": "All front and back views are at an angle."}` beside `"pictures"`. Use `"side"` for a side view. This also works when no picture shows that side at all.
+- For individual stretches up to a fifth of one side, put `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` inside the picture.
+
+The finding gives the share left out, the maker's reason and which pictures to check. Unseen stretches appear in gray on the sheet. A wholly unseen side is omitted.
 
 ## What the reviewer judges
 
