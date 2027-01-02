@@ -30,14 +30,14 @@ Shape primary shown features from masses. For a realistic human head:
 
 For a realistic adult person, `glopper tool base-person` gives a neutral base; fit whole so the neck stays joined, reshape all surfaces, and keep no unshown traits.
 
-For a close animal or creature face:
+For close animal or creature faces:
 
-- **Head-only outline:** before shaping, trace crown, forehead, eye dip, bridge, nose, lip and chin on the straightest side photos (two if available) apart from the body's marks, placed by eye, nose tip and chin. Run `glopper tool reference-overlay` each round and after moving a part (moving eyes can sink the bridge), reading its mm close-up—whole-body outlines pass a 10 mm low bridge.
-- **One connected surface:** build forehead, eye sockets, cheeks and bridge as one surface—setting forward depth at several heights from midline to side—then add lids and nose; separate pieces look flat and human. Wrap lids onto the eyeball along the photo's opening, with no ring or dark gap.
+- **Head outline first:** before the first shape, never last, trace crown, forehead, eye dip, bridge, nose and underside, lip and chin on straight side photos (two if available), apart from body marks, placed by eye, nose tip and chin. Run `glopper tool reference-overlay` each round and after edits (moving eyes sinks the bridge); body outlines pass a 10 mm low bridge.
+- **One surface:** outlines test only the midline. Shape forehead, sockets, cheeks and bridge together, midline to side, then add nose and lids fitting eyeball and photo opening (no ring or gap); separate pieces make a flat face or plug muzzle under a brow shelf. Check 20–50° turned, above, and level `glopper tool cross-sections --across y` slices at nose, cheek and eye: widen smoothly nose to cheek, judging bridge step by eye.
 
-Use `glopper tool fit-to-marks` and `glopper tool reference-overlay` with 15–20 face points (within 2 mm) and solid form lines—eye socket, slant, nose bridge—never eyebrows, hair or color.
+Use `glopper tool fit-to-marks` and `reference-overlay` with 15–20 face points (within 2 mm) and solid form lines—eye socket, slant, nose bridge—never eyebrows, hair or color.
 
-**Check:** Inspect the bare head each round before hair or clothes from front, side, below, turned and above, never only the picture's angle, plus any animal or creature head outline. Check age, sex or character, resting expression and lid daylight; watch brow ridge and eye slant for a scowl. Slice nostrils, ears, mouths and muzzles lengthwise with `glopper tool cross-sections`, as dark shading never proves depth. Never fail clay for missing eyebrows or color.
+**Check:** Each round, inspect bare clay before hair or clothes from front, side, below, turned and above (not just the photo's angle), plus any head outline, for age, sex, character, expression, lid daylight and brow scowl. Slice with `glopper tool cross-sections`: lengthwise (nostrils, ears, mouths, muzzles—darkness proves no depth) and the face level. Never fail missing eyebrows or color.
 
 ## Refinement
 
