@@ -294,7 +294,7 @@ def lit(seen, light):
     seen_of_it = 0.5 / np.maximum(to_lamp * np.sqrt(facing ** 2 * (1 - a) + a) + facing * np.sqrt(to_lamp ** 2 * (1 - a) + a), 1e-4)
     edge = mirrors + (1 - mirrors) * (1 - half[2]) ** 5
     direct = ((1 - edge) * body / np.pi + spot * seen_of_it * edge) * to_lamp * BRIGHT
-    # How much of the room a surface mirrors, in the short form by Brian Karis that phones use
+    # How much of the room a surface mirrors, in the short form that games on phones use
     x, y, z, w = (rough * c + d for c, d in ((-1, 1), (-0.0275, 0.0425), (-0.572, 1.04), (0.022, -0.04)))
     grazing = np.minimum(x * x, 2 ** (-9.28 * facing)) * x + y
     much = mirrors * (z - 1.04 * grazing) + w + 1.04 * grazing

@@ -48,9 +48,11 @@ each kind of change, in the pose where that change is largest (one spot per entr
   1. A layer comes through another in sight (such as a shirt through a coat), and how far.
   2. Hidden ends that show: a flat or open end covered at rest that shows in a pose, as a leg top from under a coat.
   3. Parts that come out through others: what lay under a part at rest sits in front in a pose, as a shin through a boot.
-  4. Lost contacts: touching or overlapping at rest, apart in a pose, as a floating button.
+  4. Lost contacts: touching or overlapping at rest, apart in a pose, as a floating button. Closed parts that almost touch
+     count too (gap under 1/1000 of the model).
   5. Parts that go wholly inside another, as a sinking button.
-  6. Overlaps that are new or deeper (bends and loose cloth do this on purpose).
+  6. Overlaps that are new or deeper (bends and loose cloth do this on purpose). Between solid parts, poses are ranked by
+     the share of the smaller part inside the other, not printed depth, so a shallow wide overlap can beat a deeper one.
   7. A layer comes through another out of sight.
   8. Cloth or limbs that only meet (such as a hand on a hip), to look at.
 Parts already crossing at rest are named with place and depth. An arm hanging very near a skirt at rest counts as a layer.
@@ -475,7 +477,7 @@ def closed_up(part):
 
 
 def through_each_other(count, shows, far):
-    return f"one layer comes through the other in {many(count, 'place')}{'' if shows else ', out of sight'}, up to {length(far, 2)}"
+    return f"one layer comes through the other in at least {many(count, 'place')}{'' if shows else ', out of sight'}, up to {length(far, 2)}"
 
 
 class Bodies:

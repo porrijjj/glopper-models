@@ -27,9 +27,9 @@ A contact that is right at rest can break in a pose. Give the tool the pose file
 1. **A layer comes through another:** a garment or skin underneath pokes through the layer above, like a shirt through a coat, and how far.
 2. **Hidden ends that show:** an end covered at rest that shows in a pose, like a leg top from under a coat.
 3. **Parts that come out through others:** what lay under a solid part at rest sits in front in a pose, like a shin through a boot, even when overlap depth stays the same.
-4. **Lost contacts:** touching or overlapping at rest, apart in a pose, like a floating button.
+4. **Lost contacts:** touching or overlapping at rest, apart in a pose, like a floating button. Closed parts that almost touch (such as under 1 mm on a 1 m model) count too.
 5. **Parts that vanish inside another:** like a button sinking into a coat.
-6. **Overlaps that are new or deeper:** bends and loose cloth often do this on purpose.
+6. **Overlaps that are new or deeper:** bends and loose cloth often do this on purpose. Between solid parts, the worst pose is the one with the largest share of the smaller part inside the other, not the deepest printed overlap—so a shallow wide overlap can be shown before a deeper narrow one.
 7. **A layer comes through another out of sight.**
 8. **Cloth or limbs that only meet:** like a hand resting on a hip, to look at.
 
