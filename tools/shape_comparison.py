@@ -55,7 +55,7 @@ from build_clay import numbers
 from camera import every_part, open_marks, places_of, read_point
 from cross_sections import COLORS
 from model import Unreadable, bounds
-from picture import INK, PAPER, QUIET, SMOOTH, TROUBLE, Camera, closeness, command, draw, font, in_rows, labels, on_paper, page, pen_over, run
+from picture import INK, PAPER, QUIET, SMOOTH, TROUBLE, Camera, closeness, command, draw, font, in_rows, labels, on_paper, page, pen_over, run, wrapped
 from reference_overlay import load
 
 TILT = 5       # degrees the camera of a picture can be off
@@ -399,28 +399,31 @@ def distances(views, others, marks, wide, several):
     for pair, here, there, clear, extra in comparisons(views, others, marks):
         low, high = min(t[0] for _, t in there), max(t[0] for _, t in there)
         like = round(low, 2) <= round(here[0], 2) <= round(high, 2)
-        verdict = (f"{clear} than {'every' if several else 'the'} picture" if clear else ("In the pictures' range" if several else "Near the picture") if like else
+        plural = "s" if len(there) > 1 else ""
+        verdict = (f"{clear} than {'every' if plural else 'the'} picture" if clear else ("In the pictures' range" if plural else "Near the picture") if like else
                    f"{'Longer' if here[0] > high else 'Shorter'}, {UNSURE}")
-        name, plural = " to ".join(pair), several
-        if extra:
-            name = "Also check " + name
-            if len(there) < len(others):
-                verdict = f"{clear} ({len(there)} of {len(others)} pictures marked)"
-                plural = "s" if len(there) > 1 else ""
+        name = ("Also check " if extra else "") + " to ".join(pair)
+        if len(there) < len(others):
+            verdict = f"{clear or verdict} ({len(there)} of {len(others)} pictures marked)"
         shares = f"model {here[0]:.0%}, picture{plural} {low:.0%}" + (f" to {high:.0%}" if f"{low:.0%}" != f"{high:.0%}" else "")
-        rows.append((name, f"{verdict}: {shares}", bool(clear), np.log(np.maximum([(low + high) / 2, *here, *np.ravel([t for _, t in there])], 1e-3)), [INK, *[c for c, _ in there]]))
+        words, kind = f"{verdict}: {shares}", font(15, name)
+        above = wrapped(name, kind, wide) if kind.getlength(name) + font(14).getlength(words) + 12 > wide else []
+        rows.append((above, name, words, bool(clear), np.log(np.maximum([(low + high) / 2, *here, *np.ravel([t for _, t in there])], 1e-3)), [INK, *[c for c, _ in there]]))
         said.append(f"{name}: {shares}. {verdict}.")
     if not rows:
         return None, []
     if any(UNSURE in line for line in said):
         said.append(f'"{UNSURE[0].upper()}{UNSURE[1:]}" means marks a little off or a camera {TILT}° off could explain it. A longer "base" helps most. After that, exact marks with a smaller "off" for the picture and the model.')
     tall, half = 58, wide / 2 - 20
-    sheet = Image.new("RGB", (wide, 34 + tall * len(rows)), PAPER)
+    sheet = Image.new("RGB", (wide, 34 + sum(tall + 20 * len(row[0]) for row in rows)), PAPER)
     pen, reach = ImageDraw.Draw(sheet), np.clip(1.05 * max(np.abs(at - at[0]).max() for *_, at, _ in rows), 0.1, 1)
     pen.text((wide / 2, 14), f"< shorter      {'middle of the pictures' if several else 'the picture'}      longer >", QUIET, font(13), "mm")
-    for i, (name, words, clear, at, paint) in enumerate(rows):
-        y = 34 + tall * i
-        pen.text((0, y + 14), name, INK, font(15, name), "ls")
+    y = 34
+    for above, name, words, clear, at, paint in rows:
+        for line in above or [name]:
+            pen.text((0, y + 14), line, INK, font(15, name), "ls")
+            if above:
+                y += 20
         pen.text((wide, y + 14), words, TROUBLE if clear else QUIET, font(14), "rs")
         pen.line([(20, y + 34), (wide - 20, y + 34)], "#d5d8da", 1)
         pen.line([(wide / 2, y + 22), (wide / 2, y + 46)], "#d5d8da", 1)
@@ -429,6 +432,7 @@ def distances(views, others, marks, wide, several):
             row = y + (40 if color == INK else 28)
             pen.line([(low, row), (high, row)], color, 2)
             pen.ellipse([x - 5, row - 5, x + 5, row + 5], color, PAPER)
+        y += tall
     return sheet, said
 
 
