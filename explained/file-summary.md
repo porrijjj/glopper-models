@@ -6,7 +6,7 @@ This tool gives the clay file a quick health summary before a review. It opens w
 
 - **Size and complexity:** overall width, height and depth, plus the triangles of each part and of each group of parts, and how many separate shapes a part has if it is more than one.
 - **Closed surfaces:** catches holes, flipped faces, faces folded flat onto themselves, inside-out shapes and surfaces passing through themselves.
-- **Shading normals:** flags stored normals (directions saved in the file that tell a game how light falls on the surface) in red when they do not fit the shape, and lists parts with no saved normals in neutral gray so you know they are shaded flat.
+- **Shading normals:** flags stored normals (directions saved in the file that tell a game how light falls on the surface) in red when they do not fit the shape, and lists parts with no saved normals in neutral gray so you know they are shaded flat. Up to three visible single points whose saved shading normal points at least 40 degrees away from the surface around them—while the points beside them are fine and the spot is big enough to see—are ringed in green. Such a point shows as a small dark or bright spot on a smooth surface (often a dark slit after thinning triangles, fixed by recomputing the stored normals on the finished mesh). Green rings are a hint and never fail the file, because shading is sometimes set that way on purpose; tiny spots and neighboring wrong directions can go unmarked.
 - **Plain clay:** flags painted color, photo textures, metallic finish, glow, transparency, multiple shades of gray, or one part shinier than another.
 
 ![A faulty summary lists surface leaks and the painted beak in red words, and rings each broken surface spot on the gray clay.](summary-faulty.png)
@@ -51,9 +51,11 @@ At least two visible sides of a piece must meet at a clear angle (60 to 120 degr
 
 ## Close-ups of marked places
 
-When a game mesh has marked sharp turns, missing clay or visible thin triangles, a row of close-ups appears right under the four main views—up to three spots, or two on a narrow sheet when the clay is included. It picks the worst visible spot of each kind first, then a second of each; openings and thin triangles hidden from every direction get no close-up, and when nothing is marked no row appears.
+When a game mesh has marked sharp turns, missing clay or visible thin triangles, a row of close-ups appears right under the four main views—up to three spots, or two on a narrow sheet when the clay is included. It picks the worst visible spot of each kind first, then a second of each; openings and thin triangles hidden from every direction get no close-up, and when none of these are marked that row does not appear.
 
-When the approved clay is given, each spot shows the clay beside the mesh from the same camera and in the same light (without the clay, only the mesh appears). Sharp turns and thin triangles are lit from the side so scratches show, while missing clay uses normal light. Each close-up is drawn at the scale of a 1080-line screen from 35 cm away and enlarged three times, so a long scratch or wide gap may show only in part, and a soft scratch can still look faint. Because this row shows only a few spots, still check the rest of the ringed and listed places (up to 20 of each kind) with the turnaround sheet.
+In that row, when the approved clay is given, each spot shows the clay beside the mesh from the same camera and in the same light (without the clay, only the mesh appears). Sharp turns and thin triangles are lit from the side so scratches show, while missing clay uses normal light. Each close-up is drawn at the scale of a 1080-line screen from 35 cm away and enlarged three times, so a long scratch or wide gap may show only in part, and a soft scratch can still look faint. Because this row shows only a few spots, still check the rest of the ringed and listed places (up to 20 of each kind) with the turnaround sheet.
+
+Up to three green-ringed shading spots appear in a row of close-ups of their own, lit from the side from a direction where nothing blocks the view, at the same 35 cm scale enlarged three times. These close-ups show only the model itself, even when the approved clay is given.
 
 ## What moves the model
 
