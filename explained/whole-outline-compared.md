@@ -2,7 +2,7 @@ A tailor who measures only the shoulders cannot say that the whole coat fits. It
 
 ## What the tool checks
 
-It takes the outline of the attached model from the front or back and from a side, then lays the outlines traced on the approved reference pictures over it using the points marked on both. Every gap without a traced line of its own is drawn in red on the saved sheet, and long gaps are named in the finding.
+It takes the outline of the attached model from the front or back and from a side, then lays the outlines traced on the approved reference pictures over it using the points marked on both. The sheet shows gaps without a reason in red and gaps with a reason in gray. The finding names long gaps.
 
 Several pictures from nearby angles count together, including from the opposite side. A different pose—or another individual of the same kind—is no fault, because the traced lines are bent to the marked points first.
 
@@ -16,10 +16,12 @@ Attach the marks file from Reference overlay as supporting material, along with 
 
 ## What no picture shows
 
-If part of the outline (up to a fifth of one side) or one side is missing from the pictures, say so in the marks file with the reason. If a side picture shows only one part (such as a head), that part is compared and the same side-level reason covers everything beyond the marked area; any gap inside the marked area still fails, and at least one side must be compared whole. Because the tool sees only marks and cannot judge whether a reason is true, the finding opens with anything left out—how much of which side, the reason, and which picture to open. On the sheet, unseen stretches appear in gray and a wholly unseen side is omitted.
+Compare at least one side with no more than a fifth left out. Only one side can rely on a whole-side reason. If no picture shows it straight on, trace what you can. The reason covers gaps even between marked points.
 
-- A stretch: `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` in the picture.
-- A whole side, or the rest of a side beyond a partial picture: `"unseen": {"side": "only the head is shown from the side"}` beside `"pictures"`.
+- For the front or back, put `"unseen": {"front": "All front and back views are at an angle."}` beside `"pictures"`. Use `"side"` for a side view. This also works when no picture shows that side at all.
+- For a hidden stretch, put `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` inside the picture. All such stretches on a side together may cover up to 20% of its outline.
+
+The finding gives the share left out, the maker's reason and which pictures to check. The sheet omits a side only if no line was accepted there.
 
 ## What the reviewer judges
 

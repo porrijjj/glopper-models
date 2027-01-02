@@ -22,6 +22,10 @@ the same way), though a lock standing out with no card can get one. At least two
 (60–120 degrees), so very thin pieces showing only front and back, tiny pieces, missing flat faces and slanted views can go
 unmarked; still inspect from the side, from below and into gaps between layers.
 
+Green rings and side-lit close-ups mark up to three points where stored shading turns away on a smooth surface,
+showing a dark slit (places to look at; recomputing normals after thinning fixes it). Tiny spots and neighboring
+wrong directions can go unmarked.
+
 When sharp turns, missing clay or visible thin triangles are marked, a row of up to three close-ups (two if narrow with
 --clay) appears below the four views at 35 cm scale, enlarged 3x—clay beside mesh with --clay, side-lit for turns and thin
 triangles, normal light for missing clay (no openings; soft scratches can stay faint and wide gaps may show only in part).
@@ -69,6 +73,7 @@ TURNED = 25      # degrees that the light on it turns away from both sides, and 
 LEAN = 25        # degrees. Every way to smooth or crease that we tried stays under 15
 CREASE = "#c25c00"
 ABSENT = "#bf2165"
+SHADING = "#007958"
 SAMPLES = 1024   # places to check on each clay part, fewer when there are many parts
 SHARP, BACK, SHOWS = 40, 120, 10  # degrees across a join, folded back, and enough change of light across the two faces
 SIGHTS = 20      # directions spread around the model
@@ -144,6 +149,38 @@ def misfits(part):
     np.maximum.at(most, place, lean(np.repeat(way, 3, 0)))
     past = (lean(normals) - most[place]).reshape(-1, 3)
     return points[faces[(past > LEAN).all(1) | (past > 90).any(1) | (normals == 0).all(2).any(1) & way.any(1)]]
+
+
+def isolated_shading(part):
+    """One stored direction out of place among neighbors that follow the surface.
+
+    One skinny face can turn nearly edge on, so judge the patch by area. At a
+    real crease the shading can follow just one face or split at the point.
+    """
+    if part.normals is None:
+        return []
+    points, faces = part.welded
+    cross, normals = facing(points, faces), part.normals[part.whole]
+    dot = np.einsum("ijk,ik->ij", normals, unit(cross))
+    # A near-tangent normal can point behind some of the faces.
+    away = dot < np.cos(np.radians(30))
+    count = np.bincount(faces.ravel(), minlength=len(points))
+    possible = (count >= 3) & (np.bincount(faces[away], minlength=len(points)) == count)
+    if not possible.any():
+        return []
+    row, corner = np.where(possible[faces])
+    at, first, which = np.unique(faces[row, corner], return_index=True, return_inverse=True)
+    patch = np.zeros((len(at), 3))
+    np.add.at(patch, which, cross[row])
+    way, shade = unit(patch), normals[row[first], corner[first]]
+    # Leave out patches smaller than a 3 mm square in the 35 cm close-up.
+    area = np.linalg.norm(patch, axis=1) / 2
+    found = (area >= 0.003 ** 2) & shade.any(1) & (turn(way, shade) >= 40)
+    same = (normals[row, corner] == shade[which]).all(1)
+    beside = normals[row[:, None], (corner[:, None] + [1, 2]) % 3]
+    smooth = (np.einsum("ijk,ik->ij", beside, way[which]) > np.cos(np.radians(10))).all(1)
+    found[which[~same | ~smooth]] = False
+    return [(area[i], part.title, points[at[i]], way[i], way[i] - shade[i]) for i in np.flatnonzero(found)]
 
 
 def paired(points, faces):
@@ -586,6 +623,23 @@ def thin_views(parts, triangles, beside):
             yield middle[i], clear[(clear @ aim).argmax()], beside[i] - normal[i], SHINES
 
 
+def shading_views(parts, spots):
+    """Try straight out, then nearby directions, taking the largest visible patches first."""
+    surface = Faces(np.concatenate([p.points[p.faces] for p in parts]))
+    step = 1e-7 * np.ptp(bounds(parts), 0).max()  # start just clear of the point itself
+    offsets = np.vstack([np.zeros(3), np.eye(3), -np.eye(3)])
+    shown = []
+    for area, name, point, way, light in spots:
+        views = unit(way + offsets)
+        views = views[views @ way > 0.55]
+        clear = views[clear_view(surface, point + step * views, views)]
+        if len(clear):
+            shown.append((area, name, point, clear[(clear @ way).argmax()], light))
+            if len(shown) == 3:
+                break
+    return shown
+
+
 def close_ups(parts, clay, creases, absent, thin, across):
     """One row. Start with the worst visible example of each kind, then take
     another of each in turn. Keep the same scale and light in each pair."""
@@ -596,6 +650,10 @@ def close_ups(parts, clay, creases, absent, thin, across):
     chosen = [group[i] for i in range(RINGED) for group in groups if i < len(group)][:count]
     if not chosen:
         return []
+    return [close_row(parts, clay, chosen, across)]
+
+
+def close_row(parts, clay, chosen, across):
     # Use the screen density at 35 cm, enlarging whole pixels just as in turnaround-sheet.
     pixels = min(96, (max(across, 700) // (len(chosen) * (2 if clay else 1)) - 14) // 3)
     size = (pixels, pixels)
@@ -605,12 +663,13 @@ def close_ups(parts, clay, creases, absent, thin, across):
         yaw, up = np.degrees([np.arctan2(view[0], view[2]), np.arcsin(np.clip(view[1], -1, 1))])
         camera = Camera(yaw, up, tuple(point), height)
         light = LIGHT if side is None else np.r_[unit((side @ camera.axes())[:2]), 0.4]
-        for model, caption in ((clay, "Clay"), (parts, f"Mesh  {place(point)}")):
+        label = "Shading" if color == SHADING else "Mesh"
+        for model, caption in ((clay, "Clay"), (parts, f"{label}  {place(point)}")):
             if model:
                 here = [p.within(camera, size) for p in model]
                 picture, = draw_each(here, camera, size, [(light, None)], hollows=color == CREASE)
                 row.append((on_paper(enlarged(picture, 3)), (caption, color)))
-    return [row]
+    return row
 
 
 def file_summary(args, parts):
@@ -706,6 +765,15 @@ def file_summary(args, parts):
     lines = by_group(parts, checked)
 
     rings = [(*spot, TROUBLE) for spot in spots]
+    candidates = sorted((spot for p in parts for spot in isolated_shading(p)), key=lambda spot: -spot[0])
+    shading = shading_views(parts, candidates) if candidates else []
+    if shading:
+        place = placed(parts)
+        where = listed(f"{name} near {place(point)} ({length(point[1] - low[1])} above the bottom)" for _, name, point, *_ in shading)
+        more = f" Showing {len(shading)} of {len(candidates):,}." if len(shading) < len(candidates) else ""
+        facts.append((f"Stored shading turns away on {where} where the surface is smooth.{more} "
+                      "Look for a dark slit; recompute stored normals on the finished mesh after thinning triangles.", SHADING))
+        rings += [(np.tile(point, (3, 1)), 0.6, SHADING) for _, _, point, *_ in shading]
     checks = []
     if selection:
         facts.append(selection)
@@ -787,6 +855,7 @@ def file_summary(args, parts):
         what = ["Red rings mark each fault."] * bool(spots) + [f"Blue rings mark {f'the {RINGED} widest openings' if len(holes) > RINGED else 'each opening'}."] * bool(holes)
         what += [f"Purple rings mark {f'the {RINGED} longest thin triangles' if sum(map(len, shine.values())) > RINGED else 'each thin triangle'}."] * bool(shine)
         what += [f"Orange rings mark {f'the {RINGED} sharpest turns' if total > RINGED else 'each sharp turn'}."] * bool(creases)
+        what += ["Green rings mark the points to check for dark slits."] * bool(shading)
         if pink and len(pink) < len(omissions):
             what.append("Pink rings mark the listed spots in these views where visible clay has no mesh.")
         elif pink:
@@ -797,6 +866,9 @@ def file_summary(args, parts):
     details = close_ups(parts, approved, creases, absent, thin, across)
     if details:
         facts.append("Close-ups center on selected spots at 35 cm scale, enlarged 3 times (side-lit for turns and thin triangles, normal light for missing clay).")
+    if shading:
+        details.append(close_row(parts, [], [(point, way, side, SHADING) for _, _, point, way, side in shading], across))
+        facts.append("Green captions show side-lit close-ups at 35 cm scale, enlarged 3 times.")
     rows = [tiles, *details, *([(columns(some, across), title)] for some, title in lists)]
     return page("File summary", facts, rows), words, not (spots or plain or missing or broken)
 

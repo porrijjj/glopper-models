@@ -83,12 +83,13 @@ Traced lines (compare outlines and inner forms):
   The validation whole-outline-compared reads this file too: attach it with --supporting along with every sheet or
   "model" file it names, marking the approved Reference pictures themselves (front or back, and a side). Give each
   picture 4 or more points on the clay—including tips of the shape—plus "angle": [yaw, elevation] when fewer than 8
-  points are marked, and its whole "outline" (optional on a transparent background). Put anything no picture shows under
-  "unseen": a stretch in a picture (up to 20% of one side), such as [{"from": "hip", "to": "knee", "why": "behind the
-  coat"}] between two of its points, or a side beside "pictures", such as {"side": "only the head shows from the side"}
-  (covers a wholly unseen side, or everything beyond the marked area of a partial side picture; gaps inside that area
-  still fail, and at least one side must be compared whole). The tool cannot verify a reason, so the finding opens with
-  what was left out and why for the reviewer to check against the picture.
+  points are marked, and its whole "outline" (optional on a transparent background). Compare at least one side with
+  no more than a fifth left out. All hidden stretches on a side together may cover up to 20% of its outline.
+  For a stretch, put "unseen": [{"from": "hip", "to": "knee", "why": "behind the coat"}] inside the picture.
+  Only one side can rely on a whole-side reason. If no picture shows it straight on, trace what you can and
+  put "unseen": {"front": "All front and back views are at an angle."} beside "pictures" (use "side" for a side view).
+  This covers gaps even between marks, or the whole side if no picture shows it. The finding gives the reviewer
+  the share left out, each reason and which pictures to check.
 
 Direction lines (find the angle without relying on the clay):
 
