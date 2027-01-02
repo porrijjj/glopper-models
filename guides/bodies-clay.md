@@ -14,9 +14,9 @@ Covers bodies, limbs, hands, paws and feet on people, animals and creatures acro
 
 Shape bare volume first, before clothes, hair or fur, in the neutral pose from [Bending: neutral pose and movement](bending-clay.md). Build volume, continuous curves and forms between landmarks (rib cage, paw tips) with smooth transitions and no section bands:
 
-- **Body and limbs:** match overall build, torso depth and limb lengths to the references. If you shape the body with your own script (rather than `glopper tool clay-from-shapes`), soften the joined trunk and limbs as one volume before adding the head, hands or paws, or each limb's top shows as a level line or ledge over the hips and shoulder blades—ending the limb lower or narrower only moves the line. Check for this ledge from the side, from behind and from behind above.
+- **Body and limbs:** match overall build, torso depth and limb lengths to the references. If you shape the body with your own script (rather than `glopper tool clay-from-shapes`), soften the joined trunk and limbs as one volume before adding the head, hands or paws, or a limb that ends near the skin can show as a level line or ledge over the hips and shoulder blades. Ending the limb lower or narrower moves that line but doesn't remove it. Look for it from the side, from behind and from behind above, and check the outline again after softening.
 - **Human hands:** shape a palm with a thumb pad and fanning fingers, never parallel tubes.
-- **Animal paws and feet:** shape the paw or foot, toes and pads. Copy the outline of each pad from a photo of the sole rather than using plain ovals (a main pad may be a rounded triangle with a lobed back edge).
+- **Animal paws and feet:** shape the paw or foot, toes and pads.
 
 For a realistic adult person, `glopper tool base-person` starts a neutral base; fit whole so the neck stays joined. For a realistic hand or animal, another licensed base is optional (note source and license with `--file-info`). Reshape the whole surface rather than copying only depth or outline, and keep no unshown traits.
 
