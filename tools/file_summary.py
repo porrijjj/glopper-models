@@ -22,8 +22,9 @@ the same way), though a lock standing out with no card can get one. At least two
 (60–120 degrees), so very thin pieces showing only front and back, tiny pieces, missing flat faces and slanted views can go
 unmarked; still inspect from the side, from below and into gaps between layers.
 
-Green rings and side-lit close-ups show up to three points where stored shading turns away from an otherwise smooth
-patch. Tiny patches and several wrong directions together can go unmarked.
+Green rings and side-lit close-ups mark up to three points where stored shading turns away on a smooth surface,
+showing a dark slit (places to look at; recomputing normals after thinning fixes it). Tiny spots and neighboring
+wrong directions can go unmarked.
 
 When sharp turns, missing clay or visible thin triangles are marked, a row of up to three close-ups (two if narrow with
 --clay) appears below the four views at 35 cm scale, enlarged 3x—clay beside mesh with --clay, side-lit for turns and thin
@@ -750,9 +751,9 @@ def file_summary(args, parts):
     if shading:
         place = placed(parts)
         where = listed(f"{name} near {place(point)} ({length(point[1] - low[1])} above the bottom)" for _, name, point, *_ in shading[:3])
-        more = f" Showing the three largest patches of {len(shading):,}." if len(shading) > 3 else ""
-        facts.append((f"Stored shading turns away from a smooth patch on {where}.{more} "
-                      "Look for a dark slit. After thinning the triangles, recompute the stored normals.", SHADING))
+        more = f" Showing the 3 largest of {len(shading):,}." if len(shading) > 3 else ""
+        facts.append((f"Stored shading turns away on {where} where the surface is smooth.{more} "
+                      "Look for a dark slit; recompute stored normals on the finished mesh after thinning triangles.", SHADING))
         rings += [(np.tile(point, (3, 1)), 0.6, SHADING) for _, _, point, *_ in shading[:3]]
     checks = []
     if selection:

@@ -440,7 +440,7 @@ def one_side(parts, side, pictures, rest=None):
     if lone.any():
         excused |= lone
         shown = list(dict.fromkeys(picture.name for picture, _ in used))
-        said.append((lone.mean(), side, f"gaps in {listed(shown, 4)}", rest, shown))
+        said.append((lone.mean(), side, f"left untraced in {listed(shown, 4)}", rest, shown))
     open_ = ~(fine | excused)
     gaps = sorted(((starts[k] + a, many, k) for k, loop in enumerate(loops) for a, many in stretches(~open_[starts[k]:starts[k + 1]])), key=lambda gap: -gap[1])
     long = [gap for gap in gaps if gap[1] > LONGEST * len(places)] or (gaps[:3] if open_.sum() > ALL * len(places) else [])
