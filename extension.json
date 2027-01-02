@@ -673,6 +673,18 @@
       "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/cloth_mesh.py"]
     },
     {
+      "id": "clay-eyelids",
+      "name": "Clay eyelids",
+      "use": "Fit rounded lids and a separate eyeball to plain clay. Mark both corners on the face and trace the opening in a picture. Start with smooth clay or replace an old eye.",
+      "types": ["static-mesh", "skeletal-mesh"],
+      "stages": ["blockout", "refine"],
+      "args": "MODEL.glb --marks EYES.json --out NEW.glb",
+      "files": [
+        { "path": "explained/clay-eyelids.md", "name": "How it works" }
+      ],
+      "run": ["uv", "run", "--project", "./tools", "--frozen", "--no-sync", "./tools/clay_eyelids.py"]
+    },
+    {
       "id": "clay-brush",
       "name": "Clay brush",
       "use": "Pushes, pulls, swells, sinks or smooths local spots, lays blended cloth folds and stitched seams or hems, and presses sharp creases or ridges along a path on plain clay while leaving the rest untouched. Use it to fix local faults or sculpt cloth folds, hems, seams, eyelid lines, wrinkles and sharp ridges without reshaping the whole model; for wrong proportions or crisp hard-surface panels, use Clay from shapes.",
