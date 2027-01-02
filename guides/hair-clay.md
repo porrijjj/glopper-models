@@ -1,6 +1,6 @@
 # Hair and fur: clay
 
-Covers hair, fur and manes across References, Blockout and Refinement. Short fur stays a smooth body until Materials; only hair, manes, tail tips and long tufts become cards or solid clumps. Realistic hair becomes cards (`--tags cards`, repeating any existing tags); stylized hair stays solid. Only short and tied human hair and a mane have been tried as cards; long loose hair, other fur and feathers may need other steps.
+Covers hair, fur and manes across References, Blockout and Refinement. Fur that only thickens a face or body is shaped as part of that surface, with no part of its own and no `cards` tag for it. Hair, manes, tail tips and long tufts that stand away from the skin get their own part: realistic ones become cards (`--tags cards`, repeating any existing tags); stylized hair stays solid. Only short and tied human hair and a mane have been tried as cards; long loose hair, other fur and feathers may need other steps.
 
 ## References
 
@@ -12,11 +12,11 @@ Covers hair, fur and manes across References, Blockout and Refinement. Short fur
 
 ## Blockout
 
-Shape the bare head or body first.
+Shape the head or body first, including fur that only thickens it: as a separate part, that fur leaves a hard edge around the face like a mask.
 
-### Cards (hair, fur or mane)
+### Cards (hair, mane or tufts)
 
-Shape only outer mass—outline, thickness and hairline—with no clumps or flow (`glopper tool hair-mass` with `"edge"` and `"outlines"` only). On short wavy hair, clay 5 mm off was hidden by the cards, but clay 1 cm too wide, or flat at the back of the head, showed in the finished hair. Register with Blockout only:
+Shape only outer mass—outline, thickness and hairline—without clumps or flow (`glopper tool hair-mass`, `"edge"` and `"outlines"` only). On short wavy hair, clay 5 mm off was hidden by the cards, but clay 1 cm too wide, or flat at the back of the head, showed in the finished hair. Register with Blockout only:
 
 ```
 glopper add-part NAME PART blockout

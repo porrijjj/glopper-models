@@ -203,12 +203,12 @@
         {
           "id": "hair-and-fur",
           "name": "Hair and fur",
-          "about": "Hair, fur or a mane shaped as its own mass, with clumps when it stays solid (not leaves, feathers or painted-on fur). Pair with Cards when that mass will be replaced by flat cards in Game mesh."
+          "about": "Hair, a mane or long tufts shaped as their own mass, with clumps when solid (not leaves, feathers, or fur that lies on the head or body and only thickens it). Pair with Cards if replaced by flat cards in Game mesh."
         },
         {
           "id": "cards",
           "name": "Cards",
-          "about": "Hair, fur, a mane or leaves that will become flat cards in Game mesh. In Blockout, shape the bare form first and then the solid outer volume the cards will fill: for hair, fur or a mane, only overall shape, thickness and hairline (no clumps, flow or Refinement); for leaves, shape clumps with gaps and refine their main groups. Hair or leaves that stay solid do not need this tag."
+          "about": "Hair, a mane, long tufts or leaves that stand away from skin and become flat cards in Game mesh (not fur that only thickens the head or body). In Blockout, shape the body first, then the outer volume cards will fill: for hair, manes or tufts, only overall shape, thickness and hairline (no clumps, flow or Refinement); for leaves, shape clumps with gaps and refine main groups. Solid hair or leaves need no tag."
         },
         {
           "id": "baked",

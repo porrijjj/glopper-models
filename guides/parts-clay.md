@@ -10,7 +10,7 @@ Covers splitting any asset—a clothed character, a machine or a building—into
 
 ## Blockout
 
-Register each part with `glopper add-part NAME PART blockout refine` (add `--inside OTHER` for an inner part approved first, or `blockout` only for card hair or fur; see [Hair and fur: clay](hair-clay.md)). Each part's Refinement waits for whole Blockout automatically.
+Register each part with `glopper add-part NAME PART blockout refine` (add `--inside OTHER` for an inner part approved first, or `blockout` only for hair, a mane or tufts becoming cards; see [Hair and fur: clay](hair-clay.md)). Each part's Refinement waits for whole Blockout automatically.
 
 - Put riding details (cuff, handle) in their moving part, let one part own each visible surface, and hide cut ends under another part.
 - Keep one source and export file per part, reusing names across round folders (`blockout-1/`, `blockout-2/`); `glopper tool join-parts --only` extracts parts from a joined file.
