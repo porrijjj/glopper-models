@@ -4,7 +4,7 @@ Think of pressing soft clay balls and rolls together until they melt into a toy,
 
 ## Soft blends for curves, hard shapes for crisp edges
 
-Shapes can melt smoothly into each other for organic forms like a belly, head or flipper, or stay crisp with flat faces and exact edges for stands, boxes or flat trim. Cut shapes carve real hollows and through-openings out of the clay, while separate parts stay apart and never melt together.
+Shapes can melt smoothly into each other for organic forms like a belly, head or flipper, or stay crisp with flat faces and exact edges for stands, boxes or flat trim. You can also stretch one smooth closed surface directly through points measured from pictures—useful for an organic form such as a head—as long as a straight line from its middle meets the surface only once (a long snout or folded form needs another shape). Cut shapes carve real hollows and through-openings out of the clay, while separate parts stay apart and never melt together.
 
 ![Soft shapes blend smoothly across the penguin, while a hard toy stand underneath keeps crisp edges and a clean cut hole.](clay-soft-and-hard.png)
 

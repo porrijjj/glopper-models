@@ -28,12 +28,13 @@ its own file. Each shape has a name and one of these:
             and z, however the limb bends, so moving a row never tilts it. The ends stick out by half a
             ball. A row that fits inside the ball before or after it changes nothing.
   ball      size, or [wide, tall, deep].
-  points    One smooth surface through [x, y, z] points all around [0, 0, 0], in any order. From there
-            every ray must meet the surface just once. For "half": true, give only x >= 0. The points
-            reflect across x = 0 before fitting, then the whole shape turns and moves. "smooth": true
-            softens bumps from uneven measurements. A miss over one grain stops the build unless
-            smoothing is on. Misses are measured from the center before joins and cuts, counting
-            points from 1.
+  points    One smooth closed surface through [x, y, z] points in any order, surrounding the shape's own
+            middle [0, 0, 0] (needs a "grain"). A straight line from that middle in any direction may meet
+            the surface only once, so a long snout or a folded shape needs another shape. "half": true
+            takes only points with x >= 0 and fits one symmetric surface (unlike "mirror", which adds a
+            separate second copy). "smooth": true evens out bumps from uneven measuring and may miss
+            points; without it, a miss over one grain stops the build. Misses are listed by point number
+            from 1 (measured from the middle before joins and cuts).
   box       size, or [wide, tall, deep]. "round" is the radius of its edges.
   outline   Three or more points in order around a flat shape, centered across "thick". "facing" says how
             it was traced: "front" (default) for [x, y], "left" for [z, y] or "top" for [x, z]. "round"
@@ -51,8 +52,9 @@ Any shape can also have:
             other.
   cut       true removes the shape from everything above it in the part.
 
-Limbs, balls and shapes from points are soft, and so is a box with "blend" above 0. They melt into soft shapes above
-them. Everything else is hard, with exact flat faces and crisp joins. Soft shapes have two more numbers:
+Limbs, balls and "points" shapes are soft (requiring a "grain"), as is a box with "blend" above 0. They melt into
+soft shapes above them. Everything else is hard, with exact flat faces and crisp joins. Soft shapes have two
+more numbers:
 
   blend     How wide the melted join is. Leave it out for a crease; below about 3 grains the join looks
             ragged. It also softens soft cuts, and cannot reach across a hard shape, so list soft

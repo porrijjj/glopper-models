@@ -559,7 +559,7 @@
     {
       "id": "clay-from-shapes",
       "name": "Clay from shapes",
-      "use": "Turns a short list of soft and hard shapes into a closed, plain clay model with separate parts. Use it as one way to shape a Blockout or cut crisp hard-surface details in Refinement by adjusting dimensions and re-running until the silhouette and volume match.",
+      "use": "Turns a short list of soft, measured-point and hard shapes into a closed, plain clay model with separate parts. Use it as one way to shape a Blockout or cut crisp hard-surface details in Refinement by adjusting dimensions and re-running until the silhouette and volume match.",
       "types": ["static-mesh", "skeletal-mesh"],
       "stages": ["blockout", "refine"],
       "args": "SOURCE.json --out MODEL.glb",
