@@ -25,8 +25,8 @@ MISPLACED = 0.08  # the marked points miss by more than this on average: they do
 LONGEST, ALL = 0.035, 0.10  # of the length of the outline: the longest stretch without a line, and all of them together
 EXCUSED = 0.2     # of the length of the outline: more than this cannot be called unseen
 NEARBY = 30       # degrees between two pictures that can share an outline
-ON_EDGE, MANY = 0.45, 30  # of a traced outline: less of it on edges of the picture is no tracing, once it is long enough for this many windows
-ONE_LINE, SOME = 0.2, 5  # the same for each line alone, once it is long enough for this many windows
+ON_EDGE, MANY = 0.45, 30  # share of a line on edges of the picture, once it is long enough for this many windows
+ONE_LINE, SOME = 0.2, 5  # the same for shorter lines
 STRAY = 0.2       # of the marked points of a picture: this many can lie beside the clay, such as one on the ground, and are left out
 FEWEST = 4        # marked points that place a picture
 ENOUGH = 8        # marked points that also tell which side it shows
@@ -249,17 +249,15 @@ def read_pictures(parts, asked):
     if not files and not unread:
         raise Unreadable("No marks file found. Attach the marks file with outlines traced on the approved reference pictures using --supporting.")
 
-    def source(name):
-        return f"{name}: " if len(files) + len(unread) > 1 else ""
-    faults = [source(name) + fault for name, fault in unread]
+    faults = [f"{name}: {fault}" for name, fault in unread]
     found, unseen = [], {}
     for name, path, marks, entries in files:
         unseen |= marks.get("unseen", {})
         for i, given in enumerate(entries, 1):
-            warnings, label = [], ""
+            warnings, label, source = [], "", f"{name}: Picture {i}: "
             try:
                 if not isinstance(given, dict) or not isinstance(given.get("file"), str):
-                    raise Unreadable(f'Picture {i} needs a "file" pointing to an approved Reference picture.')
+                    raise Unreadable('Give a "file" pointing to an approved Reference picture.')
                 file = given["file"]
                 if (picture := named(file, name, approved)) is None:
                     raise Unreadable(f"{file} is not among the approved Reference files. Mark the approved picture itself, not a copy or a crop.")
@@ -270,7 +268,7 @@ def read_pictures(parts, asked):
                         raise Unreadable(f"The outline for {picture.name} was marked on {file}. Attach that file too, with --supporting.")
                     return str(where)
                 given = {**given, "file": str(picture)}
-                one = checked_marks(path, {**marks, "pictures": [given]})
+                one = checked_marks(path, {**marks, "pictures": [given]}, label=label)
                 for key in ("model", "base"):
                     if isinstance(one.get(key), str):
                         one[key] = sheet(one[key])
@@ -279,27 +277,19 @@ def read_pictures(parts, asked):
                     given[key] = moved_to(given[key], sheet)
                 trace = read_picture(parts, path, one, given, sheet, warnings)
                 if trace:
-                    trace.source = source(name)
+                    trace.source = source
                     found.append(trace)
             except Unreadable as e:
                 warnings.append(f"{label}: {e}" if label and label not in str(e) else str(e))
-            faults.extend(source(name) + warning for warning in warnings)
+            faults.extend(source + warning for warning in warnings)
     return found, unseen, faults
 
 
-def lines_of(given, alpha, size, path, sheet, wrong):
-    """Read each numbered line separately. A transparent background supplies its own outline."""
+def lines_of(given, size, path, sheet, wrong):
+    """Read each numbered line separately."""
     outline = given.get("outline", [])
-    if outline == [] and alpha is not None and (alpha < 128).any():
-        solid = alpha >= 128
-        loops = [border(piece) for piece in pieces_of(solid, PIECE * solid.sum())] + [border(hole) for hole in pieces_of(~solid, PIECE * solid.sum()) if not (hole[0].any() or hole[-1].any() or hole[:, 0].any() or hole[:, -1].any())]
-        return [np.r_[loop, loop[:1]] for loop in loops], True
     name = Path(given["file"]).name
-    if outline == []:
-        if "outline" in given:
-            wrong.append(f"{name} has no outline to compare.")
-        return {}, False
-    if not isinstance(outline, list) or all(isinstance(p, list) and p and not isinstance(p[0], list) for p in outline):
+    if not isinstance(outline, list) or (outline and all(isinstance(p, list) and p and not isinstance(p[0], list) for p in outline)):
         outline = [outline]
     lines = {}
     for i, line in enumerate(outline, 1):
@@ -316,7 +306,7 @@ def lines_of(given, alpha, size, path, sheet, wrong):
             lines[i] = at
         except Unreadable as e:
             wrong.append(f"{name}: outline {i} {e}")
-    return lines, False
+    return lines
 
 
 def over_photo(colors, lines, tall=900):
@@ -346,30 +336,17 @@ def nearest(parts, places):
     return np.array(out)
 
 
-def followed(name, colors, lines, pixels):
-    """Check individual lines before judging how much of the tracing follows an edge."""
-    span = 1.2 * np.linalg.norm(np.ptp(np.concatenate([pixels, *lines.values()]), 0))
-    hits = {i: on_edges(colors, line, span) for i, line in lines.items()}
-    kept = {i: hit for i, hit in hits.items() if len(hit) < SOME or hit.mean() >= ONE_LINE}
-    wrong = [f"{name}: outline {i} follows no edge in the picture and was skipped; trace along the visible edge." for i in hits if i not in kept]
-    if kept:
-        every = np.concatenate(list(kept.values()))
-        if len(every) >= MANY and every.mean() < ON_EDGE:
-            for i, hit in kept.items():
-                if hit.mean() < ON_EDGE:
-                    wrong.append(f"{name}: only {hit.mean():.0%} of the traced outline follows an edge in the picture (outline {i}). Trace along the visible edge again.")
-            kept = {i: hit for i, hit in kept.items() if hit.mean() >= ON_EDGE}
-    return [lines[i] for i in kept], wrong
-
-
 def read_picture(parts, path, marks, given, sheet, wrong):
     """One picture, or None without an outline that can be used."""
     name = Path(given["file"]).name
     with upright(Path(given["file"])) as picture:
         alpha = np.asarray(picture.convert("RGBA"))[..., 3] if "A" in picture.getbands() or "transparency" in picture.info else None
         colors = np.asarray(picture.convert("RGB"), float)
-    lines, own = lines_of(given, alpha, colors.shape[1::-1], path, sheet, wrong)
-    if not lines:
+    traces = lines_of(given, colors.shape[1::-1], path, sheet, wrong)
+    transparent = alpha is not None and (alpha < 128).any()
+    if not traces and not transparent:
+        if given.get("outline") == []:
+            wrong.append(f"{name} has no outline to compare.")
         return None
     if len(given["points"]) < FEWEST:
         raise Unreadable(f"{name} needs {FEWEST} or more named points (including tips) to lay its outline on the model; add more points.")
@@ -393,9 +370,18 @@ def read_picture(parts, path, marks, given, sheet, wrong):
 
     def turned(at):
         return at * (-1, 1) + (colors.shape[1], 0) if given.get("mirror") else at
-    if not own:
-        lines, skipped = followed(name, colors, lines, turned(pixels))
-        wrong += skipped
+    lines = []
+    for i, line in traces.items():
+        span = 1.2 * np.linalg.norm(np.ptp(np.concatenate([turned(pixels), line]), 0))
+        hit = on_edges(colors, line, span)
+        if len(hit) >= SOME and hit.mean() < (ON_EDGE if len(hit) >= MANY else ONE_LINE):
+            wrong.append(f"{name}: outline {i} was skipped. Only {hit.mean():.0%} follows an edge in the picture. Trace along the visible edge.")
+        else:
+            lines.append(line)
+    if not lines and transparent:
+        solid = alpha >= 128
+        loops = [border(piece) for piece in pieces_of(solid, PIECE * solid.sum())] + [border(hole) for hole in pieces_of(~solid, PIECE * solid.sum()) if not (hole[0].any() or hole[-1].any() or hole[:, 0].any() or hole[:, -1].any())]
+        lines = [np.r_[loop, loop[:1]] for loop in loops]
     if not lines:
         return None
     drawing, lines = over_photo(colors, lines), [turned(line) for line in lines]
@@ -414,11 +400,11 @@ def read_picture(parts, path, marks, given, sheet, wrong):
 def groups(angles):
     """Maximal sets of views within NEARBY degrees of one another on both axes."""
     windows = {frozenset((a, b) for a, b in angles if x <= a <= x + NEARBY and y <= b <= y + NEARBY)
-               for x, _ in angles for _, y in angles}
+               for x in {a for a, _ in angles} for y in {b for _, b in angles}}
     return sorted(sorted(group) for group in windows if group and not any(group < other for other in windows))
 
 
-def placed(parts, picture, camera):
+def placed(picture, camera):
     """Where the points of a picture lie in this view, the picture laid there without bending it, and how far each point misses in shares of their span."""
     onto = camera.project(np.array(list(picture.points.values())), (ACROSS, ACROSS))[:, :2]
     lay, scale = fitted(picture.pixels, onto)
@@ -433,7 +419,7 @@ def one_side(parts, side, pictures, rest, faults):
         if angle not in views:
             views[angle] = outline_from(parts, *angle)
         camera, _, loops = views[angle]
-        size, miss = np.linalg.norm(np.ptp(np.concatenate(loops), 0)), placed(parts, picture, camera)[3]
+        size, miss = np.linalg.norm(np.ptp(np.concatenate(loops), 0)), placed(picture, camera)[3]
         if miss.mean() > MISPLACED * size:
             faults.append(f"{picture.source}{picture.name} cannot be laid over the model: its marked points miss their places on the clay by too much ({list(picture.points)[miss.argmax()]} is furthest). Check the points, angle, mirror setting or the model's shape (this check only places the outline and does not judge likeness).")
         else:
@@ -441,13 +427,14 @@ def one_side(parts, side, pictures, rest, faults):
     if not good:
         return None
     angles = list(dict.fromkeys((p.yaw, p.elevation) for p in good))
-    best = None
-    for group in groups(angles):
+    best, cache = None, {}
+    for group, angle in ((g, a) for g in groups(angles) for a in g):
         some = [p for p in good if (p.yaw, p.elevation) in group]
-        for angle in group:
-            result = compare_view(parts, side, some, rest, views[angle])
-            if best is None or result[0] < best[0]:
-                best, chosen, angles_used = result, some, group
+        result = compare_view(side, some, rest, views[angle], cache)
+        if best is None or result[0] < best[0]:
+            best, chosen, angles_used = result, some, group
+            if result[0] == (False, False, -1):  # every point covered
+                break
     (_, leaned, _), wrong, warnings, said, drawing = best
     faults.extend(warnings)
     for p in good:
@@ -456,23 +443,26 @@ def one_side(parts, side, pictures, rest, faults):
     return wrong, said, chosen, drawn(*drawing), leaned
 
 
-def compare_view(parts, side, pictures, rest, view):
+def compare_view(side, pictures, rest, view, cache):
     """Compare one group at one of its angles. Prefer a pass without a whole-side reason, then the most coverage."""
     camera, solid, loops = view
     wrong, faults, laid, names, spots = [], [], [], [], []
     places = np.concatenate(loops)
-    size, used = np.linalg.norm(np.ptp(places, 0)), []
+    size, used, fine = np.linalg.norm(np.ptp(places, 0)), [], np.zeros(len(places), bool)
     for picture in pictures:
-        onto, lay, scale, _ = placed(parts, picture, camera)
-        bend = bent(lay(picture.pixels), onto, size)
-        laid += [bend(lay(even(line, max(int(np.linalg.norm(np.diff(line, axis=0), axis=1).sum() * scale / 2), 3)))) for line in picture.lines]
+        key = id(camera), id(picture)
+        if key not in cache:
+            onto, lay, scale, _ = placed(picture, camera)
+            bend = bent(lay(picture.pixels), onto, size)
+            lines = [bend(lay(even(line, max(int(np.linalg.norm(np.diff(line, axis=0), axis=1).sum() * scale / 2), 3)))) for line in picture.lines]
+            cache[key] = onto, lines, np.logical_or.reduce([beside(loops, [line], BESIDE * size) for line in lines])
+        onto, lines, covered = cache[key]
+        fine |= covered
+        laid += lines
         used.append((picture, len(names)))
         names += picture.points
         spots += [*onto]
-    fine = np.zeros(len(places), bool)
-    for line in laid:
-        fine |= beside(loops, [line], BESIDE * size)
-    said, excused, starts = [], np.zeros(len(places), bool), np.cumsum([0, *(len(loop) for loop in loops)])
+    claims, said, excused, starts = [], [], np.zeros(len(places), bool), np.cumsum([0, *(len(loop) for loop in loops)])
     for picture, first in used:
         for one in picture.unseen:
             if not {one["from"], one["to"]} <= set(picture.points):
@@ -487,20 +477,23 @@ def compare_view(parts, side, pictures, rest, view):
             begin, many = (a, ahead) if ahead <= count / 2 else (b, count - ahead)
             stretch = np.zeros(len(places), bool)
             stretch[starts[loop] + (begin - starts[loop] + np.arange(many + 1)) % count] = True
-            if (alone := stretch & ~fine & ~excused).any():
-                said.append((alone.mean(), side, f"{one['from']} to {one['to']} in {picture.name}", one["why"], [picture.name]))
+            claims.append((stretch & ~fine, picture, f"{one['from']} to {one['to']} in {picture.name}", one["why"]))
+    for stretch, picture, where, why in sorted(claims, key=lambda claim: -claim[0].sum()):
+        share = (stretch & ~excused).mean()
+        if (stretch | excused).mean() > EXCUSED:
+            faults.append(f"{picture.source}{where} ({share:.1%}) was not counted. It would exceed the {EXCUSED:.0%} limit for unseen stretches on this side (maker's reason: {why}).")
+        elif share:
+            said.append((share, side, where, why, [picture.name]))
             excused |= stretch
-    beyond = "" if rest else f'; if no picture shows the rest of this side, explain why under "unseen": {{"{side}": "..."}} beside "pictures"'
-    if (excused & ~fine).mean() > EXCUSED:
-        wrong.append(f"{(excused & ~fine).mean():.0%} of the outline from {SIDES[side]} is marked unseen (limit {EXCUSED:.0%}). Add an approved picture that shows more of it and trace its outline{beyond}.")
-    lone = ~(fine | excused) if rest else np.zeros(len(places), bool)
-    if lone.any():
-        excused |= lone
-        shown = list(dict.fromkeys(picture.name for picture, _ in used))
-        said.append((lone.mean(), side, f"in {listed(shown, 4)}", rest, shown))
     open_ = ~(fine | excused)
     gaps = sorted(((starts[k] + a, many, k) for k, loop in enumerate(loops) for a, many in stretches(~open_[starts[k]:starts[k + 1]])), key=lambda gap: -gap[1])
     long = [gap for gap in gaps if gap[1] > LONGEST * len(places)] or (gaps[:3] if open_.sum() > ALL * len(places) else [])
+    leaned = bool(rest and long)
+    if leaned:
+        shown = list(dict.fromkeys(picture.name for picture in pictures))
+        said.append((open_.mean(), side, f"in {listed(shown, 4)}", rest, shown))
+        excused |= open_
+        long = []
 
     def called(k, at):
         return names[np.linalg.norm(np.array(spots) - loops[k][at % len(loops[k])], axis=1).argmin()]
@@ -510,8 +503,9 @@ def compare_view(parts, side, pictures, rest, view):
         way = f"from {words[0]} to {words[-1]}" + f", past {listed(words[1:-1])}" * (len(words) > 2) if len(words) > 1 else f"near {words[0]}"
         wrong.append(f"Not compared from {SIDES[side]}: {way} ({many / len(places):.0%} of the outline).")
     if long:
-        wrong.append('Trace it, or mark it under "unseen" with a reason if no picture shows it; if already traced, mark points there too so the line lands on the clay' + beyond + ".")
-    return (bool(wrong), lone.any(), -fine.mean()), wrong, faults, said, (solid, loops, fine, excused, laid)
+        wrong.append('Trace it, or mark it under "unseen" with a reason if no picture shows it; if already traced, mark points there too so the line lands on the clay' +
+                     f'; if no picture shows the rest of this side, explain why under "unseen": {{"{side}": "..."}} beside "pictures".')
+    return (bool(wrong), leaned, -fine.mean()), wrong, faults, said, (solid, loops, fine, excused, laid)
 
 
 def drawn(solid, loops, fine, excused, laid, zoom=1.5):

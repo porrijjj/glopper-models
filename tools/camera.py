@@ -35,7 +35,7 @@ def open_marks(path, twice=False, bare=False):
     return checked_marks(path, opened(path), twice, bare)
 
 
-def checked_marks(path, marks, twice=False, bare=False):
+def checked_marks(path, marks, twice=False, bare=False, label=None):
     """Check the whole file, or just the pictures passed in by the outline check."""
     if bare := bare and isinstance(marks, dict) and "pictures" not in marks:
         if not isinstance(marks.setdefault("points", {}), dict):
@@ -52,6 +52,8 @@ def checked_marks(path, marks, twice=False, bare=False):
     files = set()
     for i, given in enumerate([] if bare else marks["pictures"], 1):
         if not isinstance(given, dict) or not isinstance(given.get("file"), str) or not ("points" in given or "directions" in given) or not isinstance(given.setdefault("points", {}), dict):
+            if label:
+                raise Unreadable(f'{label} needs its "points" or "directions".')
             raise Unreadable(f'Picture {i} needs a "file" name and its "points" or "directions".')
         name, file = Path(given["file"]).name, (path.parent / given["file"]).resolve()
         known(name, given, ["file", "angle", "points", "directions", "outline", "mirror", "off", "lines", "trust", "unseen"])
