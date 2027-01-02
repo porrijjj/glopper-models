@@ -43,8 +43,8 @@ surfaces instead, with outline-only cuts.
 
 With --posed POSE.glb ... or FOLDER (such as glopper tool poses --stills FOLDER; rest.glb is skipped), the tool compares
 the rest model with still poses whose parts keep the same names. Pass the whole model (or parts closing openings like cuffs
-and waist), since visibility depends on the parts passed. Only what changes between two parts is listed, each pair once in
-its worst pose (one spot per pair, a visible spot before a deeper hidden one):
+and waist), since visibility depends on the parts passed. Only what changes between two parts is listed, once per pair for
+each kind of change, in the pose where that change is largest (one spot per entry, a visible spot before a deeper hidden one):
   1. A layer comes through another in sight (such as a shirt through a coat), and how far.
   2. Hidden ends that show: a flat or open end covered at rest that shows in a pose, as a leg top from under a coat.
   3. Parts that come out through others: what lay under a part at rest sits in front in a pose, as a shin through a boot.
@@ -1013,7 +1013,7 @@ def across_poses(args, parts):
             (5, "layer comes through another out of sight", "layers come through others out of sight"), (6, "place where cloth or limbs meet, to look at", "places where cloth or limbs meet, to look at")]
     facts = [f"{listed(labels)} compared with the model at rest.",
              (", ".join(f"{count[kind]} {one if count[kind] == 1 else more}" for kind, one, more in says if count[kind]) or "No contact is lost, new or deeper, and no hidden end shows") + ".",
-             f"Changes under {length(least, 2)} are left out. Joints and loose parts change on purpose, so weigh each one by how it should move.", *about]
+             f"Overlaps and breakthroughs under {length(least, 2)} are left out; a contact counts as lost once its gap reaches {length(least, 2)}. Joints and loose parts change on purpose, so weigh each one by how it should move.", *about]
     for what in ("Not measured", "Only gaps and overlaps compared"):
         some = {}
         for (which, n), where in lost_track.items():

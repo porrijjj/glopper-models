@@ -45,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
-from model import Unreadable, bounds, facing, joined, listed, on_face, read, spread, unit
+from model import Unreadable, bounds, facing, joined, listed, named, on_face, read, spread, unit
 from nearest import TOGETHER, Faces
 from picture import (INK, LENS, LIGHT, QUIET, SCREEN, TROUBLE, Camera, closeness, columns, command, draw,
                      draw_each, enlarged, frame, length, mark, on_paper, page, run)
@@ -386,7 +386,7 @@ def clay_spots(part, count):
     return np.einsum("ij,ijk->ik", share, part.points[part.faces[face]]), face
 
 
-def missing_clay(parts, clay, reference, sizes, compared):
+def missing_clay(parts, clay, reference, sizes, compared, omitted=()):
     """Find exposed sides of a volume that the mesh leaves out. A distance alone would find
     the back of every sheet of cloth, relief left to the bake and ends cut off under other parts."""
     if not compared:
@@ -414,6 +414,13 @@ def missing_clay(parts, clay, reference, sizes, compared):
             return []
         start = spots[rows] + 1e-7 * size[rows, None] * out[rows]
         rows = rows[clear_view(surface, start, out[rows])]
+    if omitted and len(rows):
+        # One piece of clay can span several mesh parts. Leave out only samples
+        # already covered on the same side, not a gap beside an omitted neighbor.
+        other = Faces(np.concatenate([p.points[p.faces] for p in omitted]))
+        close, face = other.nearest(spots[rows])
+        covered = np.linalg.norm(close - spots[rows], axis=1) <= SHORT * size[rows]
+        rows = rows[~(covered & ((out[rows] * other.way[face]).sum(1) > 0.95))]
     places = []
     for part in np.unique(source[rows]):
         here = rows[source[rows] == part]
@@ -613,12 +620,27 @@ def file_summary(args, parts):
         raise Unreadable("--clay needs --stage mesh.")
     cameras, size = frame(parts, VIEWS, 420)
     low, high = bounds(parts)
-    approved, creases, absent = [], [], []
+    approved, creases, absent, omitted = [], [], [], []
+    selection = None
     if clay:
         approved = read(clay)
+        if only := getattr(args, "only", None):
+            # As in Turnaround sheet, a name can select a group in either file.
+            # A bad name need not prevent the rest of the mesh checks.
+            try:
+                approved = [approved[i] for i in named(only, approved)]
+            except Unreadable as error:
+                approved = []
+                selection = (f"--clay: {error} Choose a name that exists in both files, or leave out --only.", LOOK)
+            else:
+                selection = (f"Clay parts selected by --only: {listed(p.title for p in approved)}. "
+                             "If the clay and mesh are split differently, compare the whole model without --only.", QUIET)
+                picked = {id(p) for p in parts}
+                omitted = [p for p in parts[0].file.model if id(p) not in picked]
+    if approved:
         reference = Faces(np.concatenate([p.points[p.faces] for p in approved]))
         compared, skipped, gap, sizes = on_clay(parts, reference)
-        absent = missing_clay(parts, approved, reference, sizes, compared)
+        absent = missing_clay(parts, approved, reference, sizes, compared, omitted)
         creases = new_creases(parts, approved, (high - low).max(), compared, reference)
         del reference
     total, creases = len(creases), creases[:RINGED]
@@ -685,7 +707,9 @@ def file_summary(args, parts):
 
     rings = [(*spot, TROUBLE) for spot in spots]
     checks = []
-    if clay:
+    if selection:
+        facts.append(selection)
+    if approved:
         if skipped:
             facts.append((f"Not compared with the clay (no clay lies there): {listed(skipped)}. "
                           "Check that --clay is the right file in the same pose and place, unless the part has no clay.", LOOK))
@@ -707,7 +731,11 @@ def file_summary(args, parts):
             height = 6 * np.linalg.norm(points - center, axis=1).max()
             checks.append((f"{name}, {angle:.0f} degrees. --around {place(center)} {height:.3g}", CREASE))
             rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, CREASE))
-    omissions = []
+
+    def in_frame(projected):
+        return ((projected[:, :2] >= 0) & (projected[:, :2] < size)).all(1)
+
+    omissions, pink = [], []
     if absent:
         place = placed(parts)
         note = "Visible clay with no mesh there (not faults by themselves)."
@@ -718,7 +746,13 @@ def file_summary(args, parts):
             center = (points.min(0) + points.max(0)) / 2
             height = 6 * np.linalg.norm(points - center, axis=1).max()
             yaw, up = np.degrees([np.arctan2(direction[0], direction[2]), np.arcsin(np.clip(direction[1], -1, 1))])
-            omissions.append((f"{name}, clay {length(distance)} from nearest mesh. --around {place(center)} {height:.3g} --angle {yaw:.1f} {up:.1f}", ABSENT))
+            # Keep the mesh large enough to read even when the clay is far outside it.
+            outside = ""
+            if any(in_frame(camera.project(points, size)).any() for camera in cameras):
+                pink.append((np.repeat(points, 3, 0), 0.6, ABSENT))
+            else:
+                outside = " Outside all four views."
+            omissions.append((f"{name}, clay {length(distance)} from nearest mesh.{outside} --around {place(center)} {height:.3g} --angle {yaw:.1f} {up:.1f}", ABSENT))
     for edges, _ in sorted(holes, key=lambda one: -one[1])[:RINGED]:
         rings.append((np.concatenate([edges, edges.mean(1, keepdims=True)], 1).reshape(-1, 3), 0.6, LOOK))
     thin = []
@@ -733,7 +767,7 @@ def file_summary(args, parts):
                     break
         rings += [(*spot, SHINES) for spot in faults({THIN: worst}, (high - low).max() / 50)]
     # A missing piece often lies in an opening. Draw it over the opening's ring.
-    rings += [(np.repeat(points, 3, 0), 0.6, ABSENT) for _, _, points, *_ in absent[:RINGED]]
+    rings += pink
     tiles = []
     for camera in cameras:
         tile = on_paper(draw(parts, camera, size))
@@ -741,7 +775,7 @@ def file_summary(args, parts):
         for spot, least, color in rings:
             spot = camera.project(spot, size)
             across, down, close = (spot[2::3] * [1, 1, size[1] / camera.height]).T
-            inside = (across >= 0) & (across < size[0]) & (down >= 0) & (down < size[1])
+            inside = in_frame(spot[2::3])
             if not inside.any():
                 continue
             seen = close[inside] > near[down[inside].astype(int), across[inside].astype(int)] - 1
@@ -753,7 +787,10 @@ def file_summary(args, parts):
         what = ["Red rings mark each fault."] * bool(spots) + [f"Blue rings mark {f'the {RINGED} widest openings' if len(holes) > RINGED else 'each opening'}."] * bool(holes)
         what += [f"Purple rings mark {f'the {RINGED} longest thin triangles' if sum(map(len, shine.values())) > RINGED else 'each thin triangle'}."] * bool(shine)
         what += [f"Orange rings mark {f'the {RINGED} sharpest turns' if total > RINGED else 'each sharp turn'}."] * bool(creases)
-        what += [f"Pink rings mark {f'the {RINGED} farthest spots' if len(absent) > RINGED else 'each spot'} where visible clay has no mesh."] * bool(absent)
+        if pink and len(pink) < len(omissions):
+            what.append("Pink rings mark the listed spots in these views where visible clay has no mesh.")
+        elif pink:
+            what.append(f"Pink rings mark {f'the {RINGED} farthest spots' if len(absent) > RINGED else 'each spot'} where visible clay has no mesh.")
         facts.append(f"{' '.join(what)} A dashed ring means it is partly or fully hidden.")
     across = sum(tile.width + 14 for tile, _ in tiles) - 14
     lists = [(checks, "Sharp turns")] * bool(checks) + [(omissions, "Missing from mesh")] * bool(omissions) + [(about, "Materials")] * bool(about) + [(lines, f"Parts. {more}")]

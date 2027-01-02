@@ -22,7 +22,7 @@ Think of holding a magnifying glass up to the tightest spot where two parts meet
 
 ## What changes when the model moves
 
-A contact that is right at rest can break in a pose. Give the tool the pose files—or a folder of them (it skips the rest model by itself)—and pass the whole model, or at least the parts that close openings like cuffs and waist, since visibility depends on the parts passed. It compares each pose with the rest model and lists only what changed, each pair once in its worst pose (showing a visible spot before a deeper hidden one):
+A contact that is right at rest can break in a pose. Give the tool the pose files—or a folder of them (it skips the rest model by itself)—and pass the whole model, or at least the parts that close openings like cuffs and waist, since visibility depends on the parts passed. It compares each pose with the rest model and lists only what changed, once per pair for each kind of change, in the pose where that change is largest (showing a visible spot before a deeper hidden one):
 
 1. **A layer comes through another:** a garment or skin underneath pokes through the layer above, like a shirt through a coat, and how far.
 2. **Hidden ends that show:** an end covered at rest that shows in a pose, like a leg top from under a coat.
@@ -35,7 +35,7 @@ A contact that is right at rest can break in a pose. Give the tool the pose file
 
 ![A leg end that shows below a coat, a shin that comes out through a boot, a button that floats off the coat and one that sinks into it, each drawn and cut open at rest and in the pose.](contacts-poses.png)
 
-Each change is drawn at rest and in its worst pose, from the same side and cut at the same place, and parts already crossing at rest are named with place and depth. Parts moving together and changes under a thousandth of the model are skipped. The tool gives no verdict: a sleeve should slide into a coat, and a button should not.
+Each change is drawn at rest and in its worst pose, from the same side and cut at the same place, and parts already crossing at rest are named with place and depth. Parts moving together are skipped, as are overlaps and breakthroughs under a thousandth of the model; a contact counts as lost once its gap reaches that limit. The tool gives no verdict: a sleeve should slide into a coat, and a button should not.
 
 Layer checks, hidden ends and parts coming out need the same triangles as at rest (point order does not matter; if triangles differ, the page says so). Small openings get a flat lid for solid measuring; open or broken parts (up to 200), parts passing through an opening (an arm through a cuff) and parts inside an open-ended tube are compared as surfaces instead, with outline-only cuts. An arm hanging very near a skirt at rest counts as a layer, and a rounded end that comes out is not found, so look at poses from low angles too.
 

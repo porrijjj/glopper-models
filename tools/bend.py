@@ -1,13 +1,14 @@
 """Bends a model that has no skeleton yet, by joints that somebody places in the poses file. Only a test of the mesh: Rigging builds the real skeleton.
 
-Joints share the same measurements for mesh and clay. Where limbs lie close together, their surfaces tell which
-one a point belongs to. Cloth that spans both still bends with both.
+Clay follows the visible mesh and supplies missing measurements across gaps. Where limbs lie close together,
+their surfaces tell which one a point belongs to. Cloth that spans both still bends with both.
 """
 import shutil
 import tempfile
 import weakref
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
@@ -17,6 +18,7 @@ from model import File, Unreadable, facing, joined, listed, named, unit
 from nearest import Faces
 from picture import THREADS, length
 from rig import Joint, Pose, Rig
+from surface import EXACT
 
 SOFT = 1.3    # how far to each side of a joint the bend reaches, in times the thickness of what bends there
 EVEN = 1.0    # how far around a point its share is evened out, in the same measure
@@ -45,6 +47,20 @@ def spun(ways, axis, degrees):
     """Each of these turned by its own angle around one axis."""
     turn = np.radians(degrees)[:, None]
     return ways * np.cos(turn) + np.cross(axis, ways) * np.sin(turn) + axis * (ways @ axis)[:, None] * (1 - np.cos(turn))
+
+
+def neighbors(x, f):
+    """Mean value weights around each vertex, normalized to sum to one."""
+    a, b, c = f.T
+    a, b, c = np.r_[a, b, c], np.r_[b, c, a], np.r_[c, a, b]
+    u, v = unit(x[b] - x[a]), unit(x[c] - x[a])
+    tangent = np.linalg.norm(u - v, axis=1) / np.maximum(np.linalg.norm(u + v, axis=1), 1e-6)
+    a, b = np.r_[a, a], np.r_[b, c]
+    length = np.linalg.norm(x[a] - x[b], axis=1)
+    weight = np.r_[tangent, tangent] / length
+    total = np.bincount(a, weight, len(x))
+    weight /= np.maximum(total[a], 1e-300)
+    return a, b, length, weight, total
 
 
 class Bones:
@@ -237,15 +253,7 @@ class Bones:
         if not len(f):
             return
         x = points[mask]
-        a, b, c = f.T
-        a, b, c = np.r_[a, b, c], np.r_[b, c, a], np.r_[c, a, b]
-        u, v = unit(x[b] - x[a]), unit(x[c] - x[a])
-        tangent = np.linalg.norm(u - v, axis=1) / np.maximum(np.linalg.norm(u + v, axis=1), 1e-6)
-        a, b = np.r_[a, a], np.r_[b, c]
-        length = np.linalg.norm(x[a] - x[b], axis=1)
-        weight = np.r_[tangent, tangent] / length
-        total = np.bincount(a, weight, len(x))
-        weight /= np.maximum(total[a], 1e-300)
+        a, b, length, weight, total = neighbors(x, f)
         along = eased(end - d[mask]) * (total > 0)
         from_surface[mask] |= along > 0
         # In a random walk the distance covered grows as the square root of the number of steps.
@@ -434,37 +442,115 @@ def clay_pieces(clay):
     return joined(len(group), group[f[pairs // 3, 0]])[group]
 
 
-def nearest_parts(points, group, parts, source):
-    """Within a small fraction of a piece's size, prefer the surface the whole piece
-    lies closest to. Farther away a single piece may span several different parts."""
-    low, high = np.full((group.max() + 1, 3), np.inf), np.full((group.max() + 1, 3), -np.inf)
-    np.minimum.at(low, group, points)
-    np.maximum.at(high, group, points)
-    close = 0.02 * np.linalg.norm(high - low, axis=1)[group]
-    rows = np.arange(len(points))
-    if source is not None:
-        near, faces = Faces(source.points[source.faces]).nearest(points)
-        gap = np.linalg.norm(near - points, axis=1)
-        fits = np.bincount(group, gap)[group] <= close * np.bincount(group)[group]
-        if fits.any():
-            yield source, rows[fits], near[fits], faces[fits]
-        if fits.all():
-            return
-        rows, points, group, close = rows[~fits], points[~fits], group[~fits], close[~fits]
-    owner, face = np.empty(len(points), int), np.empty(len(points), int)
-    near = np.empty_like(points)
-    best, fit = np.full(len(points), np.inf), np.full(len(points), np.inf)
-    for i, p in enumerate(parts):
-        there, faces = Faces(p.points[p.faces]).nearest(points)
-        gap = np.linalg.norm(there - points, axis=1)
-        total = np.bincount(group, gap)[group]
-        away = np.maximum(gap, close)
-        take = (away < best) | ((away == best) & (total < fit))
-        best[take], fit[take] = away[take], total[take]
-        owner[take], face[take], near[take] = i, faces[take], there[take]
-    for i in np.unique(owner):
-        some = np.flatnonzero(owner == i)
-        yield parts[i], rows[some], near[some], face[some]
+def area_samples(surface):
+    # Sample uniformly in area. A dense detail should not outweigh the rest of the surface.
+    a, b, c = surface.corners.transpose(1, 0, 2)
+    area = np.cumsum(np.linalg.norm(np.cross(b - a, c - a), axis=1))
+    count = min(LOOKS, len(area))
+    return np.searchsorted(area, area[-1] * (np.arange(count) + 0.5) / count)
+
+
+def support(clay, group, mesh, source):
+    """A mesh part drawn on the clay should project onto it and back to
+    itself over most of its area. A mere contact does not do that."""
+    low, high = clay.points.min(0), clay.points.max(0)
+    skin = None
+    matches = {}
+    # Check the named layer last. Without any other candidates the piece
+    # cannot span several parts, so it needs no second search.
+    for part, surface, lo, hi in sorted(mesh.skin, key=lambda item: item[0] is source):
+        if part is source and not matches:
+            break
+        if (low > hi).any() or (high < lo).any():
+            continue
+        rows = area_samples(surface)
+        at = surface.middle[rows]
+        # Skip a part if most sampled triangles cannot reach the clay box.
+        outside = np.maximum(0, np.maximum(low - at, at - high))
+        if (np.linalg.norm(outside, axis=1) > surface.reach[rows]).sum() * 2 >= len(rows):
+            continue
+        if skin is None:
+            skin = Faces(clay.points[clay.faces])
+        there, faces = skin.nearest(at)
+        same = np.einsum("ij,ij->i", surface.way[rows], skin.way[faces]) > 0
+        if same.sum() * 2 <= len(rows):
+            continue
+        skin_mesh, nodes = mesh.all_skin
+        back, which = skin_mesh.nearest(there)
+        same &= nodes[which] == part.node
+        if same.sum() * 2 > len(rows):
+            pieces = group[clay.faces[faces, 0]]
+            # A coarse triangle can cut across a curve. Use the measured
+            # round-trip distance as the allowance for this part.
+            gap = np.linalg.norm(there - at, axis=1) + np.linalg.norm(back - there, axis=1)
+            limit = max(EXACT * surface.largest, gap[same].max())
+            for piece in np.unique(pieces[same]):
+                matches.setdefault(piece, []).append((part, surface, limit))
+    return matches
+
+
+def nearest_parts(clay, group, surfaces):
+    """Choose the layer that best fits each separate piece when there is no local match."""
+    points = clay.points
+    owner = np.empty(len(points), int)
+    size = np.bincount(group)
+    best = np.where(size, np.inf, 0.0)
+    low, high = points.min(0), points.max(0)
+
+    def distance(item):
+        _, _, lo, hi = item
+        return np.linalg.norm(np.maximum(0, np.maximum(lo - high, low - hi)))
+
+    for item in sorted(surfaces, key=distance):
+        if distance(item) > best[size > 0].max():
+            break
+        part, surface, lo, hi = item
+        # Even with overlapping boxes the mean distance to the box can
+        # already rule out a part, without visiting any of its triangles.
+        gap = np.linalg.norm(np.maximum(0, np.maximum(lo - points, points - hi)), axis=1)
+        if not (np.bincount(group, gap) < best * size).any():
+            continue
+        there, _ = surface.nearest(points)
+        fit = np.bincount(group, np.linalg.norm(there - points, axis=1)) / np.maximum(size, 1)
+        take = fit < best
+        best[take] = fit[take]
+        owner[take[group]] = part.node
+    return owner
+
+
+def owners(clay, source, mesh, group):
+    """Find the visible patches on each piece and leave gaps for the
+    continuous bend along the clay."""
+    surfaces = mesh.skin
+    if len(surfaces) == 1:
+        return np.full(len(group), surfaces[0][0].node)
+    matches = support(clay, group, mesh, source)
+    spans = np.zeros(group.max() + 1, bool)
+    owner = np.full(len(group), -1)
+    for piece, choices in matches.items():
+        if len(choices) < 2:
+            continue
+        spans[piece] = True
+        rows = np.flatnonzero(group == piece)
+        points = clay.points[rows]
+        best = np.full(len(rows), np.inf)
+        for part, surface, limit in sorted(choices, key=lambda item: item[0].node):
+            low, high = part.points.min(0) - limit, part.points.max(0) + limit
+            some = np.flatnonzero(((points >= low) & (points <= high)).all(1))
+            if not len(some):
+                continue
+            there, _ = surface.nearest(points[some])
+            gap = np.linalg.norm(points[some] - there, axis=1)
+            take = (gap <= limit) & (gap < best[some])
+            owner[rows[some[take]]] = part.node
+            best[some[take]] = gap[take]
+    single = ~spans[group]
+    if single.any():
+        if source is not None and np.all(group == group[0]):
+            owner[:] = source.node
+        else:
+            owner[single] = nearest_parts(clay, group, surfaces)[single]
+    return owner
 
 
 def turned_along(ways, before, after):
@@ -479,7 +565,7 @@ class PlacedRig(Rig):
     def __init__(self, paths, joints, stiff, like=None, follows=None):
         """`joints` has for every name where it is, where its far end is and the name of the joint it hangs on, or None. `stiff` has the parts that keep
         their shape, each with the joint it hangs on, or None where its place decides. `follows` limits a part to the joints named for it.
-        `like` is the rig of a mesh whose clay this is, so that both bend in the same way, whatever the clay measures."""
+        `like` is the rig of a mesh whose clay this is, so that the clay follows it wherever they coincide."""
         path = paths[0]
         if len(paths) > 1:
             folder = tempfile.mkdtemp(prefix="poses-")
@@ -497,6 +583,7 @@ class PlacedRig(Rig):
             self.bones, self.size = like.bones, like.size
             if like.stiff:
                 self.as_stiff_as(like)
+            self.unmapped = {p.node for p in self.file.parts if p.node not in self.stiff}
             self.sources = {self.file.parts[i].node: like.file.parts[j] for i, j in by_name(self.file.parts, like.file.parts).items()}
             return
         self.bones = Bones(self.joints, {name: on for name, (_, _, on) in joints.items()}, self.file.parts)
@@ -540,25 +627,95 @@ class PlacedRig(Rig):
             return self.bones.between(points, self.follows[part.node])
         return self.bones.shares(points, faces, from_surface)
 
+    @cached_property
+    def skin(self):
+        """Flexible mesh surfaces and their bounds, shared by all the clay."""
+        def bounds(p):
+            surface = Faces(p.points[p.faces])
+            exact = EXACT * surface.largest
+            return p, surface, p.points.min(0) - exact, p.points.max(0) + exact
+
+        return [bounds(p) for p in self.file.parts if p.node not in self.stiff]
+
+    @cached_property
+    def all_skin(self):
+        """A single index to find which part is closest to a point on the clay."""
+        faces = Faces(np.concatenate([s.corners for _, s, _, _ in self.skin]))
+        nodes = np.repeat([p.node for p, *_ in self.skin], [len(p.faces) for p, *_ in self.skin])
+        return faces, nodes
+
     def on_mesh(self, clay, source):
-        """A matching part decides the bend even where another surface lies just as close."""
-        if source is not None:
-            values = self.part_shares(source)
-            if np.array_equal(source.points, clay.points) and np.array_equal(source.faces, clay.faces):
-                return values
-        # Joined clay can keep the name of just one of its pieces. Keep their separate
-        # indices even where two pieces touch, and use the name only on pieces that fit.
+        """Local patches can identify several parts even across missing skin.
+        At contacts, or where a layer is hidden, use the name or the whole piece."""
+        if source is not None and np.array_equal(source.points, clay.points) and np.array_equal(source.faces, clay.faces):
+            return self.part_shares(source)
+        points = clay.points
         group = clay_pieces(clay)
-        if source is not None and np.all(group == group[0]):
-            if not self.from_surface[source.node].any():
-                return self.on_part(source, clay.points)
-            near, rows = Faces(source.points[source.faces]).nearest(clay.points)
-            return self.carried_by(source, values, clay.points, near, rows)
-        parts = [p for p in self.file.parts if p.node not in self.stiff]
-        shares = np.empty((2, len(clay.points), len(self.joints)))
-        for p, some, near, rows in nearest_parts(clay.points, group, parts, source):
-            shares[:, some] = self.carried_by(p, self.part_shares(p), clay.points[some], near, rows)
+        owner = owners(clay, source, self, group)
+        shares = np.empty((2, len(points), len(self.joints)))
+        for p, surface, _, _ in self.skin:
+            some = np.flatnonzero(owner == p.node)
+            if not len(some):
+                continue
+            values = self.part_shares(p)
+            if self.from_surface[p.node].any():
+                near, rows = surface.nearest(points[some])
+                shares[:, some] = self.carried_by(p, values, points[some], near, rows)
+            else:
+                shares[:, some] = self.on_part(p, points[some])
+        if (owner < 0).any():
+            self.fill_skin(clay, group, shares, owner < 0)
         return shares
+
+    def fill_skin(self, clay, group, shares, missing):
+        """Continue the bend along the clay between visible patches. Join
+        copies at material seams but never join separate touching pieces."""
+        places, index = np.unique(np.column_stack([clay.points, group]), axis=0, return_inverse=True)
+        points = places[:, :3]
+        faces = index[clay.faces]
+        faces = faces[(faces != np.roll(faces, 1, 1)).all(1)]
+        bones = Bones(self.joints, self.bones.holder, [clay])
+        # Missing skin can leave bones bare, narrowing the bend on every
+        # branch below them. Let the clay supply the missing thickness.
+        bones.thick = np.maximum(bones.thick, self.bones.thick)
+        bones.reach = np.maximum(bones.reach, self.bones.reach)
+        values = bones.shares(points, faces)
+        # Smooth the bend only inside the opening, holding the mesh edges fixed.
+        # A short edge counts more, so fine detail at the rim cannot make a step.
+        fixed = np.zeros(len(points), bool)
+        fixed[index[~missing]] = True
+        values[:, index[~missing]] = shares[:, ~missing]
+        a, b, distance, weight, total = neighbors(points, faces)
+        free = np.flatnonzero(~fixed & (total > 0))
+        if not len(free):
+            shares[:, missing] = values[:, index[missing]]
+            return
+        a, b, distance, weight = (v[~fixed[a]] for v in (a, b, distance, weight))
+        square = np.bincount(a, weight * distance ** 2, len(points))[free]
+        # A random walk spans a radius in about (radius / edge length)^2
+        # steps. Fine edges near a cut need enough steps to meet the rim.
+        rim = fixed[b]
+        step = np.median(distance[rim]) if rim.any() else np.median(distance)
+        active = np.unique(np.r_[free, b])
+        for kind in values:
+            for k, radius in enumerate(bones.reach):
+                field = kind[:, k].copy()
+                if not np.ptp(field[active]):
+                    continue
+                # Keep the local bend as a guide over long gaps. For small
+                # triangles the neighboring values carry more weight.
+                keep = square / (square + radius ** 2)
+                original = field[free] * keep
+                count = int(np.clip((radius / step) ** 2, 1, SMOOTH))
+                for _ in range(count):
+                    average = np.bincount(a, field[b] * weight, len(points))[free]
+                    updated = original + (1 - keep) * average
+                    change = np.abs(updated - field[free]).max()
+                    field[free] = updated
+                    if change < 1e-6:
+                        break
+                kind[:, k] = field.clip(0, 1)
+        shares[:, missing] = values[:, index[missing]]
 
     def carried_by(self, part, values, points, near, rows):
         """Interpolate the shares at the nearest place on this part."""
@@ -606,6 +763,12 @@ class PlacedRig(Rig):
                 part = next(p for p in self.file.parts if p.node == number)
                 if self.like:
                     shares = self.like.on_mesh(part, self.sources.get(number))
+                    self.unmapped.discard(number)
+                    if not self.unmapped:
+                        # Later poses reuse the weights. Release the mesh search trees
+                        # before the posed copies of the clay need the space.
+                        self.like.__dict__.pop("skin", None)
+                        self.like.__dict__.pop("all_skin", None)
                 else:
                     # A seam can split a single surface over several materials or copies of one point.
                     points, rows = np.unique(part.points, axis=0, return_inverse=True)
