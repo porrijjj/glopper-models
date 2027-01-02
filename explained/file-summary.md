@@ -39,6 +39,16 @@ When you give the approved clay in the same pose and place, the summary rings in
 
 ![An orange ring marks a sharp crease on the game mesh where the approved clay beside it is smooth.](summary-new-creases.png)
 
+## Pieces of clay missing from the mesh
+
+A small piece tucked between layers can look hidden and get left out of a light mesh by mistake, leaving a gap you can see through from the side.
+
+![Missing from mesh](summary-missing.png)
+
+With the approved clay given in the same pose and place, pink rings mark up to 20 visible spots where clay shows from outside and the mesh has nothing there, farthest from the nearest mesh first (shallow relief meant for baking is skipped, and hair cards are not compared). Like orange rings, pink rings are places to look at and never fail the file: a piece may be left out on purpose, or covered by another part worn over it—include those outer parts and their clay to leave covered spots out. Each line names the clay part, how far the clay there sits from the nearest mesh (not the size of the missing piece), and a close-up spot and viewing angle so the turnaround sheet can show clay and mesh side by side where the gap shows.
+
+Very small pieces, missing flat faces and pieces seen only at a slant can go unmarked. Something can still be missing without a pink ring, so check the mesh beside the clay from the side, from below and into every gap between layers.
+
 ## What moves the model
 
 Wherever the file has a skeleton, the summary says how many joints it has and the most joints that pull any single point. It also names the clips with their length and the face or body shapes. Before Rigging, it reminds you to leave out a skeleton that was only for trying poses. In Rigging, a file without a skeleton is a fault, and so is a part that stays behind when the skeleton moves.

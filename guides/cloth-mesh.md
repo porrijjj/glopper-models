@@ -1,0 +1,9 @@
+# Cloth: Game mesh
+
+Covers building and reviewing the Game mesh of garments, wraps, blankets, flags, straps and footwear.
+
+- **Cloth mesh:** `glopper tool cloth-mesh` turns closed refined cloth clay into a light single-layer mesh (seen side, rounded rim, short lining) that usually lies closer to the clay than hand-made trial meshes and crosses itself less in most poses. It keeps folds whole and leaves fine seams, slits and low narrow folds out for the bake, but cannot do strips narrower than about 6 times their thickness. On a shirt, ~6,000 triangles look angular without a bake while 14,000 look clean. Single-layer cloth is open by nature and needs a two-sided material in the game.
+- **By hand:** build loop rows across bends—never automatic thinning, which leaves jagged borders, flat-patched hems, scratchy thin triangles and torn bends. Keep outline-changing folds, avoid very close ring pairs that show as a level line, and smooth baked-only seams out completely so leftovers never look torn. Where an angled fold steps across a grid, turn quad diagonals only on the fold itself where the turned edge lies clearly closer to clay, or you create scratchy thin triangles.
+- **Openings, simulation and posing:** drop covered body or inner cloth surfaces only where no pose uncovers them (ask the user if unsure). Keep full garment form even for simulation, which uses its own simpler mesh. Pose layered garments together in `glopper tool poses` and check layers with `glopper tool part-contacts --posed FOLDER` via [Bending: Game mesh](bending-mesh.md); even `cloth-mesh` sleeves and trousers can still cross in deep elbow, knee or hip bends.
+
+**Check:** Inspect cloth beside clay at player distance for clean hems, smooth folds and no scratchy thin triangles. Confirm layered garments were posed together through deep elbow, knee and hip bends with no exposed openings or layers coming through, and single-layer two-sided surfaces are noted.

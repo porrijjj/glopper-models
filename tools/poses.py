@@ -845,12 +845,12 @@ def outputs(args, poses, ranges, more):
         pages.append(("the coverage", "-coverage"))
     if len(pages) == 1:
         pages = [(pages[0][0], "")]
-    stills = {name: args.stills / f"{plain(name, ' _-')}.glb" for name in [*names, *(f"suggestion {letter}" for letter in more)]} if args.stills else {}
+    stills = {(name, False): args.stills / f"{plain(name, ' _-')}.glb" for name in [*names, *(f"suggestion {letter}" for letter in more)]} if args.stills else {}
     if args.clay:
-        stills |= {f"{name} of the clay": path.parent / "clay" / path.name for name, path in stills.items()}
+        stills |= {(name, True): path.parent / "clay" / path.name for (name, _), path in stills.items()}
     read, taken = [*args.models, *args.clay, *filter(None, [args.poses]), *(args.poses.parent / one.picture for pose in poses for one in pictures(pose))], {}
     for what, path, option in [*((what, args.out.with_stem(args.out.stem + page), "--out") for what, page in pages), *[("the suggestions", suggestions(args), "--out")] * bool(more),
-                               *((name, path, "--stills") for name, path in stills.items())]:
+                               *((f"{name} of the clay" if clay else name, path, "--stills") for (name, clay), path in stills.items())]:
         if any(path.exists() and other.exists() and path.samefile(other) for other in read):
             raise Unreadable(f"{option} would overwrite {path.name}, an input file. Choose another {'folder' if option == '--stills' else 'name'}.")
         if (other := taken.setdefault(str(path.resolve()).casefold(), what)) is not what:  # capitals alone make no other file on many computers
@@ -904,9 +904,9 @@ def poses(args, parts):
             words.append(f"The suggestions are in {suggestions(args).name}. Copy what you want to keep into the poses file.")
     if args.stills:
         for pose in [*rest, *all_poses, *extra]:
-            for name, one in ((pose.name, rig), (f"{pose.name} of the clay", clay)):
+            for is_clay, one in ((False, rig), (True, clay)):
                 if one:
-                    save(stills[name], as_ours(still(one.posed(pose), "glopper tool poses, 00000000")))
+                    save(stills[pose.name, is_clay], as_ours(still(one.posed(pose), "glopper tool poses, 00000000")))
         words.append(f"{args.stills}: {many(len(rest) + len(all_poses) + len(extra), 'still')}{', plus clay stills in clay/' if clay else ''}.")
     return [*zip(pages, sheets, strict=True), *texts], "\n".join([f"{args.out}: {many(len(sheets), 'picture')}.", *doubts(rig.file), *rig.about({*ranges, *(name for pose in all_poses for name in pose.turns)}), *(clay.unlike if clay else []), *filter(None, words)]), True
 

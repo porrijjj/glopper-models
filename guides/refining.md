@@ -1,41 +1,40 @@
 # Make a Refinement
 
-Refinement starts once whole-asset Blockout is Done (Glopper keeps every part's Refinement at Waiting until then). Over the approved big masses, sculpt medium and small forms in plain closed clay with more triangles. Next come Game mesh (`game-mesh.md`) and Materials.
+Refinement starts once whole-asset Blockout is Done (parts stay Waiting until then). Over approved big masses, sculpt medium and small forms in plain closed clay with more triangles; next come [Game mesh](game-mesh.md) and [Materials](materials.md). Read [3D models](start.md), [References](references.md) and [Make a Blockout](making.md) first, plus every technique guide your part needs (`glopper guide models/NAME`, without `.md`, such as `glopper guide models/cloth-clay`):
 
-Read `start.md` (`glopper guide models/start`) first, `references.md` for **Reference set** rules and `making.md` for shared shaping, technique and file rules.
+[Bodies and hands: clay](bodies-clay.md)
+
+[Faces: clay](faces-clay.md)
+
+[Hair and fur: clay](hair-clay.md)
+
+[Cloth: clay](cloth-clay.md)
+
+[Hard surface: clay](hard-surface-clay.md)
+
+[Bending: neutral pose and movement](bending-clay.md)
+
+[Models in parts: clay](parts-clay.md)
 
 ## What belongs
 
-See "What belongs in a Blockout" (`making.md`) for what waits here. Sculpt forms that catch light or change an edge at the closest camera distance in the description (play or cutscenes): lid folds, lip edges and corners, nostril rims, ear folds, plus teeth, gums and tongue inside any mouth that opens in the described use; knuckles, finger joints, nails and visible tendons; cloth folds, wrinkles, hems, piping and collars; treads and belt holes; hair and fur that stay solid shaped into locks and clumps; rounded edges, surface seams, steps and visible screws; bark ridges and leaf clumps.
-
-Keep only detail that changes outline, fit, bend or light at that distance; fine detail waits for Materials: skin pores, fine skin lines, fabric weave, stitching, scratches, wood grain and anything painted.
-
-Work follows the asset: a background prop may need only rounded edges; say so plainly and skip needless detail.
+Sculpt forms catching light or changing an edge at the closest camera distance—see the technique guides above for each part's list (on trees, shape bark ridges and leaf groups while single leaves wait for cards). Leave pores, fine lines, weave, stitching, scratches, wood grain and paint for Materials. Background props may need only rounded edges; say so and skip extra detail.
 
 ## Refining workflow
 
-1. **Start from approved files and review notes.** Keep approved Blockout files untouched; if the approved whole shifted as one, extract every part from it with `glopper tool join-parts --only` instead of mixing old part files with it. Fix passed-on Blockout notes first, heaviest first (`glopper show`, "Previous completed steps"; whole-asset reviews win over part reviews, later over earlier). Aim at the picture, check neighbors, and reuse file names in `refine-1/`, `refine-2/` (`making.md`).
-2. **Gather close references where needed.** If the pictures do not show a detail clearly, gather a close reference for it. Any picture showing this subject from a side the camera sees that no approved picture shows settles a chosen guess: put it in Reference and have it reviewed first, as with any added or changed Construction picture or guess in reference `notes.md` (`references.md`). That marks every Done Blockout as Changed, so it needs another review before Refinement continues. Only a general study photo that leaves the design unchanged (such as how leather folds) skips Reference review: keep it with working files and name it in your note.
-3. **Plan flow before sculpting.** Decide flow first: folds from where cloth hangs, pulls or gathers; hair from roots and parting; wrinkles across skin bend; bark along growth. Compare a close picture first, since turning flow later means redoing it.
-4. **Sculpt medium forms all over before small ones.** Bring the whole part up together; never finish one spot while the rest stays bare.
-5. **Shape both sides before cutting a line.** Shape both sides of a groove first (swell a cheek before creasing beside it) or it looks scratched in. Smooth before creasing, since smoothing wipes creases out. `glopper tool clay-brush` has `move`, `swell`, `smooth`, `crease`, `fold`, `seam` and `keep`.
-6. **Vary natural detail; keep manufactured detail even.** On organic forms, vary size, spacing, depth and direction (folds, wrinkles, teeth, toes, bumps) and fade detail where the real form does; regular detail looks fake. Keep manufactured features (bevels, seams, screws) even.
-7. **Do not sculpt shadows or color edges.** A dark mark, painted stripe or color edge (nose leather meeting fur, the border of lip color, painted trim) may be flat; confirm relief in another picture or light direction first.
-8. **Protect approved volumes and thin walls.** Compare beside the approved Blockout in one frame from the same camera (`glopper tool turnaround-sheet --earlier`). Keep proportions, outline, gaps, contacts and expression; any Blockout-note change must land on the picture, never past it. To adjust one small feature (such as nostrils, eyelids or lips) against pictures without moving the rest, use `glopper tool fit-to-marks --only` (a full fit moves the whole model; run `glopper tool part-contacts` after changing eyelids or lips). When a fix needs room from a neighbor, the pictures win: clear unseen clay or move the fixed part before cutting an approved visible shape; if a moving part needs room in a visible spot, find the least it needs, change the approved edge only there, and keep the rest of the curve one clean sweep. Smoothing or pressing thin clay thins it and moves the back too, so inspect it (slice its corners and ends too, not only the middle).
-9. **Return big faults to Blockout.** Never hide a wrong big form under detail; collect all such faults first and send them back together. Reopening a part's Blockout puts every Refinement on the asset (finished ones too) at Waiting until that part's and the whole Blockout are Done again—files still attach meanwhile, but nothing goes In progress or In review. Other parts' Blockouts stay Done, except a part the reopened one sits inside. Afterward, in-progress Refinements resume where they were, while every Done Refinement shows Changed and needs review again, untouched parts included.
-10. **Inspect small as well as close.** At usual camera distance, detail must read as one clear form, not noise.
-
-## Techniques
-
-- **Organic:** on faces, watch lids wrap eyeballs through turns, keep lip volume and clean corners, and hold reference expression. Shape muscles attachment to attachment, not as separate bumps. Inspect every join closely on small attachments such as claws, nails and leaves.
-- **Solid hair or fur:** let the picture set lock size and tip shape. Where it shows finer locks or clumps, replace big Blockout shapes inside the approved outline with smaller overlapping ones. Follow root flow, and let locks bend, split, vary in width and end as shown; grooves or thin cords on a big lock do not make it smaller. On soft hair, most tips lie on the mass; they curl gently along their lock only where shown. Only free tips may pass the outline, and only as far as shown. Hide every lock start under the lock or row above it. At a crown or parting with no row above, let starts meet closed as shown, with no gap or open cut start. Keep back and sides one continuous mass unless the picture shows a parting or separate groups, with no unintended meeting seam, bare ear gaps or scalp holes. Tip: laying rows from the nape up covers each row's starts naturally; try one corner beside the picture before covering the whole head.
-- **Hard surface:** edge widths follow size and use, and matching edges keep the same width everywhere. Give hidden pins, posts and supports real holding thickness: a paper-thin one shows as a loose blade up close, and no tool warns about it. Cut crisp panel lines with `glopper tool clay-from-shapes`—brushed seams come out soft and rounded with far more triangles.
-- **Cloth:** check a real picture first for what holds the cloth and which way it pulls (step 6: vary fold size and spacing so it does not look fake), let folds fade as they leave, and keep wall thickness even (`glopper tool clay-brush` lays blended `fold` and edge-following `seam` or hem strokes without thinning walls).
-- **Cards:** leave hair, fur and manes for cards unchanged (no Refinement of their own, `making.md`); carry their piece forward from the approved whole Blockout (`glopper tool join-parts --only` if the whole shifted). For leaves, shape leaf groups with main flow and gaps; single strands and leaves wait for cards.
+1. **Start from approved files and notes.** Leave approved Blockout untouched (for multi-part extraction, see [Models in parts: clay](parts-clay.md)). Fix Blockout notes heaviest first (`glopper show`, "Previous completed steps"; whole-asset beats part reviews, later beats earlier). Reuse names in `refine-1/`, `refine-2/`.
+2. **Gather close references if needed.** A picture showing a new visible side settles a guess and goes through Reference review, marking Done Blockouts Changed so they need review first. Study photos leaving the design unchanged (like leather folds) skip Reference review; keep them with working files and note them.
+3. **Plan flow first** beside a close picture—cloth hang, hair growth, skin bends, bark—because turning flow later means redoing it.
+4. **Sculpt medium forms all over before small ones,** bringing the whole part up together instead of finishing one spot alone.
+5. **Shape both sides before creasing,** or lines look scratched in; smooth first since smoothing wipes creases out (`glopper tool clay-brush` handles local shaping, folds and seams).
+6. **Vary natural detail; keep manufactured detail even.** Vary organic size, spacing, depth and direction and fade naturally, because regular detail looks fake; keep manufactured edges uniform.
+7. **Do not sculpt shadows or color edges.** Dark marks or color borders may be flat; confirm relief in another picture or light first.
+8. **Protect approved volumes and thin walls.** Compare beside Blockout in one frame (`glopper tool turnaround-sheet --earlier`). Hold proportions, outline, gaps, contacts, neutral pose ([Bending: neutral pose and movement](bending-clay.md)) and expression; fixes must land on the picture, never past it. Use `glopper tool fit-to-marks --only` for one feature, since a full fit moves the whole model. Where a fix needs room, pictures win: clear unseen clay or move the fixed part before cutting a visible shape, or change the least edge cleanly. Pressing or smoothing thin clay thins it and moves the back too, so slice corners and ends as well as the middle (see [Cloth: clay](cloth-clay.md)).
+9. **Return big faults to Blockout.** Never hide a wrong big form under detail; send them back together (see [Models in parts: clay](parts-clay.md) for what waits or changes).
+10. **Inspect small and close:** at usual distance, detail must read as one clear form, not noise.
 
 ## Before the review
 
-Confirm every shape is closed plain clay that still fits neighboring parts. Check the Refinement column of "What belongs in a Blockout" (`making.md`) for each part against its described use; add anything missing (including interiors hidden by closed pictures) or say why it is absent. For every key part, edited spot and requested change, put picture, version before and version now in one frame in both lights at closest distance (`glopper tool turnaround-sheet` with `--earlier`, `--around` and `--marks`, plus about 25 degrees above for a face): check whether the change is too much or too little and whether the whole part (a face's mood, a finger's taper) still matches. Slice every opening a camera can look into (nostrils, ears, mouths, muzzles, sleeves, pipes) lengthwise with `glopper tool cross-sections` to confirm real depth, not a shallow slit. Note what waits for Materials.
+Confirm closed plain clay fitting neighbors, and check each technique guide's Refinement list against the described use—adding missing forms, including hidden interiors, or saying why they are absent. Put picture, before and now in one frame in both lights at closest distance (`turnaround-sheet --earlier --around --marks`) for key parts and fixes to catch over- or undershooting. Slice visible openings lengthwise (`glopper tool cross-sections`) to confirm real depth, not a shallow slit. Note what waits for Materials.
 
-- **Single part:** attach the refined part and its working source files (`--supporting`), run `glopper validate NAME --part PART`, record the remaining results and ask for its review.
-- **Whole asset:** once every part is Done, join them in `glopper show` order (`making.md`) and attach the whole without `--part`. Prepare a `glopper tool reference-overlay` marks file that fits the whole refined model (`making.md` step 2) and attach it—with every sheet and `"model"` file it names, plus working source files—via `--supporting`. Then run `glopper validate NAME` (which checks `whole-outline-compared` and `newest-parts` on the attached whole), record the remaining results and ask for its review.
+Attach refined and working files (`--supporting`). On the whole asset, join parts via [Models in parts: clay](parts-clay.md) and attach a `reference-overlay` marks file fitting the refined whole with every sheet and `"model"` file it names (`--supporting`). Run `glopper validate NAME` (add `--part PART` for a part), record remaining results and ask for review.

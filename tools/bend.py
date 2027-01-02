@@ -8,6 +8,7 @@ import tempfile
 import weakref
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from functools import cached_property
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +57,7 @@ class Bones:
         self.at, self.way = (np.array([getattr(joints[name], what) for name in self.names]) for what in ("place", "along"))
         self.long = np.array([joints[name].long for name in self.names])
         self.up = [None if holder[name] is None else self.names.index(holder[name]) for name in self.names]
+        self.fork = np.array([self.up.count(k) > 1 for k in range(len(self.names))])
         self.others = [[n for n, up in enumerate(self.up) if n != k and up == self.up[k]] for k in range(len(self.names))]
         self.below = np.array([[self.hangs(n, k) for n in range(len(self.names))] for k in range(len(self.names))])
         self.above = self.below.T & ~self.below
@@ -92,7 +94,7 @@ class Bones:
                 self.bare.append(name)
         self.found = thick.copy()
         for k in self.order:  # an upper arm inside the chest of an animal would count as thick as the chest
-            limb = self.others[k] and self.up.count(k) < 2  # a chest beside two legs has limbs of its own
+            limb = self.others[k] and not self.fork[k]  # a chest beside two legs has limbs of its own
             thick[k] = min([thick[k] or self.long[k] / 3, *([] if self.up[k] is None else [(LIMB if limb else 1) * thick[self.up[k]]])])
         return thick
 
@@ -137,34 +139,38 @@ class Bones:
             share *= eased(0.5 + (other - own) * soft / SPLIT / 2)
         return 1 - (1 - share) * eased(np.linalg.norm(places - self.at[k], axis=1) / self.reach[k] - APART)
 
-    def separate(self, family, points, faces, beside):
+    def separate(self, family, points, faces, beside, from_surface):
         """Follow the skin from the ends of neighboring limbs inward, stopping where they meet their parent.
         A patch reaching both ends, such as a skirt, must still share the movement."""
         up = self.up[family[0]]
         radius = max(self.thick[up], self.found[up])
-        off = points - self.at[up] - self.along(up, points)[:, None] * self.way[up] * self.long[up]
-        distance = np.linalg.norm(off, axis=1) / radius
+
+        def away(places):
+            off = places - self.at[up] - self.along(up, places)[:, None] * self.way[up] * self.long[up]
+            return np.linalg.norm(off, axis=1) / radius
+
+        distance = away(points)
         far = distance > CLEARANCE
         edges = np.vstack([faces[:, :2], faces[:, 1:], faces[:, ::2]])
         region = joined(len(points), edges[far[edges].all(1)])
-        # Seed each patch from nearby ends. A joint may be off center, so a point halfway between two
-        # ends is poor evidence that a surface reaches either one.
+        # A patch reaches a branch if it gets closer to its end than to the parent, and clearly
+        # closer than to the other ends. The whole patch follows it, including the back of a heel.
         gap = np.full((len(points), len(family)), np.inf)
-        scale = np.zeros_like(gap)
         for i, k in enumerate(family):
             for n in np.flatnonzero(self.below[k] & self.last):
-                away = np.linalg.norm(points - self.ends[n], axis=1)
-                scale[away < gap[:, i], i] = self.reach[n]
-                gap[:, i] = np.minimum(gap[:, i], away)
+                gap[:, i] = np.minimum(gap[:, i], np.linalg.norm(points - self.ends[n], axis=1))
         nearest, close = gap.argmin(1), gap.min(1)
         gap[np.arange(len(points)), nearest] = np.inf
         clear = close < CLEAR * gap.min(1)
-        close /= scale[np.arange(len(points)), nearest]
-        anchor = far & clear & (close < NEAR)
+        anchor = far & clear & (close < distance * radius)
         if not anchor.any():
             return
         held = np.zeros_like(gap, bool)
         held[region[anchor], nearest[anchor]] = True
+        # A branch that forks before clearing the parent is itself a trunk. A fork farther
+        # down, such as the toes of one foot, still belongs to a single limb here.
+        trunk = self.below[family][:, self.fork & (away(self.at) < NEAR)].any(1)
+        held[held[:, trunk].any(1)] = False
         held = held[region]
         count = held.sum(1)
         # A detached piece needs no blend. On continuous skin, keep the soft bend near the parent unless
@@ -177,9 +183,10 @@ class Bones:
         crossed = np.zeros(len(points), bool)
         crossed[region[(foreign > local) & (count > 0)]] = True
         free = ~attached[region] | crossed[region]
-        amount = np.where(free, 1, eased(distance - CLEARANCE) * eased(2 * NEAR - close))
+        amount = np.where(free, 1, eased(distance - NEAR))
         for i, k in enumerate(family):
             alone = (count > 0) & (~held[:, i] | (count == 1))
+            from_surface |= alone & (amount > 0)
             beside[alone, k] += (held[alone, i] - beside[alone, k]) * amount[alone]
         if (crossed & attached).any():
             return radius, distance
@@ -187,15 +194,18 @@ class Bones:
     def along(self, k, places):
         return np.clip((places - self.at[k]) @ self.way[k] / self.long[k], 0, 1)
 
-    def shares(self, places, faces=None):
-        """How much each place goes along with every joint, as its end swings and as it twists."""
+    def shares(self, places, faces=None, from_surface=None):
+        """How much each place goes along with every joint, as its end swings and as it twists.
+        Mark in `from_surface` where the answer depends on the way the faces are joined."""
         with ThreadPoolExecutor(THREADS) as pool:
             found = list(pool.map(self.some_shares, np.array_split(places, len(places) // 8192 + 1)))
         swing, beside = (np.concatenate(some) for some in zip(*found))
         own, changes = {}, []
+        if from_surface is None:
+            from_surface = np.zeros(len(places), bool)
         for family in self.families:
             if faces is not None and len(family) > 1 and self.up[family[0]] is not None:
-                if patch := self.separate(family, places, faces, beside):
+                if patch := self.separate(family, places, faces, beside, from_surface):
                     changes.append((family, *patch))
             most = swing[:, family].max(1)
             swing[:, family] *= beside[:, family]
@@ -206,7 +216,7 @@ class Bones:
                 own[k] = beside[:, k] * part_of
                 swing[:, k] *= part_of
         for family, radius, distance in changes:
-            self.soften(places, faces, swing, family, radius, distance)
+            self.soften(places, faces, swing, family, radius, distance, from_surface)
         twist = swing.copy()
         for k in range(len(self.names)):
             ends = [n for n, up in enumerate(self.up) if up == k]
@@ -217,7 +227,7 @@ class Bones:
         return np.stack([swing, twist])
 
     @staticmethod
-    def soften(points, faces, swing, family, radius, d):
+    def soften(points, faces, swing, family, radius, d, from_surface):
         """Spread a change at the attachment along the skin. Mean value coordinates give closer neighbors more
         say, and keep a straight slope on a flat patch even when the triangles are uneven."""
         # Keep half a radius of smoothing beyond the cut, taper over the next radius, and
@@ -238,6 +248,7 @@ class Bones:
         total = np.bincount(a, weight, len(x))
         weight /= np.maximum(total[a], 1e-300)
         along = eased(end - d[mask]) * (total > 0)
+        from_surface[mask] |= along > 0
         # In a random walk the distance covered grows as the square root of the number of steps.
         count = int(np.clip((0.5 * radius / np.median(length)) ** 2, 1, SMOOTH))
         for n in family:
@@ -388,6 +399,7 @@ class PlacedRig(Rig):
         for name, (_, _, on) in joints.items():
             self.joints[name].hangs_on = on and self.joints[on].node
         self.known, self.stiff, self.middle, self.placed, self.unlike = {}, {}, {}, (joints, stiff), []
+        self.like, self.from_surface = like, {}
         if like:
             self.bones, self.size = like.bones, like.size
             if like.stiff:
@@ -414,6 +426,45 @@ class PlacedRig(Rig):
         if odd:
             self.unlike.append(f"{listed(odd)} {'is stiff, but its' if len(odd) == 1 else 'are stiff, but their'} clay is missing or joined to clay that bends. A difference there is no fault of the mesh.")
 
+    @cached_property
+    def field(self):
+        """The shares on the mesh at rest, for clay with other parts or other triangles."""
+        parts = [p for p in self.file.parts if p.node not in self.stiff]
+        values = [self.shares(p.node, s) for p in parts for s, _ in p.surfaces]
+        if any(self.from_surface[p.node].any() for p in parts):
+            starts = np.cumsum([0] + [len(p.points) for p in parts])
+            rows = np.concatenate([p.faces + start for p, start in zip(parts, starts)])
+            faces = Faces(np.concatenate([p.points[p.faces] for p in parts]))
+            return faces, rows, np.concatenate(values, axis=1), np.concatenate([self.from_surface[p.node] for p in parts])
+
+    def on_mesh(self, points):
+        """Carry the shares from the nearest triangle. Decide which limb holds a surface only once."""
+        if self.field is None:
+            return self.bones.shares(points)
+        faces, rows, values, from_surface = self.field
+        near, n = faces.nearest(points)
+        corners = rows[n]
+        use = from_surface[corners]
+        if not use.any():
+            return self.bones.shares(points)
+        a, b, c = (faces.corners[n, k] - near for k in range(3))
+        weights = np.stack([np.linalg.norm(np.cross(p, q), axis=1) for p, q in ((b, c), (c, a), (a, b))], 1)
+        weights[weights.sum(1) == 0, 0] = 1
+        weights /= weights.sum(1, keepdims=True)
+        # Only the shares decided by the surface need interpolation. Elsewhere the joints already
+        # give the same answer at any place, even between the points of a coarse mesh.
+        some = ~use.all(1)
+        free = self.bones.shares(points[some])
+
+        # Interpolate differences so a share of exactly one stays one.
+        def at(k):
+            shares = values[:, corners[:, k]]
+            shares[:, some] = np.where(use[some, k, None], shares[:, some], free)
+            return shares
+
+        base = at(0)
+        return (base + (at(1) - base) * weights[:, 1, None] + (at(2) - base) * weights[:, 2, None]).clip(0, 1)
+
     def shares(self, number, surface):
         """The shares of the points of a surface at rest."""
         key = number, surface["attributes"]["POSITION"]
@@ -425,8 +476,13 @@ class PlacedRig(Rig):
                 part = next(p for p in self.file.parts if p.node == number)
                 # A seam can split a single surface over several materials or copies of one point.
                 points, rows = np.unique(part.points, axis=0, return_inverse=True)
-                faces = rows[part.faces]
-                shares = self.bones.shares(points, faces[(faces != np.roll(faces, 1, 1)).all(1)])
+                if self.like:
+                    shares = self.like.on_mesh(points)
+                else:
+                    faces = rows[part.faces]
+                    from_surface = np.zeros(len(points), bool)
+                    shares = self.bones.shares(points, faces[(faces != np.roll(faces, 1, 1)).all(1)], from_surface)
+                    self.from_surface[number] = from_surface[rows]
                 start = 0
                 for s, _ in part.surfaces:
                     position = s["attributes"]["POSITION"]

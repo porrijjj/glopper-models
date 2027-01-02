@@ -1,80 +1,70 @@
 # Make or review Materials
 
-Materials gives the approved Game mesh its color, fine detail and shine. It starts with the bare mesh, the clay copy and the bake list in `mesh-notes.md`, and ends with **one GLB that holds the mesh and its maps**. It may cut the mesh along edges it already has, but never moves a point. When the reference needs another edge, other cards or more shape, the mesh goes back to Game mesh.
+Materials gives the approved Game mesh its color, fine detail and shine. It starts with the bare mesh, the clay copy and the bake list in `mesh-notes.md`, and ends with **one GLB holding the mesh and its maps**. It may cut along existing edges, never move a point; if the reference needs another edge, other cards or more shape, return to [Game mesh](game-mesh.md).
 
-Read `start.md` (`glopper guide models/start`) first. Any program and any way of working is fine, and so is painting with a script.
+Read [3D models](start.md) first. Any program or painting script works. Open every technique guide your model needs (`glopper guide models/NAME`, without `.md`, such as `glopper guide models/hair-later`):
 
-## Plan before painting
+[Bodies and hands: Materials, Rigging and LODs](bodies-later.md)
 
-Keep a `material-notes.md` beside the model for what these steps decide and for the engine note at the end.
+[Faces: Materials, Rigging and LODs](faces-later.md)
 
-1. **List every surface in the reference.** Write down what it is, its color without the picture's own light, how rough it is, whether it is metal, and what is worn or dirty and where. Add how close the camera comes and any size limit for the maps. If the project says nothing else, plan for a camera behind the hero and a close dialogue shot now and then.
-2. **Choose the look:** realistic, painted, or flat with lines (this decides which maps exist). First look at how a shipped game with that look and camera handled similar surfaces ("See how real games build it" in `references.md`). A plain color on every part is a finished material when the look asks for no more; note that.
-3. **Say whether anything is baked.** If the bake list names anything, tag the asset `baked` (`glopper set NAME --tags TAG`, repeating every tag it already has) so the step requires that result. If the list is empty, leave the tag off; a plain-color model with nothing to bake can skip to step 7.
+[Hair and fur: Materials, Rigging and LODs](hair-later.md)
 
-## Lay out and bake
+[Cloth: Materials, Rigging and LODs](cloth-later.md)
 
-4. **Cut where nobody looks:** inner arms, under hair, behind straps, along sharp edges. Every cut costs points, so make few. Leave a gap around every island that still holds when the map is drawn at an eighth of its size.
-5. **Choose one sharpness for everything and give more only to what is seen close.** Some studios pick one number for a whole game, such as 512 texture pixels per meter, and go above it for faces and hero parts. Avoid sudden jumps between neighbors.
-6. **Look at a checkerboard before you bake or paint.** A layout changed later means doing both again. Then bake part by part with matching names, so a strap does not land on the body behind it. Look at the bare bumps on gray beside the clay copy, in light from the left and from the right:
-   - **Missed spots:** whole straps and rivets can vanish with no error. Go through the bake list by name.
-   - **Bumps pushed in:** they can look right in one light and wrong in the other.
+[Hard surface: Materials and Rigging](hard-surface-later.md)
 
-`glopper tool textured-views MODEL.glb --show layout` draws the checkerboard with stretch and sharpness as colors; `--show bumps --earlier CLAY.glb` draws bare bumps beside the clay copy. Neither needs any paint.
+[Models in parts: Game mesh and Materials](parts-later.md)
 
-## Paint in the order real games use
+[Generated pictures](generated-pictures.md)
 
-7. **The material first.** Give every surface what it is made of, all over, before any detail. Use the same recipe wherever the same material returns.
-8. **Then wear.** Rub edges and corners, and put dirt and dust in hollows and toward the ground, where use and weather would leave them. Wear that covers everything evenly looks fake.
-9. **Then the marks only this asset has:** scars, letters, patches, spots. Place patterns by where they are on the body, not by where they lie in the map, so they run on across seams.
-10. **Let roughness do its part.** Vary it within each surface for a reason, such as touch, wear or damp. The same roughness everywhere looks like plastic.
-11. **Keep the light out of the color.** No cast shadows, no highlights, and no side that is brighter because a lamp stood there. Soft shade in hollows is fine, and some games add it on purpose. Photos, scans and generated pictures bring their own light: take it out, and look for sides that do not match.
-12. **Look at each map alone, then at the whole in moving light,** and at the closest and usual distances (`glopper tool textured-views`: `--show maps lights`, then `--distance` or `--pixels` for game size). A nearly empty map hides behind a good picture. At the usual distance the parts should still be easy to tell apart.
+## Plan, lay out and bake
 
-## Techniques
+Keep `material-notes.md` beside the model for these decisions and the engine note.
 
-- **Skin:** redder on lips, nose, ears, and around the eyes, a little yellow where bone lies close, a little blue where it is thin. Shinier on the tip of the nose and the lips. Add a map for where light shines through when the engine can use one.
-- **Eyes:** the iris lies deep behind a clear, very smooth outer layer. The lids need soft shade on the eyeball and a thin wet line along their edge, or the eyes seem to float. Separate layers have to come from Game mesh. A cast can share one set of eye maps.
-- **Cloth:** a small weave repeated evenly, separate from the folds. Velvet and silk need help from the engine.
-- **Metal:** a surface is metal or it is not. Values between belong only where rust, dust or paint meet it. Its look comes from roughness and what it mirrors, so look at it with something to mirror.
-- **Wood:** the grain follows how it was cut and shows as rings on its ends.
-- **Hard surface:** cut along sharp edges. Parts of a set can share strips of trims and edges. Many copies in one scene share one material.
-- **Hair cards:** draw the final strand picture first, replacing the rough one the cards were fitted with in Game mesh: strands of several widths with gaps between them, darker at the root. Keep the clumps where the rough one had them, then lay it on the cards. Cut-out edges are cheap and sort well; keep see-through ones for loose hairs, lashes and brows. Draw strands thicker than looks right up close, since thin ones vanish when small, and inspect them on light and on dark (`--show edges`). Paint the skin under the hair roots dark, or it shows through the cards.
-- **Coats:** paint short fur on the smooth body. Stripes and spots follow the body, not the map.
-- **Painted:** give each part its own brightness, lighter toward the face than toward the feet. Painted shade is wanted; light from one side is not, since the asset turns.
-- **Flat with lines:** usually no bumps. Lines stay sharp when they run straight along the map; stretching an island for that is on purpose. Say in `material-notes.md` how the engine should shade it.
-- **Multi-part:** use one recipe, one sharpness and consistent wear across all parts, and inspect every join. Attach and ask for a review of each part on its own (`glopper set-part NAME PART --stages STAGE`, repeating every stage it already has), then the whole.
+1. **List every surface:** what it is, unlit color, roughness, whether metal, wear or dirt and where, closest camera distance and any map size limit. If unstated, plan for a camera behind the hero and occasional close dialogue shots.
+2. **Choose the look:** realistic, painted, or flat with lines. Look at how a shipped game of the same style and camera distance handled its surfaces first (without copying its design); a plain color on every part is finished when the look asks for no more (note it).
+   - **Painted:** give each part its own brightness, lighter toward the face than feet; painted shade is wanted, one-sided light is not because the asset turns.
+   - **Flat with lines:** usually no bumps. Lines stay sharp when straight along the map—stretching an island for that is on purpose—so note engine shading in `material-notes.md`.
+3. **Set `baked` when baking:** if the bake list names anything, tag the asset `baked` (`glopper set NAME --tags TAG`, repeating existing tags) so bake validation is required. If empty, leave it off; a plain-color model with nothing to bake skips to step 7.
+4. **Cut where nobody looks:** inner arms, under hair, behind straps, sharp edges. Make few cuts, since each costs points, and leave island gaps that still hold at an eighth of map size.
+5. **Pick one sharpness** for everything (such as 512 texture pixels per meter), raising it only for close or hero parts without sudden jumps between neighbors.
+6. **Check the checkerboard before baking or painting,** because changing layout later redoes both (`glopper tool textured-views MODEL.glb --show layout`). Bake part by part with matching names so a strap does not land on the body behind it, then check bare bumps on gray beside the clay copy in both lights (`--show bumps --earlier CLAY.glb`, needing no paint) for missed spots—check the bake list by name—and pushed-in bumps, which look right in one light and wrong in the other.
 
-## Where agents are weak today
+## Paint in game order
 
-So far a small tool of wood, iron and leather came out well from scripts alone. **Realistic faces and eyes have not been shown to work yet, and curly hair holds up from the game camera but not yet in a close dialogue shot.** Say so before you promise one, plan more rounds beside close references, and tell the user what still falls short. A scan, a finished material or a person's help is often the better way.
+7. **Material first:** give every surface its base material all over before detail, reusing one recipe where the same material returns.
+8. **Wear:** rub edges and corners, and put dirt or dust in hollows and toward the ground; even wear looks fake.
+9. **Unique marks:** scars, letters, patches, spots—place patterns by body position so they cross seams.
+10. **Roughness:** vary it within each surface for a reason (touch, wear, damp); uniform roughness looks like plastic.
+11. **Keep light out of color:** no cast shadows, highlights or brighter lamp side (soft hollow shade is fine). Strip baked-in light from photos, scans and generated pictures ([Generated pictures](generated-pictures.md)).
+12. **Inspect maps alone, then in moving light and at game distances:** run `glopper tool textured-views` with `--show maps lights`, then `--distance` or `--pixels` for game size. Empty maps hide behind good renders, and parts must still separate at usual distance.
 
-## Write the engine note
+Warn before promising unproven realistic materials (see [Faces: Materials, Rigging and LODs](faces-later.md) and [Hair and fur: Materials, Rigging and LODs](hair-later.md)), planning extra rounds or using a scan, finished material or human help, and tell the user what still falls short.
 
-Put a few lines at the end of `material-notes.md` for whoever brings the model into a game:
+## Write the engine note and prepare review
 
-- **Bumps:** a GLB stores them with green pointing up, as Godot and Unity expect. Unreal expects green down, which `Flip Green Channel` in the texture sets right.
-- **Cut-out hair and leaves:** turn on `Preserve Coverage` in Unity, `Preserve Alpha Test Coverage` in Godot, or alpha coverage in Unreal's texture settings, or they get thin far away.
-- **What the file cannot carry the way a game needs it:** skin that light shines through, eyes, hair shading, real strands, fine detail repeated over a larger map, and flat shading with lines. Name the parts that need an engine material and which map feeds it.
-- **Edge types:** which surfaces are cut out, see-through or two-sided, and why.
+End `material-notes.md` with setup notes for the engine:
 
-## Before the review
+- **Bumps:** GLB stores green up (Godot, Unity); Unreal needs `Flip Green Channel`.
+- **Cut-out hair and leaves:** turn on `Preserve Coverage` in Unity, `Preserve Alpha Test Coverage` in Godot, or alpha coverage in Unreal, or they thin from afar.
+- **Engine materials:** name parts and feeding maps for what GLB cannot carry (such as light-through skin, eyes, hair shading, detail maps, velvet or flat shading with lines).
+- **Edge types:** list cut-out, see-through and two-sided surfaces and why.
 
-Look at the exported file, never only at the working file. Compare it with the approved Game mesh in one frame (`glopper tool turnaround-sheet --earlier`): shape and triangle count must stay the same. `glopper tool file-summary --stage surface` flags missing maps or texture coordinates. Go through the validations `glopper show` lists. Attach one GLB with its maps inside as PNG or JPEG and one material per surface type, plus `--supporting` for the separate map images, `material-notes.md` and the working files or scripts. Say in your note how each passed-on note was settled.
+Compare the exported GLB beside the approved Game mesh with `glopper tool turnaround-sheet --earlier` (shape and triangle count must match), and check missing maps or coordinates with `glopper tool file-summary --stage surface`. Attach one GLB with PNG or JPEG maps inside and one material per surface type, plus `--supporting` for separate maps, `material-notes.md` and working files or scripts; for multi-part review, see [Models in parts: Game mesh and Materials](parts-later.md).
 
 ## Review Materials
 
-Follow `reviewing.md` for order and finding format. `glopper tool textured-views` draws the model for steps 1 to 7 (open references beside it), naming what it skips and casting no shadows; the verdict stays yours. Add:
+Follow [Review any stage](findings.md) for look order, verdict rules and finding format, plus the Checks in each fitting technique guide. `glopper tool textured-views` draws the model for steps 1 to 7 (open references beside it), naming skips and casting no shadows; the verdict stays yours:
 
-1. **Beside the reference at the usual distance,** then the closest (`textured-views --distance`, with `--around` up close, or `--pixels` for a pixel height; left/right light only). Do color, pattern and surface match without the picture's light?
-2. **In moving light** (`--show lights` without `--distance`: left, right, behind, below). Does each surface act like what it is? What looks like plastic, and which shadow stays when light moves?
-3. **Each map alone.** Light in the color, an empty map and a roughness that never changes show only here.
-4. **The checkerboard:** stretch, jumps in size, mirrored letters. Ask of each whether the notes name it.
-5. **The bare bumps beside the clay copy** in light from both sides, through the bake list by name. If bumps were baked from the clay and the tag `baked` is missing, no bake validation is asked for—have the maker set `baked` before you set Done.
-6. **The seams and joins** up close, then from far away, where colors can bleed across.
-7. **Hair and other cut-out edges:** from the front and behind, on light and on dark, and small.
-8. **The shape beside the approved Game mesh.** Any moved point sends the asset back.
-9. **What a generated picture got wrong,** if one was used: light painted in, sides that do not match.
-10. **The engine note and every passed-on note by name:** settled, half settled or still there.
+1. **Beside the reference at usual distance,** then closest (`textured-views --distance`, with `--around` up close or `--pixels` for a pixel height; left/right light only). Do color, pattern and surface match without the picture's light?
+2. **In moving light** (`--show lights` without `--distance`: left, right, behind, below). Does each surface act like what it is? Spot plastic shine and painted shadows.
+3. **Each map alone:** catch light in color, empty maps and flat roughness.
+4. **Checkerboard:** check stretch, sharpness jumps and mirrored letters against `material-notes.md`.
+5. **Bare bumps beside clay copy** in both lights through the bake list by name; if bumps were baked without the `baked` tag, have the maker set `baked` before Done.
+6. **Seams and joins** close and far, where colors can bleed across.
+7. **Cut-out edges** via [Hair and fur: Materials, Rigging and LODs](hair-later.md).
+8. **Shape beside Game mesh:** any moved point fails.
+9. **Generated surfaces** via [Generated pictures](generated-pictures.md), plus engine note and passed-on notes.
 
-Fail when a fault shows in play or a close shot. Never fail a model for its map sizes alone, or for stretch or mirroring that is there on purpose and does not show. When the shape is wrong and not its surface, say so and name the stage it goes back to.
+Fail faults visible in play or close shots; never fail map sizes alone or intentional unseen stretch or mirroring. If shape is wrong, name the stage it returns to.

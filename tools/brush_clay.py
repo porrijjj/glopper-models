@@ -50,7 +50,7 @@ Each stroke has a name, "from", "at", "wide" and one of these:
   fold      Cloth fold along 2+ places; height in meters (below 0 sinks). Adjacent cloth sinks too, so the ridge rises about
             half to two thirds of "fold". Optional "lean" (-1 to 1) steepens the left side seen from outside (below 0, the
             right), while the gentle side reaches farther out (up to ~1.8x). Keeps wall thickness; crossing another part is
-            reported, not held back. Check a real picture for where cloth is held and pulls (see refining.md on varying folds).
+            reported, not held back. Check a real picture for where cloth is held and pulls (see glopper guide models/cloth-clay).
   seam      Cloth or leather seam groove along 2+ places; depth cuts at most a third into a wall (reports if held back).
             Optional: "raise" lifts the left side of the path seen from outside (below 0, the right; with "edge", always the edge
             side), "stitch" adds a second fine line this far away on that same side, and "edge" runs this far inside a nearby

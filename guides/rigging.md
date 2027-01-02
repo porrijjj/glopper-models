@@ -1,74 +1,59 @@
 # Make or review Rigging
 
-Rigging puts bones inside the approved model and decides how much each bone moves every point. It starts with the model from Materials, for a skeletal mesh only, and ends with **one GLB in the approved neutral pose** ("Neutral pose" in `making.md`) that holds the model, its skeleton and its weights, ready for whoever animates it. It never moves a point at rest. A joint that cannot bend well with good weights goes back to Game mesh.
+Rigging puts bones inside the approved model and weights every point. It starts from [Materials](materials.md) for skeletal meshes only, and ends with **one GLB in the approved neutral pose** ([Bending: neutral pose and movement](bending-clay.md)) holding the model, skeleton and weights. It never moves a point at rest; a joint that cannot bend well with good weights returns to [Game mesh](game-mesh.md).
 
-Read `start.md` (`glopper guide models/start`) first. Rig the whole asset at once; its parts need no step of their own here. Any program and any way of working is fine, and so is a script.
+Read [3D models](start.md) first. Rig the whole asset at once; parts need no step of their own here. Any program or script works. Open every technique guide your model needs (`glopper guide models/NAME`, without `.md`, such as `glopper guide models/bending-later`):
 
-## Plan before rigging
+[Bending: Rigging and LODs](bending-later.md)
 
-Keep a `rig-notes.md` beside the model for what these steps decide.
+[Bodies and hands: Materials, Rigging and LODs](bodies-later.md)
 
-1. **Take over the joints and their ranges** from `mesh-notes.md`: what bends or turns, in which directions and how far, and every shape noted there that a plain bend could not give. They come from what the user wants the character or machine to do and from how its body is built. Refine them where a real bone shows more; a range the mesh was never made for goes back to Game mesh. Name what never moves.
-2. **Choose the skeleton.** A project with a skeleton of its own uses that one, with its names, order and directions. Otherwise people get Unreal's names and order (`root`, `pelvis`, `spine_01`, `thigh_l`, `upperarm_r`), which other programs know too. Animals and machines get bones and names of their own, just as plain. There is always one root bone that carries all others.
-3. **Use as many bones as move something you can see.** There is no right number: small creatures in shipped games have around 50, and heroes seen close have more, mostly in the face. Something small on screen needs few.
+[Faces: Materials, Rigging and LODs](faces-later.md)
 
-## Build
+[Hair and fur: Materials, Rigging and LODs](hair-later.md)
 
-4. **Put every pivot where the real joint turns,** from the front and from the side, and a hinge exactly on its pin. A wrong pivot looks like bad weights and no weights can hide it.
-5. **Give every point its bones.** Four bones for one point is the safe limit; use up to eight only for a close face in an engine that takes them.
-   - Hard things such as armor, teeth and buckles follow exactly one bone.
-   - Cloth that lies on skin copies the weights of the skin right beneath it, from that body part only, never from the other arm or leg.
-   - Things that rest on each other move together. Hair cards follow the skin at their root.
-   - Count the points no bone holds; there should be none, and the weights of each point add up to one.
-6. **Add helper bones where one bone is not enough.** A forearm turned by a single bone wrings like a wet towel. One or two twist bones along it spread the turn. Upper arms and legs can need the same.
-7. **Give loose things a chain:** a scarf, tail, long lock or skirt gets a short row of bones for the game to swing. Real cloth simulation is the game's own.
-8. **Give the face what the user asked for:** bones for jaw, eyes and lids, and shapes stored in the file for the rest. Do not promise a talking face.
-9. **Add attachment points:** a bone without weights wherever something is held, worn or ridden, such as a hand, back, saddle or hook, with a plain name.
+[Cloth: Materials, Rigging and LODs](cloth-later.md)
 
-## Pose it to its limits
+[Hard surface: Materials and Rigging](hard-surface-later.md)
 
-10. **Cover the whole range,** not a walk or standing pose, which hide most faults. Pose each joint to the end of every direction, then several together as they really move (such as an arm reaching up while the back turns, or a hand closing around what it holds), hardest first. Put a real picture of the same movement beside each extreme pose in `glopper tool poses` (from Reference or found now, using `"picture"`, `"angle"`, and `"crop"` for a small figure in a wide photo) before judging it, and mend the pose if it does not read like the picture. A picture only needs the same joint at that end (two can serve a combined pose; the nearest real animal or person serves an invented creature). Pictures set no limits and are no list to copy.
-11. **Look at the way there too.** A joint can be fine at both ends and jump or collapse halfway. `glopper tool poses --show limits` turns one joint step by step.
-12. **Repair in this order:** the pivot, then the weights, then a helper bone. A shape that corrects one pose comes last, since the game has to switch it on. Then pose again.
-13. **Find what no pose has shown yet.** Go through the ranges joint by joint and add poses for the gaps (`glopper tool poses --show coverage` maps them and suggests poses). Covering everything is no pass mark: every pose still has to look right. What never moves needs no pose.
+## Plan and build
 
-Save every pose as a plain still model of its own, named for what it shows, so every tool and reviewer can look at it (`glopper tool poses --stills FOLDER`). Then `glopper tool part-contacts MODEL.glb --posed FOLDER --out contacts.png` lists where layers or parts come through others.
+Keep `rig-notes.md` beside the model for these decisions and what the file cannot carry.
 
-## Techniques
+1. **Take over joints and ranges** from `mesh-notes.md` ([Bending: Rigging and LODs](bending-later.md)).
+2. **Choose the skeleton.** Use a project skeleton if given. Otherwise people get Unreal's names and order (`root`, `pelvis`, `spine_01`, `thigh_l`, `upperarm_r`), while animals and machines get plain names of their own. Always keep one root bone carrying all others.
+3. **Use as many bones as move something visible:** small creatures often use around 50, close heroes more (mostly in the face), and small distant assets few.
+4. **Place every pivot where the real joint turns,** from front and side (hinges on their pin; see [Hard surface: Materials and Rigging](hard-surface-later.md)). A wrong pivot looks like bad weights, and no weights can hide it.
+5. **Weight every point.** Four bones per point is the safe limit (see [Faces: Materials, Rigging and LODs](faces-later.md) for the close-face exception). Hard parts follow one bone, things resting on each other move together, zero points stay unweighted, and each point's weights sum to one. For cloth weights, hair-card roots and face shapes, see [Cloth: Materials, Rigging and LODs](cloth-later.md), [Hair and fur: Materials, Rigging and LODs](hair-later.md) and [Faces: Materials, Rigging and LODs](faces-later.md).
+6. **Add helper bones** where one bone wrings the mesh like a wet towel: add one or two twist bones along forearms, and along upper arms or legs when needed.
+7. **Add loose chains:** give tails, scarves, skirts or long locks a short row of bones for the game to swing (real cloth simulation is the game's own).
+8. **Add attachment points:** place an unweighted bone with a plain name wherever something is held, worn or ridden (hand, back, saddle, hook).
 
-- **Organic:** shoulders and hips are the hardest and take several rounds. An animal needs a shoulder blade that slides, a back that bends in several places, and more than one bone in neck and tail.
-- **Hard surface:** one bone for each rigid part, no soft weights. Turn it as far as the measured limits and watch the gaps.
-- **Cloth:** look for skin coming through at elbows, knees, seat and shoulders. A long coat or skirt has to clear the legs at their widest step.
-- **Cards:** short hair follows the head and nothing else. Give chains only to long locks.
+Scripted weights hold up well for legs, necks, tails and machines, but struggle at shoulders and hips—see [Bodies and hands: Materials, Rigging and LODs](bodies-later.md)—and cannot yet build a likeness-keeping talking face—see [Faces: Materials, Rigging and LODs](faces-later.md).
 
-## Where agents are weak today
+## Pose, repair and write the rig note
 
-Weights from a script hold up well for legs, necks, tails and machines. They tear where an arm or leg meets the body, so plan several rounds there. A talking face that keeps its likeness is out of reach. Tell the user what still falls short.
+Test every joint and combination to its limits using [Bending: Rigging and LODs](bending-later.md). Repair faults in order—pivot first, then weights, then helper bone, and corrective pose shapes last since the game has to switch them on—then pose again.
 
-## Write the rig note
-
-End `rig-notes.md` with what the file cannot carry, for whoever animates the model or brings it into a game:
+End `rig-notes.md` with what the GLB cannot carry:
 
 - **Ranges:** how far each joint turns in each direction, and what never moves.
-- **Helper bones:** which bone drives each one and how much, and when each correcting shape goes on.
-- **Chains:** which ones swing, how stiff they are, and what they must not pass through.
-- **Attachment points:** what each one is for.
-- **More than four bones for a point,** if any.
+- **Helper bones:** driver bone, share, and when each corrective shape turns on.
+- **Chains:** which swing, how stiff they are, and what they must not pass through.
+- **Attachment points:** what each is for.
+- **More than four bones per point,** if any.
 
 ## Before the review
 
-Put the model back in its rest pose and inspect the exported file, never only the working file. Compare it with approved Materials in one frame: shape in clay (`glopper tool turnaround-sheet --earlier`) so nothing moved, and materials with `glopper tool textured-views --earlier`. Run `glopper validate NAME` to check rest shape and shading against the approved model, one root bone, broken weights and points without a bone, then check the remaining validations `glopper show` lists. Attach one GLB, plus `--supporting` for the posed models, `rig-notes.md` and the working file or script. Say in your note how each passed-on note was settled.
+Return the model to rest pose and inspect the exported GLB beside approved Materials in one frame: clay shape with `glopper tool turnaround-sheet --earlier` so nothing moved, and textures with `glopper tool textured-views --earlier`. Run `glopper validate NAME` (checks rest shape and shading, one root bone, weights and loose points) and record remaining validations. Attach one GLB plus `--supporting` for posed models, `rig-notes.md` and working file or script.
 
 ## Review Rigging
 
-Keep the order and the way to write findings from `reviewing.md`. Then add:
+Follow [Review any stage](findings.md) for look order, verdict rules and finding format, plus the Checks in each fitting technique guide:
 
-1. **The rest pose beside the approved model** in one frame, in clay and with textures (`glopper tool textured-views --earlier`). Has anything moved or lost its material?
-2. **The gaps first.** Hold the ranges against the user's request and the body: is one missing or too small? Then which directions and combinations does no posed model show? Pose those yourself (`glopper tool poses`).
-3. **The posed models beside a real picture and the rest pose,** from several sides, plus below and behind. Hold each extreme pose beside a real picture of the same movement (from Reference or of your own choice) before judging it—look first where arms and legs meet the body, then at elbows, knees, wrists and clothes over skin. Does it read like the real movement and keep its thickness?
-4. **At least two poses the maker did not show,** one with everything moving at once.
-5. **Hard parts and what rests on something:** turned to the end of their range, do they stay whole, on their pivot and in place?
-6. **Skeleton and note:** plain names, pivots, attachment points, chains, and whether the note tells what the file cannot (`glopper validate NAME` already checked rest shape, one root bone, weights and loose points).
-7. **Every passed-on note by name:** settled, half settled or still there.
+1. **Rest pose beside approved Materials** in clay and textures (`textured-views --earlier`): confirm nothing moved or lost its material.
+2. **Ranges, gaps and posed models:** inspect via [Bending: Rigging and LODs](bending-later.md), checking shoulders, hips, limbs, cloth over skin and rigid parts staying whole on their pivots ([Hard surface: Materials and Rigging](hard-surface-later.md)).
+3. **Skeleton and `rig-notes.md`:** confirm plain names, pivots, attachment points, chains and everything the file cannot carry (`glopper validate NAME` already checked rest shape, root bone, weights and loose points).
+4. **Passed-on notes** by name.
 
-Fail when a fault shows anywhere inside the ranges, or when an extreme pose does not read like the real movement beside its picture. Never fail a rig for its number of bones, for a pose beyond its ranges, or because the body type or exact pose differs from the picture. Say whether pivot, weights or a missing helper bone causes the fault, or name the stage it goes back to.
+Fail any fault inside the ranges, or an extreme pose that does not read like the real movement beside its picture. Never fail bone count alone, poses beyond ranges, or a body type or exact pose differing from the picture. State whether pivot, weights, a missing helper bone or an earlier stage causes each fault.
