@@ -86,7 +86,7 @@ Traced lines (compare outlines and inner forms):
   points are marked, and its whole "outline" (optional on a transparent background). Compare at least one side with
   no more than a fifth left out. All hidden stretches on a side together may cover up to 20% of its outline.
   For a stretch, put "unseen": [{"from": "hip", "to": "knee", "why": "behind the coat"}] inside the picture.
-  Only one side can have a reason for the whole side. If no picture shows it straight on, trace what you can and
+  Only one side can rely on a whole-side reason. If no picture shows it straight on, trace what you can and
   put "unseen": {"front": "All front and back views are at an angle."} beside "pictures" (use "side" for a side view).
   This covers gaps even between marks, or the whole side if no picture shows it. The finding gives the reviewer
   the share left out, each reason and which pictures to check.

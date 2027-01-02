@@ -16,12 +16,12 @@ Attach the marks file from Reference overlay as supporting material, along with 
 
 ## What no picture shows
 
-Compare at least one side with no more than a fifth left out. Only one side can have a reason for the whole side. If no picture shows it straight on, trace what you can. The reason covers gaps even between marked points.
+Compare at least one side with no more than a fifth left out. Only one side can rely on a whole-side reason. If no picture shows it straight on, trace what you can. The reason covers gaps even between marked points.
 
 - For the front or back, put `"unseen": {"front": "All front and back views are at an angle."}` beside `"pictures"`. Use `"side"` for a side view. This also works when no picture shows that side at all.
 - For a hidden stretch, put `"unseen": [{"from": "hip", "to": "knee", "why": "covered by the coat"}]` inside the picture. All such stretches on a side together may cover up to 20% of its outline.
 
-The finding gives the share left out, the maker's reason and which pictures to check. The sheet omits a side with no usable outline.
+The finding gives the share left out, the maker's reason and which pictures to check. The sheet omits a side only if no line was accepted there.
 
 ## What the reviewer judges
 
