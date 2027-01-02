@@ -12,7 +12,7 @@ Where --loops comes from (best first):
      ~0.3 mm, no --marks needed).
   2. woman or man with --marks (without --marks, mouth corners can sit 4 to 8 mm off). Base people fit people only.
   3. A quad .obj file (four-sided faces; triangle meshes are refused). Animals need a quad mesh of their own kind; without
-     one, build loops by hand (game-mesh.md).
+     one, build loops by hand (see glopper guide models/game-mesh).
 
 Details:
   - --marks takes the clay's marks file (same as glopper tool fit-to-marks), plus a second file placing those names on the

@@ -15,13 +15,13 @@ glopper init
 glopper install https://github.com/porrijjj/glopper-models
 ~~~
 
-Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need: about 60 MB on Windows, or about 80 MB if Python 3.12 to 3.14 is not installed yet. Glopper shows updates in Settings. Run `glopper guide models/start` for the agent guide, or `glopper open` to see the project's page.
+Leave out `glopper init` when the folder is a Glopper project already. `glopper install` installs the newest version and gets everything the tools need: about 60 MB on Windows, or about 80 MB if Python 3.12 to 3.14 is not installed yet. Glopper shows updates in Settings. Run `glopper onboard` to get started, or `glopper open` to see the project's page.
 
 Only tried on Windows so far. The tools should install on Linux and Macs, though nobody has tried them there yet.
 
 ## Extend it
 
-To add a guide of your own (such as house rules) beside Models, see `glopper guide extending`. Propose fixes or missing tools to this repo; a project with needs of its own uses its own copy.
+To add a guide of your own (such as house rules) beside Models, see `glopper guide essentials/extending`. Propose fixes or missing tools to this repo; a project with needs of its own uses its own copy.
 
 ## License
 
