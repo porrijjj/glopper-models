@@ -15,7 +15,7 @@ Look straight from the front, from both sides and from the back.
 - **Legs and feet:** the knees are almost straight, and the feet are flat and point forward.
 - **Things it holds:** a staff, a cup or a sword stands beside the body and touches no hand. A belt, a hat or a bag on its strap stays on.
 
-An animal stands evenly on all its legs. A machine has its joints in the middle or at rest. If a project works with another pose, such as arms straight out like a T, that one is right. So is a clean T-pose in the design's own picture when it was made for modeling.
+An animal stands evenly on all its legs. Wings are held out to the sides, almost fully open, because folded wings cannot be opened well later. A machine has its joints in the middle or at rest. If a project works with another pose, such as arms straight out like a T, that one is right. So is a clean T-pose in the design's own picture when it was made for modeling.
 
 There is no angle to measure. The reviewer decides by eye.
 

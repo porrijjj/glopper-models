@@ -258,7 +258,7 @@
     {
       "id": "neutral-pose",
       "name": "Neutral pose",
-      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it, or the design's own picture shows a clean rest pose made for modeling. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
+      "proves": "Seen straight from the front, both sides and the back, the model rests in a neutral pose, whatever pose its pictures show. A person stands straight and faces front, weight even, neck and head upright, arms held out in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat and pointing forward, face calm. An animal stands evenly on all its legs, with any wings held out almost fully open, and a machine has its joints in the middle or at rest. Another rest pose counts only when the project or the user named it, or the design's own picture shows a clean rest pose made for modeling. Everything held or carried is its own part, standing free and touching no hand. The reviewer decides by eye. A part on its own shows its share of this.",
       "types": ["skeletal-mesh"],
       "stages": ["blockout", "mesh"],
       "on": ["whole", "part"],

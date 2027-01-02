@@ -18,10 +18,11 @@ Covers movement references and the neutral pose of any moving model—person, an
 
 ## Blockout and Refinement: neutral pose
 
-Every skeletal mesh keeps its neutral pose from round 1 through Rigging, whatever its pictures show; a closed fist or an arm against the body cannot be rigged.
+Every skeletal mesh keeps its neutral pose from round 1 through Rigging, whatever its pictures show; a closed fist, or an arm or wing against the body, cannot be rigged.
 
 - **People and humanoids:** straight facing front, even weight, upright neck and head, arms in an A, elbows and knees slightly bent, hands open with fingers apart, feet flat forward, calm face with resting mouth.
 - **Animals:** standing evenly on all legs, head and tail relaxed.
+- **Wings:** held out to both sides, level and almost fully open, clear of the body and legs, even if the animal mostly stands with them folded. Folding them is a pose for Rigging.
 - **Machines:** joints centered or at rest.
 - **Held objects:** held or carried items (staff, cup) stand free as separate parts touching no hand. Worn parts (belt, bag on strap, hat) sit where worn.
 - **Another rest pose:** allowed only if named by the user or project, or shown as a clean modeling rest pose.
