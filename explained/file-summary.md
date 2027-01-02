@@ -45,9 +45,15 @@ A small piece tucked between layers can look hidden and get left out of a light 
 
 ![Missing from mesh](summary-missing.png)
 
-With the approved clay given in the same pose and place, pink rings mark up to 20 visible spots where clay shows from outside and the mesh has nothing there, farthest from the nearest mesh first (shallow relief meant for baking is skipped, and hair cards are not compared). Like orange rings, pink rings are places to look at and never fail the file: a piece may be left out on purpose, or covered by another part worn over it—include those outer parts and their clay to leave covered spots out. Each line names the clay part, how far the clay there sits from the nearest mesh (not the size of the missing piece), and a close-up spot and viewing angle so the turnaround sheet can show clay and mesh side by side where the gap shows.
+With the approved clay given in the same pose and place, pink rings mark up to 20 visible spots where clay shows from outside and the mesh has nothing there, at any distance, farthest from the nearest mesh first (shallow relief meant for baking is skipped; most hair cards get no ring because flat cards lie near the clay and face the same way, though a lock standing out with no card can get one). Like orange rings, pink rings are places to look at and never fail the file: a piece may be left out on purpose, or covered by another part worn over it—include those outer parts and their clay to leave covered spots out. Each line names the clay part, an estimate of how far the clay there sits from the nearest mesh (not the size of the missing piece), and a close-up spot and viewing angle so the turnaround sheet can show clay and mesh side by side where the gap shows.
 
-Very small pieces, missing flat faces and pieces seen only at a slant can go unmarked. Something can still be missing without a pink ring, so check the mesh beside the clay from the side, from below and into every gap between layers.
+At least two visible sides of a piece must meet at a clear angle (60 to 120 degrees), so a very thin missing piece showing only its front and back can go unmarked, along with very small pieces, missing flat faces and pieces seen only at a slant. Something can still be missing without a pink ring, so check the mesh beside the clay from the side, from below and into every gap between layers.
+
+## Close-ups of marked places
+
+When a game mesh has marked sharp turns, missing clay or visible thin triangles, a row of close-ups appears right under the four main views—up to three spots, or two on a narrow sheet when the clay is included. It picks the worst visible spot of each kind first, then a second of each; openings and thin triangles hidden from every direction get no close-up, and when nothing is marked no row appears.
+
+When the approved clay is given, each spot shows the clay beside the mesh from the same camera and in the same light (without the clay, only the mesh appears). Sharp turns and thin triangles are lit from the side so scratches show, while missing clay uses normal light. Each close-up is drawn at the scale of a 1080-line screen from 35 cm away and enlarged three times, so a long scratch or wide gap may show only in part, and a soft scratch can still look faint. Because this row shows only a few spots, still check the rest of the ringed and listed places (up to 20 of each kind) with the turnaround sheet.
 
 ## What moves the model
 

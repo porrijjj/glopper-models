@@ -8,13 +8,12 @@ import tempfile
 import weakref
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
-from functools import cached_property
 from pathlib import Path
 
 import numpy as np
 
 from join_parts import join_parts
-from model import File, facing, joined, listed, named, unit
+from model import File, Unreadable, facing, joined, listed, named, unit
 from nearest import Faces
 from picture import THREADS, length
 from rig import Joint, Pose, Rig
@@ -285,6 +284,43 @@ class Bones:
             chain = up
         return [swing, twist]
 
+    def between(self, places, chosen):
+        """Bend only at the transitions between the named bones. The motion of each
+        includes what it hangs on, even when the part never bends there itself."""
+        branches = {}
+        for k in self.order:
+            if k in chosen:
+                up = self.up[k]
+                while up is not None and up not in chosen:
+                    up = self.up[up]
+                branches.setdefault(up, []).append(k)
+
+        def distance(k):
+            end = self.at[k] + self.along(k, places)[:, None] * self.long[k] * self.way[k]
+            return np.linalg.norm(places - end, axis=1)
+
+        own = {None: np.ones(len(places))}
+        for up, family in branches.items():
+            # Where the chain forks, share the incoming movement between the nearest
+            # branches, counting only the bones chosen for this part.
+            split = np.ones((len(family), len(places)))
+            if len(family) > 1:
+                gaps = np.array([np.minimum.reduce([distance(n) for n in chosen if self.below[k, n]]) for k in family])
+                split = eased(1 - (gaps - gaps.min(0)) / (self.long[family, None] / 3))
+                split /= split.sum(0)
+            for k, share in zip(family, split):
+                if up is not None:
+                    # A plane across the bend divides the two rigid ends. Limit the
+                    # transition to leave room on each bone for the next joint.
+                    way = self.way[up] + self.way[k]
+                    way = unit(way) if np.linalg.norm(way) > 1e-6 else self.way[k]
+                    width = min(self.long[up], self.long[k]) / 3
+                    share *= eased(0.5 + (places - self.at[k]) @ way / (2 * width))
+                own[k] = own[up] * share
+            own[up] -= sum(own[k] for k in family)
+        weights = np.stack([own[k] for k in chosen], axis=1)
+        return np.einsum("nk,kij->inj", weights, [self.whole(k) for k in chosen]).clip(0, 1)
+
     def held_back(self, k, before, turned, whole, way):
         """How far to pull places back that a turn swings away from the bones. Just behind a knuckle a place goes along a little, and would rise around the
         joint as a lump. No place ends up farther from the line of both bones than it was, and none is pulled farther than the turn moved it."""
@@ -318,7 +354,7 @@ class Bones:
                 axis, before = np.cross(joint.along, unit(state[:2] @ joint.sides[0])), places - at
                 places = at + spun(before, axis, far * swing[:, k])
                 some = np.flatnonzero((swing[:, k] > 0) & (swing[:, k] < 1))
-                if len(some):
+                if len(some) and self.up[k] is not None:
                     whole, way = (spun(ways, axis, np.full(len(ways), far)) for ways in (before[some], joint.along[None]))
                     held = self.held_back(k, before[some], places[some] - at, whole, way[0])
                     places[some] += held if middle is None else held[-1]
@@ -362,8 +398,8 @@ def lies_on(parts, others):
         yield np.bincount(owner[faces.nearest(p.points[p.faces[some]].mean(1))[1]]).argmax()
 
 
-def matching(parts, others):
-    """Match the path under the file, then the short name, only where unique on both sides. Use the surface for the rest."""
+def by_name(parts, others):
+    """Match the path under the file, then the short name, only where unique on both sides."""
     matches = {}
     for key in (lambda p: p.path[1:], lambda p: p.name):
         here, there = Counter(map(key, parts)), Counter(map(key, others))
@@ -371,8 +407,64 @@ def matching(parts, others):
         for n, p in enumerate(parts):
             if key(p) in names:
                 matches.setdefault(n, names[key(p)])
+    return matches
+
+
+def matching(parts, others):
+    matches = by_name(parts, others)
     lies = lies_on([p for n, p in enumerate(parts) if n not in matches], others)
     return [matches[n] if n in matches else next(lies) for n in range(len(parts))]
+
+
+def clay_pieces(clay):
+    """Join across seams where a change of normals or material split the indices.
+    At a contact between closed pieces an edge can have four faces. Never bridge it."""
+    f = clay.faces
+    group = joined(len(clay.points), np.vstack([f[:, :2], f[:, 1:]]))
+    if np.all(group == group[0]):
+        return group
+    points, faces = clay.places
+    a, b = faces.ravel(), np.roll(faces, -1, axis=1).ravel()
+    edge = np.minimum(a, b) * len(points) + np.maximum(a, b)
+    order = np.argsort(edge)
+    starts = np.flatnonzero(np.r_[True, np.diff(edge[order]) != 0, True])
+    first = starts[:-1][np.diff(starts) == 2]
+    pairs = order[np.stack([first, first + 1], 1)]
+    pairs = pairs[a[pairs[:, 0]] == b[pairs[:, 1]]]
+    return joined(len(group), group[f[pairs // 3, 0]])[group]
+
+
+def nearest_parts(points, group, parts, source):
+    """Within a small fraction of a piece's size, prefer the surface the whole piece
+    lies closest to. Farther away a single piece may span several different parts."""
+    low, high = np.full((group.max() + 1, 3), np.inf), np.full((group.max() + 1, 3), -np.inf)
+    np.minimum.at(low, group, points)
+    np.maximum.at(high, group, points)
+    close = 0.02 * np.linalg.norm(high - low, axis=1)[group]
+    rows = np.arange(len(points))
+    if source is not None:
+        near, faces = Faces(source.points[source.faces]).nearest(points)
+        gap = np.linalg.norm(near - points, axis=1)
+        fits = np.bincount(group, gap)[group] <= close * np.bincount(group)[group]
+        if fits.any():
+            yield source, rows[fits], near[fits], faces[fits]
+        if fits.all():
+            return
+        rows, points, group, close = rows[~fits], points[~fits], group[~fits], close[~fits]
+    owner, face = np.empty(len(points), int), np.empty(len(points), int)
+    near = np.empty_like(points)
+    best, fit = np.full(len(points), np.inf), np.full(len(points), np.inf)
+    for i, p in enumerate(parts):
+        there, faces = Faces(p.points[p.faces]).nearest(points)
+        gap = np.linalg.norm(there - points, axis=1)
+        total = np.bincount(group, gap)[group]
+        away = np.maximum(gap, close)
+        take = (away < best) | ((away == best) & (total < fit))
+        best[take], fit[take] = away[take], total[take]
+        owner[take], face[take], near[take] = i, faces[take], there[take]
+    for i in np.unique(owner):
+        some = np.flatnonzero(owner == i)
+        yield parts[i], rows[some], near[some], face[some]
 
 
 def turned_along(ways, before, after):
@@ -384,9 +476,10 @@ def turned_along(ways, before, after):
 class PlacedRig(Rig):
     """Joints that the poses file places in one or several files without a skeleton."""
 
-    def __init__(self, paths, joints, stiff, like=None):
+    def __init__(self, paths, joints, stiff, like=None, follows=None):
         """`joints` has for every name where it is, where its far end is and the name of the joint it hangs on, or None. `stiff` has the parts that keep
-        their shape, each with the joint it hangs on, or None where its place decides. `like` is the rig of a mesh whose clay this is, so that both bend in the same way, whatever the clay measures."""
+        their shape, each with the joint it hangs on, or None where its place decides. `follows` limits a part to the joints named for it.
+        `like` is the rig of a mesh whose clay this is, so that both bend in the same way, whatever the clay measures."""
         path = paths[0]
         if len(paths) > 1:
             folder = tempfile.mkdtemp(prefix="poses-")
@@ -399,11 +492,12 @@ class PlacedRig(Rig):
         for name, (_, _, on) in joints.items():
             self.joints[name].hangs_on = on and self.joints[on].node
         self.known, self.stiff, self.middle, self.placed, self.unlike = {}, {}, {}, (joints, stiff), []
-        self.like, self.from_surface = like, {}
+        self.like, self.from_surface, self.follows = like, {}, {}
         if like:
             self.bones, self.size = like.bones, like.size
             if like.stiff:
                 self.as_stiff_as(like)
+            self.sources = {self.file.parts[i].node: like.file.parts[j] for i, j in by_name(self.file.parts, like.file.parts).items()}
             return
         self.bones = Bones(self.joints, {name: on for name, (_, _, on) in joints.items()}, self.file.parts)
         self.size = self.bones.size
@@ -413,6 +507,17 @@ class PlacedRig(Rig):
             shares = [np.median(some, 0) for some in self.bones.shares(points)] if on is None else self.bones.whole(self.bones.names.index(self.joint(on).name))
             self.middle |= {self.file.parts[n].node: points.mean(0) for n in rows}
             self.stiff |= {self.file.parts[n].node: shares for n in rows}
+        for word, names in (follows or {}).items():
+            if not isinstance(names, list) or not names or not all(isinstance(name, str) and name.strip() for name in names):
+                raise Unreadable(f'In "follows", give {word} one or more joint names in [ ].')
+            chosen = {self.bones.names.index(self.joint(name).name) for name in names}
+            for n in named([word], self.file.parts):
+                part = self.file.parts[n]
+                if part.node in self.stiff:
+                    raise Unreadable(f'{part.title} is in both "stiff" and "follows". Choose one.')
+                if part.node in self.follows:
+                    raise Unreadable(f'{part.title} is named twice in "follows". Give it one list of joints.')
+                self.follows[part.node] = sorted(chosen)
 
     def as_stiff_as(self, like):
         """Keep the shape of the clay of every stiff part of the mesh: what has the same name, or else what lies on it, as clay often has names of its own.
@@ -426,35 +531,58 @@ class PlacedRig(Rig):
         if odd:
             self.unlike.append(f"{listed(odd)} {'is stiff, but its' if len(odd) == 1 else 'are stiff, but their'} clay is missing or joined to clay that bends. A difference there is no fault of the mesh.")
 
-    @cached_property
-    def field(self):
-        """The shares on the mesh at rest, for clay with other parts or other triangles."""
-        parts = [p for p in self.file.parts if p.node not in self.stiff]
-        values = [self.shares(p.node, s) for p in parts for s, _ in p.surfaces]
-        if any(self.from_surface[p.node].any() for p in parts):
-            starts = np.cumsum([0] + [len(p.points) for p in parts])
-            rows = np.concatenate([p.faces + start for p, start in zip(parts, starts)])
-            faces = Faces(np.concatenate([p.points[p.faces] for p in parts]))
-            return faces, rows, np.concatenate(values, axis=1), np.concatenate([self.from_surface[p.node] for p in parts])
+    def part_shares(self, part):
+        values = [self.shares(part.node, s) for s, _ in part.surfaces]
+        return values[0] if len(values) == 1 else np.concatenate(values, axis=1)
 
-    def on_mesh(self, points):
-        """Carry the shares from the nearest triangle. Decide which limb holds a surface only once."""
-        if self.field is None:
-            return self.bones.shares(points)
-        faces, rows, values, from_surface = self.field
-        near, n = faces.nearest(points)
-        corners = rows[n]
-        use = from_surface[corners]
+    def on_part(self, part, points, faces=None, from_surface=None):
+        if part.node in self.follows:
+            return self.bones.between(points, self.follows[part.node])
+        return self.bones.shares(points, faces, from_surface)
+
+    def on_mesh(self, clay, source):
+        """A matching part decides the bend even where another surface lies just as close."""
+        if source is not None:
+            values = self.part_shares(source)
+            if np.array_equal(source.points, clay.points) and np.array_equal(source.faces, clay.faces):
+                return values
+        # Joined clay can keep the name of just one of its pieces. Keep their separate
+        # indices even where two pieces touch, and use the name only on pieces that fit.
+        group = clay_pieces(clay)
+        if source is not None and np.all(group == group[0]):
+            if not self.from_surface[source.node].any():
+                return self.on_part(source, clay.points)
+            near, rows = Faces(source.points[source.faces]).nearest(clay.points)
+            return self.carried_by(source, values, clay.points, near, rows)
+        parts = [p for p in self.file.parts if p.node not in self.stiff]
+        shares = np.empty((2, len(clay.points), len(self.joints)))
+        for p, some, near, rows in nearest_parts(clay.points, group, parts, source):
+            shares[:, some] = self.carried_by(p, self.part_shares(p), clay.points[some], near, rows)
+        return shares
+
+    def carried_by(self, part, values, points, near, rows):
+        """Interpolate the shares at the nearest place on this part."""
+        corners = part.faces[rows]
+        use = self.from_surface[part.node][corners]
         if not use.any():
-            return self.bones.shares(points)
-        a, b, c = (faces.corners[n, k] - near for k in range(3))
+            return self.on_part(part, points)
+        a, b, c = (part.points[corners[:, k]] - near for k in range(3))
         weights = np.stack([np.linalg.norm(np.cross(p, q), axis=1) for p, q in ((b, c), (c, a), (a, b))], 1)
         weights[weights.sum(1) == 0, 0] = 1
         weights /= weights.sum(1, keepdims=True)
+        # A mesh can leave out clay hidden under another layer. A distant edge of the
+        # right part tells us little there. Between half and five typical triangle
+        # widths away, ease back to the bend given by position.
+        longest = np.zeros(len(part.faces))
+        for k in range(3):
+            edge = part.points[part.faces[:, k]] - part.points[part.faces[:, k - 1]]
+            np.maximum(longest, np.linalg.norm(edge, axis=1), out=longest)
+        distance = np.linalg.norm(points - near, axis=1) / max(np.median(longest), 1e-12)
+        far = eased((distance - 0.5) / 4.5)
         # Only the shares decided by the surface need interpolation. Elsewhere the joints already
         # give the same answer at any place, even between the points of a coarse mesh.
-        some = ~use.all(1)
-        free = self.bones.shares(points[some])
+        some = ~use.all(1) | (far > 0)
+        free = self.on_part(part, points[some])
 
         # Interpolate differences so a share of exactly one stays one.
         def at(k):
@@ -463,7 +591,9 @@ class PlacedRig(Rig):
             return shares
 
         base = at(0)
-        return (base + (at(1) - base) * weights[:, 1, None] + (at(2) - base) * weights[:, 2, None]).clip(0, 1)
+        result = base + (at(1) - base) * weights[:, 1, None] + (at(2) - base) * weights[:, 2, None]
+        result[:, some] += (free - result[:, some]) * far[some, None]
+        return result.clip(0, 1)
 
     def shares(self, number, surface):
         """The shares of the points of a surface at rest."""
@@ -474,20 +604,21 @@ class PlacedRig(Rig):
                 self.known[key] = [np.broadcast_to(some, (count, len(some))) for some in self.stiff[number]]
             else:
                 part = next(p for p in self.file.parts if p.node == number)
-                # A seam can split a single surface over several materials or copies of one point.
-                points, rows = np.unique(part.points, axis=0, return_inverse=True)
                 if self.like:
-                    shares = self.like.on_mesh(points)
+                    shares = self.like.on_mesh(part, self.sources.get(number))
                 else:
+                    # A seam can split a single surface over several materials or copies of one point.
+                    points, rows = np.unique(part.points, axis=0, return_inverse=True)
                     faces = rows[part.faces]
                     from_surface = np.zeros(len(points), bool)
-                    shares = self.bones.shares(points, faces[(faces != np.roll(faces, 1, 1)).all(1)], from_surface)
+                    shares = self.on_part(part, points, faces[(faces != np.roll(faces, 1, 1)).all(1)], from_surface)
                     self.from_surface[number] = from_surface[rows]
+                    shares = shares[:, rows]
                 start = 0
                 for s, _ in part.surfaces:
                     position = s["attributes"]["POSITION"]
                     count = self.doc["accessors"][position]["count"]
-                    self.known[number, position] = shares[:, rows[start:start + count]]
+                    self.known[number, position] = shares[:, start:start + count]
                     start += count
         return self.known[key]
 

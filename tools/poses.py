@@ -39,6 +39,11 @@ Models without a skeleton (Game mesh test only; Rigging builds the real skeleton
 
   Turns, limits, "moves" and "shapes" work as with a skeleton. "stiff": ["Part"] keeps a part's shape and lets it ride where
   it lies; "stiff": {"Lid": "lid", "Chest": "box"} makes a part follow a named joint whole (needed for hinges and machines).
+  "follows": {"Sole": ["foot", "toes"]} limits a part to bend only between those joints and ignore other nearby joints (use
+  when a nearby joint bends a firm area, such as an ankle bending a boot's heel; order does not matter, and each joint still
+  rides with what it hangs on). One joint moves the part whole (useful for a loose tread, stud or button that drifts). Give
+  touching layers the joints they share (e.g. sole and rim on foot and toes, upper on shin, foot and toes). A part cannot be
+  in both "stiff" and "follows" (even via a group), and "follows" does not fix a misplaced joint.
   Give every large part a joint, even one that never turns (hips under a skirt, head); the tool names any large part left out.
   On a person, add a collarbone joint between chest and upper arm even if it never turns (start ~3 cm beside the middle, near
   the breastbone; raise it ~25° with arms up, upper arm that much less). Give an animal's leg every joint it has, hock
@@ -237,7 +242,7 @@ def open_poses(path, models):
         raise Unreadable(f"Could not read {path.name}: {e.strerror}.") from None
     except ValueError as e:
         raise Unreadable(f"{path.name} is not valid JSON: {e}.") from None
-    pairs(path.name, given, "joints", "poses", "stiff")
+    pairs(path.name, given, "joints", "poses", "stiff", "follows")
     limits = {name: pairs(name, some, *WAYS, "twist", "along", "cannot", "at", "to", "on") for name, some in pairs("joints", given.get("joints", {})).items()}
     lines = {name: number(f"along in {name}", some["along"], 3) for name, some in limits.items() if "along" in some}
     if odd := [name for name, way in lines.items() if not way.any()]:
@@ -245,8 +250,8 @@ def open_poses(path, models):
     if any("at" in some for some in limits.values()):
         stiff = given.get("stiff", {})
         stiff = {str(word): None for word in stiff} if isinstance(stiff, list) else pairs("stiff", stiff)
-        rig = PlacedRig(models, placed_joints(limits), stiff)
-    elif odd := [word for word in ("to", "on") if any(word in some for some in limits.values())] + ["stiff"] * ("stiff" in given):
+        rig = PlacedRig(models, placed_joints(limits), stiff, follows=pairs("follows", given.get("follows", {})))
+    elif odd := [word for word in ("to", "on") if any(word in some for some in limits.values())] + [word for word in ("stiff", "follows") if word in given]:
         raise Unreadable(f"{path.name} has {listed(odd)}, which only works for joints with a place. Say where they are with \"at\".")
     elif len(models) > 1:
         raise Unreadable("Several models can only be bent together by joints that the poses file places. Say where each joint is with \"at\".")

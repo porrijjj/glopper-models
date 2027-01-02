@@ -1,6 +1,6 @@
 A moving model is like a puppet: standing still, every puppet looks fine. This tool pulls the strings—on a rigged model or on an unrigged game mesh using test joints placed in the poses file—to bend it into poses, show where the skin suffers, and map what has been tried so far.
 
-It reads a small file next to the model where the maker writes how far each joint can go and which poses to make (and, before Rigging, where the test joints sit and which parts stay stiff). Several parts can be bent together so layers move alike, and the clay copy can be drawn right below each pose in the same bend: what both show comes from the bend, and what only the mesh shows is a fault of the mesh. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front". An angled joint has its own four directions, and each word means the nearest one in both limits and poses.
+It reads a small file next to the model where the maker writes how far each joint can go and which poses to make (and, before Rigging, where the test joints sit and which parts stay stiff or follow only named joints). Several parts can be bent together so layers move alike, and the clay copy can be drawn right below each pose in the same bend: what both show comes from the bend, and what only the mesh shows is a fault of the mesh. A pose is written in plain words, such as "upper arm 90 degrees up, forearm 15 to the front". An angled joint has its own four directions, and each word means the nearest one in both limits and poses.
 
 ## The poses
 
