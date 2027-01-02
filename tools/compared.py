@@ -342,7 +342,8 @@ def read_picture(parts, path, marks, given):
         colors = np.asarray(picture.convert("RGB"), float)
     lines, own = lines_of(given, colors, alpha, path)
     if not lines:
-        return None, [f"{name} has no outline to compare."]
+        # A picture without "outline" is there for its points or inner lines only.
+        return None, [f"{name} has no outline to compare."] if "outline" in given else []
     if len(given["points"]) < FEWEST:
         raise Unreadable(f"{name} needs {FEWEST} or more named points (including tips) to lay its outline on the model; add more points.")
     points, pixels, straight, _ = read_pair(path, marks, given, parts, colors.shape[1])
