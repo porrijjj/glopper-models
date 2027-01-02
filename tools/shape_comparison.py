@@ -27,6 +27,7 @@ relative distances and outline curves.
             those marks, so a larger picture alone does not narrow it. Give smaller ones, for both, only if the marks are that
             exact. The 5° a camera can be off stays in the margin.
   pairs     Pairs of points to compare, like [["crown", "chin"]]. Leave out to compare every pair.
+            With a list, "Also check" shows up to two other distances outside the margins.
   outline   Points where the compared outline starts and ends. Add a point between them if it wraps the wrong way around.
             Start and end well past the curves you want to inspect. Leave out to compare distances only.
   pictures  "file" is looked for beside the marks file. "mirror": true turns a mirror image back, or a
@@ -44,7 +45,7 @@ wide can look sharper or softer than it is, and a camera more than 5° off can h
 import hold_back  # noqa: F401, before NumPy
 
 from dataclasses import dataclass
-from itertools import combinations
+from itertools import chain, combinations
 from pathlib import Path
 
 import numpy as np
@@ -363,23 +364,52 @@ def lines(picture, shapes, corner, zoom, thick):
     return at
 
 
-def distances(views, others, marks, wide, several):
-    """A row for every pair: how much longer or shorter it is than halfway between the pictures. Also says each in words."""
-    rows, said = [], []
-    for pair in marks["pairs"]:
+def comparisons(views, others, marks):
+    """The chosen pairs in order, then up to two others with the most space between the margins."""
+    chosen = {frozenset(p) for p in [marks["base"], *marks["pairs"]]}
+    rest = (p for p in combinations(marks["points"], 2) if frozenset(p) not in chosen)
+    clear_pairs = []
+    for pair in chain(marks["pairs"], rest):
         there = [(COLORS[i % len(COLORS)], o.share(pair, marks["base"])) for i, o in enumerate(others) if set(pair) <= o.points.keys()]
         if not there:
             continue
         here = [v.share(pair, marks["base"]) for v in views]
         here = here[0][0], min(h[1] for h in here), max(h[2] for h in here)
+        longer, shorter = here[1] - max(t[2] for _, t in there), min(t[1] for _, t in there) - here[2]
+        clear = "Longer" if longer > 0 else "Shorter" if shorter > 0 else ""
+        listed = frozenset(pair) in chosen
+        if listed:
+            yield pair, here, there, clear, False
+        if clear:
+            clear_pairs.append((max(longer, shorter), pair, here, there, clear, listed))
+    # One misplaced mark can put many distances outside the margins. Keep only the strongest at either end.
+    seen, count = set(), 0
+    for _, pair, here, there, clear, listed in sorted(clear_pairs, key=lambda e: -e[0]):
+        if not listed and seen.isdisjoint(pair):
+            yield pair, here, there, clear, True
+            count += 1
+            if count == 2:
+                break
+        seen.update(pair)
+
+
+def distances(views, others, marks, wide, several):
+    """A row for every pair: how much longer or shorter it is than halfway between the pictures. Also says each in words."""
+    rows, said = [], []
+    for pair, here, there, clear, extra in comparisons(views, others, marks):
         low, high = min(t[0] for _, t in there), max(t[0] for _, t in there)
-        clear = "Longer" if here[1] > max(t[2] for _, t in there) else "Shorter" if here[2] < min(t[1] for _, t in there) else ""
         like = round(low, 2) <= round(here[0], 2) <= round(high, 2)
         verdict = (f"{clear} than {'every' if several else 'the'} picture" if clear else ("In the pictures' range" if several else "Near the picture") if like else
                    f"{'Longer' if here[0] > high else 'Shorter'}, {UNSURE}")
-        shares = f"model {here[0]:.0%}, picture{several} {low:.0%}" + (f" to {high:.0%}" if f"{low:.0%}" != f"{high:.0%}" else "")
-        rows.append((" to ".join(pair), f"{verdict}: {shares}", bool(clear), np.log(np.maximum([(low + high) / 2, *here, *np.ravel([t for _, t in there])], 1e-3)), [INK, *[c for c, _ in there]]))
-        said.append(f"{' to '.join(pair)}: {shares}. {verdict}.")
+        name, plural = " to ".join(pair), several
+        if extra:
+            name = "Also check " + name
+            if len(there) < len(others):
+                verdict = f"{clear} ({len(there)} of {len(others)} pictures marked)"
+                plural = "s" if len(there) > 1 else ""
+        shares = f"model {here[0]:.0%}, picture{plural} {low:.0%}" + (f" to {high:.0%}" if f"{low:.0%}" != f"{high:.0%}" else "")
+        rows.append((name, f"{verdict}: {shares}", bool(clear), np.log(np.maximum([(low + high) / 2, *here, *np.ravel([t for _, t in there])], 1e-3)), [INK, *[c for c, _ in there]]))
+        said.append(f"{name}: {shares}. {verdict}.")
     if not rows:
         return None, []
     if any(UNSURE in line for line in said):
