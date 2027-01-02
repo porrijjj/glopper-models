@@ -41,16 +41,20 @@ Models without a skeleton (Game mesh test only; Rigging builds the real skeleton
   it lies; "stiff": {"Lid": "lid", "Chest": "box"} makes a part follow a named joint whole (needed for hinges and machines).
   "follows": {"Sole": ["foot", "toes"]} limits a part to bend only between those joints and ignore other nearby joints (use
   when a nearby joint bends a firm area, such as an ankle bending a boot's heel; order does not matter, and each joint still
-  rides with what it hangs on). One joint moves the part whole (useful for a loose tread, stud or button that drifts). Give
-  touching layers the joints they share (e.g. sole and rim on foot and toes, upper on shin, foot and toes). A part cannot be
-  in both "stiff" and "follows" (even via a group), and "follows" does not fix a misplaced joint.
+  rides with what it hangs on). One joint moves the part whole (useful for a loose tread, stud or button that drifts).
+  Touching parts with different lists can come apart where they meet, such as a boot's upper from its sole at the heel. Look
+  there, and give them the same list if they do. Leave out a part that holds separate pieces on joints side by side, such as
+  two fingers, as they would pull on each other. A part cannot be in both "stiff" and "follows" (even via a group), and
+  "follows" does not fix a misplaced joint.
   Give every large part a joint, even one that never turns (hips under a skirt, head); the tool names any large part left out.
   On a person, add a collarbone joint between chest and upper arm even if it never turns (start ~3 cm beside the middle, near
   the breastbone; raise it ~25° with arms up, upper arm that much less). Give an animal's leg every joint it has, hock
   included. Check the printed thickness around each joint—a wrong number means the joint is misplaced.
-  --clay CLAY.glb ... draws the clay below each pose in the same bend (2 poses per page instead of 4; clay stills go to
-  FOLDER/clay; placed joints only). What both show (such as a crease under a raised arm) comes from the bend; what only the
-  mesh shows is a mesh fault. 13 poses take about 1 minute, or about 4 with fine clay.
+  --clay CLAY.glb ... draws the clay below each pose, each clay point following the nearest mesh surface, or whole with
+  a stiff part (2 poses per page instead of 4; clay stills go to FOLDER/clay; placed joints only). What both show (such
+  as a crease under a raised arm) comes from the bend; what only the mesh shows is a mesh fault. Where parts touch or
+  sit very close at rest (feet, pressed fingers), clay can grab the neighbor and stick out—ignore flaws seen only on the
+  clay there. 13 poses take about 1 minute, or about 4 with fine clay.
 
 joints  How far each one can go, as its maker decides from the anatomy or design. What you leave out is 0. "cannot" names
         a direction inside that range where the body is in the way. "along" is the line a joint turns around or points
@@ -190,7 +194,10 @@ def placed_joints(given):
             raise Unreadable(f"{name} has no place. Say where it is with \"at\", as for the other joints.")
         if "along" in some:
             raise Unreadable(f"{name} has both a place and \"along\". Say where its far end is with \"to\" instead.")
-        if (on := some.get("on")) is not None and on not in given:
+        on = some.get("on")
+        if on is not None and not isinstance(on, str):
+            raise Unreadable(f'"on" in {name} must be the name of one joint.')
+        if on is not None and on not in given:
             raise Unreadable(f"{name} hangs on {on}, which is not among the joints. Joints: {listed(given)}.")
         found[name] = [number(f"at in {name}", some["at"], 3), None, on]
     for name, some in given.items():
@@ -526,7 +533,7 @@ def pose_sheets(args, skin, poses, clay=None):
         words.append(f"{pose.name}: " + ("; ".join(f"{spot.said}, near {' '.join(f'{x:.3f}' for x in spot.place)}" for spot in spots[n]) or "nothing stands out") + "." if pose.name != "rest" else "")
     notes = [f"One scale. Each frame is {length(tall)} tall, a close-up {length(6 * skin.wide)}. Blue rings are places to look at, dashed where something hides them. Look at the rest of each pose too. Red is the inside of the surface.", *((doubt, TROUBLE) for doubt in doubts(skin.rig.file))]
     if clay:
-        notes[1:1] = ["Below each pose is the clay in the same bend. What both show comes from the bend. What only the mesh shows comes from the mesh.", *((said, TROUBLE) for said in clay.unlike)]
+        notes[1:1] = ["Below each pose is the clay following the nearest mesh. What both show comes from the bend; what only the mesh shows comes from the mesh (ignore clay-only pulls where parts touch at rest).", *((said, TROUBLE) for said in clay.unlike)]
     words += unseen(poses)
     if len(poses) <= each_page(args):
         return [page("Poses", [*notes, *unseen(poses)], sum(rows, []))], words
